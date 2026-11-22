@@ -35,7 +35,7 @@ echo "Tag stabil aktif saat ini: $PREV_TAG"
 
 # 2. Unduh image aplikasi yang sudah dibangun oleh GitHub Actions (Zero-Build VPS)
 echo "Mengunduh image aplikasi terbaru..."
-TAG="$APP_TAG" docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" pull api-gateway user-service catalog-service tracker-service
+TAG="$APP_TAG" docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" pull api-gateway user-service catalog-service tracker-service interaction-service notification-service
 
 # 3. Jalankan backup otomatis pg_dump jika target adalah production (sebelum migrasi)
 if [ "$TARGET_ENV" = "production" ]; then
@@ -45,7 +45,7 @@ if [ "$TARGET_ENV" = "production" ]; then
   BACKUP_FILE="$BACKUP_DIR/mojiji_prod_$(date +%Y%m%d_%H%M%S).sql"
   
   if [ -n "$DATABASE_URL" ]; then
-    docker run --rm -e DATABASE_URL="$DATABASE_URL" postgres:16-alpine pg_dump "$DATABASE_URL" > "$BACKUP_FILE" || true
+    docker run --rm -e DATABASE_URL="$DATABASE_URL" postgres:17-alpine pg_dump "$DATABASE_URL" > "$BACKUP_FILE" || true
     if [ ! -s "$BACKUP_FILE" ]; then
       echo "❌ Error: Backup database gagal atau file kosong! Membatalkan deployment demi keamanan data."
       exit 1
