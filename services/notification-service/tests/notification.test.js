@@ -2,6 +2,7 @@ const http = require("http");
 const assert = require("assert");
 const app = require("../src/index");
 const pool = require("../src/config/db");
+const { processDueReminders, buildReminderPayload } = require("../src/workers/reminderWorker");
 
 function doRequest(options, postData) {
   return new Promise((resolve, reject) => {
@@ -441,7 +442,104 @@ async function runTests() {
       assert.strictEqual(r11After.body.data.length, 1);
       console.log("  [PASS] 11. DELETE /api/notifications/reminders/:id (400, 404 non-owner, 204 owner)");
 
-      console.log("\n[SUCCESS] Semua 11 pengujian unit & integrasi Notification Service (MJ-136) berhasil 100%!\n");
+      // 12. Worker MJ-137: Skip aman saat VAPID belum dikonfigurasi
+      const r12Skip = await processDueReminders({
+        isConfigured: () => false,
+        silent: true,
+      });
+      assert.strictEqual(r12Skip.skipped, true);
+      assert.strictEqual(r12Skip.reason, "VAPID_NOT_CONFIGURED");
+      console.log("  [PASS] 12. Reminder Worker melewati polling dengan aman saat VAPID belum diset");
+
+      // 13. Worker MJ-137: Kirim Web Push berhasil, bersihkan subscription 410 Gone, & tandai 'sent'
+      const workerReminders = [
+        {
+          id: "22222222-2222-4222-8222-000000000001",
+          user_id: USER_A,
+          media_type: "anime",
+          mal_id: 20,
+          title: "Naruto",
+          message: "Nonton episode 25",
+          remind_at: new Date(Date.now() - 1000).toISOString(),
+          status: "pending",
+          sent_at: null,
+        },
+        {
+          id: "22222222-2222-4222-8222-000000000002",
+          user_id: USER_B,
+          media_type: "manga",
+          mal_id: 13,
+          title: "One Piece",
+          message: null,
+          remind_at: new Date(Date.now() - 1000).toISOString(),
+          status: "pending",
+          sent_at: null,
+        },
+      ];
+      const workerSubs = [
+        { id: "sub-active", user_id: USER_A, endpoint: "https://fcm.example/active", p256dh: "k1", auth: "a1" },
+        { id: "sub-expired", user_id: USER_A, endpoint: "https://fcm.example/gone", p256dh: "k2", auth: "a2" },
+      ];
+      const sentPayloads = [];
+      const workerMockPool = {
+        async query(sql, params = []) {
+          if (sql.includes("DELETE FROM notification_service.push_subscriptions")) {
+            const idx = workerSubs.findIndex((s) => s.id === params[0]);
+            if (idx !== -1) workerSubs.splice(idx, 1);
+            return { rowCount: 1 };
+          }
+          if (sql.includes("SELECT") && sql.includes("FROM notification_service.reminders")) {
+            return { rows: workerReminders.filter((r) => r.status === "pending") };
+          }
+          if (sql.includes("SELECT") && sql.includes("FROM notification_service.push_subscriptions")) {
+            return { rows: workerSubs.filter((s) => s.user_id === params[0]) };
+          }
+          if (sql.includes("SET status = 'sent'")) {
+            const target = workerReminders.find((r) => r.id === params[0]);
+            target.status = "sent";
+            target.sent_at = new Date().toISOString();
+            return { rowCount: 1 };
+          }
+          if (sql.includes("SET status = 'failed'")) {
+            const target = workerReminders.find((r) => r.id === params[0]);
+            target.status = "failed";
+            return { rowCount: 1 };
+          }
+          throw new Error(`Unexpected worker SQL: ${sql}`);
+        },
+      };
+
+      const workerSummary = await processDueReminders({
+        dbPool: workerMockPool,
+        isConfigured: () => true,
+        silent: true,
+        pushSender: async (sub, payload) => {
+          if (sub.id === "sub-expired") {
+            const err = new Error("Subscription expired");
+            err.statusCode = 410;
+            throw err;
+          }
+          sentPayloads.push({ subId: sub.id, payload });
+        },
+      });
+
+      assert.strictEqual(workerSummary.skipped, false);
+      assert.strictEqual(workerSummary.processed, 2);
+      assert.strictEqual(workerSummary.sent, 1);
+      assert.strictEqual(workerSummary.failed, 1);
+      assert.strictEqual(workerSummary.cleanedSubscriptions, 1);
+      assert.strictEqual(workerReminders[0].status, "sent");
+      assert.ok(workerReminders[0].sent_at);
+      assert.strictEqual(workerReminders[1].status, "failed");
+      assert.strictEqual(workerSubs.length, 1, "Subscription 410 Gone harus otomatis terhapus");
+      assert.strictEqual(sentPayloads[0].payload.url, "/detail?type=anime&id=20");
+      assert.strictEqual(sentPayloads[0].payload.body, "Nonton episode 25");
+
+      const defaultMangaPayload = buildReminderPayload(workerReminders[1]);
+      assert.strictEqual(defaultMangaPayload.body, "Waktunya membaca One Piece!");
+      console.log("  [PASS] 13. Reminder Worker kirim Web Push ('sent'), auto-cleanup 410, & fallback 'failed'");
+
+      console.log("\n[SUCCESS] Semua 13 pengujian unit & integrasi Notification Service (MJ-137) berhasil 100%!\n");
     } catch (err) {
       console.error("\n[FAIL] Pengujian gagal:", err.message);
       process.exitCode = 1;

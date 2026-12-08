@@ -6,6 +6,7 @@ require("dotenv").config({ path: path.resolve(__dirname, "../../../.env") });
 
 const pool = require("./config/db");
 const notificationRoutes = require("./routes/notificationRoutes");
+const { startReminderScheduler } = require("./workers/reminderWorker");
 
 const app = express();
 const PORT = process.env.PORT || process.env.PORT_NOTIFICATION || 4005;
@@ -72,13 +73,18 @@ app.use((err, req, res, next) => {
 });
 
 let server;
+let reminderScheduler;
 if (require.main === module) {
   server = app.listen(PORT, () => {
     console.log(`[Notification Service] berjalan di http://localhost:${PORT}`);
+    reminderScheduler = startReminderScheduler();
   });
 
   const gracefulShutdown = (signal) => {
     console.log(`Menerima sinyal ${signal}, menutup Notification Service secara rapi...`);
+    if (reminderScheduler) {
+      reminderScheduler.stop();
+    }
     if (server) {
       server.close(async () => {
         try {
