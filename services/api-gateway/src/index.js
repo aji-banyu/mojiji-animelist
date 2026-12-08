@@ -74,6 +74,12 @@ if (!interactionServiceUrl) {
   interactionServiceUrl = process.platform === "win32" ? "http://localhost:4004" : "http://interaction-service:4004";
 }
 
+let notificationServiceUrl = process.env.NOTIFICATION_SERVICE_URL;
+if (!notificationServiceUrl) {
+  notificationServiceUrl =
+    process.platform === "win32" ? "http://localhost:4005" : "http://notification-service:4005";
+}
+
 // Handler event proxy umum
 const createServiceProxyOptions = (serviceName, targetUrl) => ({
   target: targetUrl,
@@ -118,9 +124,11 @@ const createServiceProxyOptions = (serviceName, targetUrl) => ({
   },
 });
 
-// Proteksi endpoint terlindungi di level API Gateway (Tiket MJ-064)
-// Endpoint /api/users/me wajib login
+// Proteksi endpoint terlindungi di level API Gateway (Tiket MJ-064 & MJ-134)
+// Endpoint /api/users/me serta endpoint privat notifikasi wajib login
 app.use("/api/users/me", requireAuth);
+app.use("/api/notifications/subscriptions", requireAuth);
+app.use("/api/notifications/reminders", requireAuth);
 
 // Daftarkan rute proxy ke User Service
 app.use(
@@ -157,6 +165,17 @@ app.use(
   createProxyMiddleware(createServiceProxyOptions("Interaction Service", `${interactionServiceUrl}/api/comments`))
 );
 
+// Daftarkan rute proxy ke Notification Service (Reminder & Web Push - Tiket MJ-134)
+app.use(
+  "/api/notifications",
+  createProxyMiddleware(createServiceProxyOptions("Notification Service", `${notificationServiceUrl}/api/notifications`))
+);
+
+app.use(
+  "/api/notification",
+  createProxyMiddleware(createServiceProxyOptions("Notification Service", `${notificationServiceUrl}/api/notification`))
+);
+
 // Handler 404 jika route tidak ditemukan di gateway
 app.use((req, res) => {
   res.status(404).json({
@@ -188,6 +207,7 @@ app.listen(PORT, () => {
   console.log(`Routing /api/catalog to ${catalogServiceUrl}`);
   console.log(`Routing /api/tracker to ${trackerServiceUrl}`);
   console.log(`Routing /api/interaction and /api/comments to ${interactionServiceUrl}`);
+  console.log(`Routing /api/notifications to ${notificationServiceUrl}`);
 });
 
 module.exports = app;
