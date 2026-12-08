@@ -28,6 +28,7 @@ jobs:
           NEXT_PUBLIC_APP_ENV: staging
           NEXT_PUBLIC_USE_MOCK: "false"
           NEXT_PUBLIC_API_URL: https://staging.mojiji.web.id
+          NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${{ secrets.STAGING_VAPID_PUBLIC_KEY }}
         run: |
           npm ci
           npm run build
@@ -116,7 +117,12 @@ jobs:
             PORT_INTERACTION=4004
             PORT_NOTIFICATION=4005
             INTERNAL_KEY="${{ secrets.INTERNAL_KEY }}"
+            VAPID_PUBLIC_KEY="${{ secrets.STAGING_VAPID_PUBLIC_KEY }}"
+            VAPID_PRIVATE_KEY="${{ secrets.STAGING_VAPID_PRIVATE_KEY }}"
+            VAPID_SUBJECT="${{ secrets.STAGING_VAPID_SUBJECT || 'mailto:admin@mojiji.web.id' }}"
             ENVFILE
+
+            chmod 600 .env
 
             docker compose --env-file .env -f infra/compose/docker-compose.server.yml pull
             docker compose --env-file .env -f infra/compose/docker-compose.server.yml run --rm -e DATABASE_URL="${{ secrets.STAGING_DATABASE_URL }}" migrate --migrations-dir /db/migrations up

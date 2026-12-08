@@ -132,6 +132,9 @@ services:
       INTERNAL_KEY: ${INTERNAL_KEY}
       REDIS_URL: ${REDIS_URL}
       REDIS_KEY_PREFIX: ${REDIS_KEY_PREFIX:-mojiji_prod:}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:admin@mojiji.web.id}
       NODE_OPTIONS: "--max-old-space-size=64"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:5005/health"]
