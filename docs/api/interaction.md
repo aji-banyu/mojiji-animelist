@@ -6,12 +6,12 @@ tags: [backend, api, interaction, comments, sprint-2, docusaurus]
 
 # Kontrak API Interaction Service — Komentar
 
-* **Tiket Terkait:** MJ-116 — AC US-006 dan Kontrak API Sprint 2
+* **Tiket Terkait:** MJ-116 (Kontrak API Sprint 2) & MJ-124 (Sinkronisasi Review QA)
 * **Fitur / Lingkup:** US-005 (Komentar & Ulasan Judul Anime/Manga)
-* **Status Dokumen:** Draft Kontrak Sprint 2 (Siap Direview Frontend & QA)
+* **Status Dokumen:** Tersinkronisasi dengan Audit DevOps, Review QA (`MJ-124`), & Migrasi DBA (`004` / `006`)
 * **Pemilik Dokumen:** Syafii (Backend)
 * **Reviewer:** Dika (Frontend), Nadia (QA), Ryan (DBA)
-* **Port Layanan (Lokal):** `services/interaction-service` (Port `4004`), diakses publik via API Gateway pada rute `/api/comments/*`
+* **Port Layanan (Lokal):** `services/interaction-service` (Port `4004`), diakses publik via API Gateway pada rute kanonikal `/api/comments/*` (mendukung alias kompatibilitas `/api/interaction/comments/*`)
 
 ---
 
@@ -68,6 +68,9 @@ Semua respons mengikuti konvensi seragam Mojiji AnimeList:
 Mengambil daftar komentar publik pada suatu judul anime atau manga, diurutkan dari yang terbaru (*descending*).
 
 * **Metode HTTP:** `GET`
+* **Rute Kanonikal & Alias (`Q-124-01`):**
+  * Kanonikal: `GET /api/comments/:mediaType/:malId`
+  * Alias kompatibilitas Frontend/QA: `GET /api/comments?type=anime&malId=20` atau `GET /api/interaction/comments?mediaType=anime&malId=20`
 * **Autentikasi:** Publik (Tanpa Sesi)
 * **Parameter Path:**
   * `mediaType` *(string, wajib)*: Jenis media, hanya menerima `'anime'` atau `'manga'`.
@@ -140,7 +143,10 @@ Mengambil daftar komentar publik pada suatu judul anime atau manga, diurutkan da
 Menambahkan komentar baru pada judul anime atau manga.
 
 * **Metode HTTP:** `POST`
-* **Autentikasi:** Wajib Login (Cookie `mojiji_session` aktif)
+* **Rute Kanonikal & Alias (`Q-124-01`):**
+  * Kanonikal: `POST /api/comments/:mediaType/:malId` (body: `{ "content": "..." }`)
+  * Alias kompatibilitas Frontend/QA: `POST /api/interaction/comments` (body: `{ "mediaType": "anime", "malId": 20, "content": "..." }`)
+* **Autentikasi:** Wajib Login (Cookie `mojiji_session` aktif) + verifikasi `x-internal-key` dari API Gateway (`403 FORBIDDEN` jika tidak valid)
 * **Header yang Diteruskan Gateway:** `x-user-id`, `x-user-name`, `x-internal-key`
 * **Parameter Path:**
   * `mediaType` *(string, wajib)*: `'anime'` atau `'manga'`
@@ -152,9 +158,9 @@ Menambahkan komentar baru pada judul anime atau manga.
 }
 ```
 
-#### Aturan Validasi Input:
+#### Aturan Validasi Input (`Q-124-02`):
 * `content` *(string, wajib)*:
-  * Minimal panjang: **1 karakter** (setelah di-*trim* spasi).
+  * Minimal panjang: **1 karakter** (setelah di-*trim* spasi — selaras dengan check constraint DB migrasi `004`/`006`).
   * Maksimal panjang: **500 karakter**.
   * Dilarang hanya berisi karakter spasi kosong (*whitespace only*).
   * Karakter berbahaya disanitasi untuk mencegah injeksi XSS.
@@ -177,12 +183,12 @@ Menambahkan komentar baru pada judul anime atau manga.
 }
 ```
 
-#### Respons Belum Login (HTTP 401 Unauthorized)
+#### Respons Belum Login (HTTP 401 Unauthorized — Diseragamkan `Q-124-06`)
 ```json
 {
   "success": false,
   "error": {
-    "code": "UNAUTHENTICATED",
+    "code": "UNAUTHORIZED",
     "message": "Anda harus login terlebih dahulu untuk menulis komentar",
     "details": []
   }
@@ -221,7 +227,8 @@ Menambahkan komentar baru pada judul anime atau manga.
 Menghapus komentar milik pengguna sendiri (*Strict Ownership Deletion*).
 
 * **Metode HTTP:** `DELETE`
-* **Autentikasi:** Wajib Login
+* **Rute Kanonikal & Alias:** `DELETE /api/comments/:id` (alias: `DELETE /api/interaction/comments/:id`)
+* **Autentikasi:** Wajib Login + verifikasi `x-internal-key` dari API Gateway
 * **Parameter Path:**
   * `id` *(UUID string, wajib)*: ID komentar yang akan dihapus.
 * **Logika Keamanan Kepemilikan:**
@@ -246,9 +253,11 @@ Menghapus komentar milik pengguna sendiri (*Strict Ownership Deletion*).
 
 ---
 
-## 4. Rencana Skema Basis Data (Koordinasi DBA — Ryan)
+## 4. Skema Basis Data (Koordinasi DBA — Ryan, `Q-124-10`)
 
-Layanan `interaction-service` akan menggunakan skema PostgreSQL terisolasi:
+Layanan `interaction-service` menggunakan skema PostgreSQL terisolasi `interaction_service.comments` yang dikelola **sepenuhnya oleh DBA via `dbmate`** (tanpa runtime DDL di kode aplikasi):
+* **Migrasi `004_schema_interaction_dan_tabel_komen.sql`:** Membuat skema awal `interaction_svc.comments`.
+* **Migrasi `006_update_interaction_schema_and_comments.sql`:** Menyeragamkan skema `interaction_svc` $\rightarrow$ `interaction_service`, menambahkan kolom `updated_at TIMESTAMPTZ NOT NULL DEFAULT now()` beserta trigger otomatis, dan menambahkan index `idx_comments_user_id`.
 
 ```sql
 CREATE SCHEMA IF NOT EXISTS interaction_service;
@@ -256,19 +265,22 @@ CREATE SCHEMA IF NOT EXISTS interaction_service;
 CREATE TABLE IF NOT EXISTS interaction_service.comments (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL,
-    username VARCHAR(50) NOT NULL,
-    media_type VARCHAR(10) NOT NULL CHECK (media_type IN ('anime', 'manga')),
-    mal_id INTEGER NOT NULL,
-    content VARCHAR(500) NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    username TEXT NOT NULL CHECK (char_length(btrim(username)) > 0),
+    media_type TEXT NOT NULL CHECK (media_type IN ('anime', 'manga')),
+    mal_id INT NOT NULL CHECK (mal_id > 0),
+    content TEXT NOT NULL CHECK (
+        char_length(btrim(content)) >= 1
+        AND char_length(content) <= 500
+    ),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 -- Indeks performa untuk kueri daftar komentar per judul
 CREATE INDEX IF NOT EXISTS idx_comments_media_mal_created 
 ON interaction_service.comments (media_type, mal_id, created_at DESC);
 
--- Indeks kepemilikan untuk operasi delete
+-- Indeks kepemilikan untuk operasi delete dan riwayat pengguna
 CREATE INDEX IF NOT EXISTS idx_comments_user_id 
 ON interaction_service.comments (user_id);
 ```
