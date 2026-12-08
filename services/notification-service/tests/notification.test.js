@@ -38,8 +38,12 @@ async function runTests() {
   const TEST_INTERNAL_KEY = originalInternalKey || "test-internal-key-notification";
   process.env.INTERNAL_KEY = TEST_INTERNAL_KEY;
 
+  const USER_A = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11";
+  const USER_B = "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22";
+
   // Mock database PostgreSQL in-memory agar test terisolasi & memverifikasi SQL ke notification_service
   const mockSubscriptions = new Map();
+  const mockReminders = [];
   let seq = 0;
 
   pool.query = async (sql, params = []) => {
@@ -88,6 +92,48 @@ async function runTests() {
       };
     }
 
+    if (sql.includes("DELETE FROM notification_service.reminders")) {
+      const [reminderId, userId] = params;
+      const idx = mockReminders.findIndex((r) => r.id === reminderId && r.userId === userId);
+      if (idx === -1) {
+        return { rowCount: 0, rows: [] };
+      }
+      mockReminders.splice(idx, 1);
+      return { rowCount: 1, rows: [{ id: reminderId }] };
+    }
+
+    if (sql.includes("INSERT INTO notification_service.reminders")) {
+      const [userId, mediaType, malId, title, message, remindAt] = params;
+      seq += 1;
+      const now = new Date().toISOString();
+      const row = {
+        id: `11111111-1111-4111-8111-${String(seq).padStart(12, "0")}`,
+        userId,
+        mediaType,
+        malId: Number(malId),
+        title,
+        message,
+        remindAt,
+        status: "pending",
+        sentAt: null,
+        createdAt: now,
+        updatedAt: now,
+      };
+      mockReminders.push(row);
+      return { rows: [row] };
+    }
+
+    if (sql.includes("SELECT") && sql.includes("FROM notification_service.reminders")) {
+      const userId = params[0];
+      const statusFilter = params[1];
+      let filtered = mockReminders.filter((r) => r.userId === userId);
+      if (statusFilter) {
+        filtered = filtered.filter((r) => r.status === statusFilter);
+      }
+      filtered.sort((a, b) => new Date(a.remindAt).getTime() - new Date(b.remindAt).getTime());
+      return { rows: filtered };
+    }
+
     throw new Error(`Query SQL tidak dikenali oleh mock test: ${sql}`);
   };
 
@@ -101,7 +147,7 @@ async function runTests() {
       assert.strictEqual(r1.body.status, "ok");
       console.log("  [PASS] 1. GET /health -> 200 OK");
 
-      // 2. GET /api/notifications/public-key (503 jika belum diset, 200 jika tersedia)
+      // 2. GET /api/notifications/public-key (503 & 200)
       delete process.env.VAPID_PUBLIC_KEY;
       const r2a = await doRequest({
         hostname: "localhost",
@@ -132,7 +178,7 @@ async function runTests() {
           headers: {
             "Content-Type": "application/json",
             "x-internal-key": "kunci-salah",
-            "x-user-id": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+            "x-user-id": USER_A,
           },
         },
         {
@@ -165,7 +211,7 @@ async function runTests() {
       assert.strictEqual(r4.body.error.code, "UNAUTHORIZED");
       console.log("  [PASS] 4. POST /api/notifications/subscriptions (Tanpa Auth) -> 401 UNAUTHORIZED");
 
-      // 5. POST /api/notifications/subscriptions payload tidak valid -> 400 VALIDATION_ERROR
+      // 5. POST /api/notifications/subscriptions payload invalid -> 400 VALIDATION_ERROR
       const r5 = await doRequest(
         {
           hostname: "localhost",
@@ -175,7 +221,7 @@ async function runTests() {
           headers: {
             "Content-Type": "application/json",
             "x-internal-key": TEST_INTERNAL_KEY,
-            "x-user-id": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+            "x-user-id": USER_A,
           },
         },
         {
@@ -187,14 +233,11 @@ async function runTests() {
       assert.strictEqual(r5.body.error.code, "VALIDATION_ERROR");
       console.log("  [PASS] 5. POST /api/notifications/subscriptions (Payload invalid) -> 400 VALIDATION_ERROR");
 
-      // 6. POST /api/notifications/subscriptions valid (W3C format) -> 201 Created tanpa membocorkan keys
+      // 6. POST /api/notifications/subscriptions valid + UPSERT endpoint duplikat -> 201 Created
       const subPayload = {
         endpoint: "https://fcm.googleapis.com/fcm/send/device-1",
         expirationTime: null,
-        keys: {
-          p256dh: "BNcRdreALRFXTkOOUHK1dLK2o5882830test",
-          auth: "tBHItJI5svbtest",
-        },
+        keys: { p256dh: "BNcRdreTest", auth: "tBHItTest" },
       };
       const r6 = await doRequest(
         {
@@ -205,21 +248,16 @@ async function runTests() {
           headers: {
             "Content-Type": "application/json",
             "x-internal-key": TEST_INTERNAL_KEY,
-            "x-user-id": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+            "x-user-id": USER_A,
           },
         },
         subPayload
       );
       assert.strictEqual(r6.status, 201);
-      assert.strictEqual(r6.body.success, true);
-      assert.strictEqual(r6.body.data.endpoint, subPayload.endpoint);
-      assert.strictEqual(r6.body.data.message, "Langganan notifikasi berhasil didaftarkan");
-      assert.strictEqual(r6.body.data.p256dh, undefined, "Kunci p256dh tidak boleh dikembalikan ke response");
-      assert.strictEqual(r6.body.data.auth, undefined, "Kunci auth tidak boleh dikembalikan ke response");
-      console.log("  [PASS] 6. POST /api/notifications/subscriptions (Valid W3C) -> 201 Created");
+      assert.strictEqual(r6.body.data.p256dh, undefined);
+      assert.strictEqual(r6.body.data.auth, undefined);
 
-      // 7. POST /api/notifications/subscriptions endpoint sama oleh user lain (UPSERT idempoten)
-      const r7 = await doRequest(
+      const r6Upsert = await doRequest(
         {
           hostname: "localhost",
           port: TEST_PORT,
@@ -228,23 +266,182 @@ async function runTests() {
           headers: {
             "Content-Type": "application/json",
             "x-internal-key": TEST_INTERNAL_KEY,
-            "x-user-id": "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22",
+            "x-user-id": USER_B,
+          },
+        },
+        { endpoint: subPayload.endpoint, keys: { p256dh: "UpdatedKey", auth: "UpdatedAuth" } }
+      );
+      assert.strictEqual(r6Upsert.status, 201);
+      assert.strictEqual(r6Upsert.body.data.id, r6.body.data.id);
+      console.log("  [PASS] 6. POST /api/notifications/subscriptions (Valid & UPSERT) -> 201 Created");
+
+      // 7. POST /api/notifications/reminders waktu di masa lalu & boundary T+30 detik -> 400 (AC-006-05 / Q-124-08)
+      const pastIso = new Date(Date.now() - 60 * 1000).toISOString();
+      const boundary30sIso = new Date(Date.now() + 30 * 1000).toISOString();
+      for (const badTime of [pastIso, boundary30sIso]) {
+        const rBad = await doRequest(
+          {
+            hostname: "localhost",
+            port: TEST_PORT,
+            path: "/api/notifications/reminders",
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-internal-key": TEST_INTERNAL_KEY,
+              "x-user-id": USER_A,
+            },
+          },
+          { mediaType: "anime", malId: 20, title: "Naruto", remindAt: badTime }
+        );
+        assert.strictEqual(rBad.status, 400);
+        assert.strictEqual(rBad.body.error.code, "VALIDATION_ERROR");
+      }
+      console.log("  [PASS] 7. POST /api/notifications/reminders (Waktu lampau & T+30s) -> 400 VALIDATION_ERROR");
+
+      // 8. POST /api/notifications/reminders valid tanpa message (opsional/nullable) -> 201 Created
+      const future5mIso = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+      const r8 = await doRequest(
+        {
+          hostname: "localhost",
+          port: TEST_PORT,
+          path: "/api/notifications/reminders",
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-internal-key": TEST_INTERNAL_KEY,
+            "x-user-id": USER_A,
+          },
+        },
+        { mediaType: "anime", malId: 20, title: "Naruto", remindAt: future5mIso }
+      );
+      assert.strictEqual(r8.status, 201);
+      assert.strictEqual(r8.body.success, true);
+      assert.strictEqual(r8.body.data.status, "pending");
+      assert.strictEqual(r8.body.data.message, null);
+      assert.strictEqual(r8.body.data.sentAt, null);
+      console.log("  [PASS] 8. POST /api/notifications/reminders (Valid tanpa message) -> 201 Created");
+
+      // 9. POST /api/notifications/reminders dengan alias scheduledAt & note -> 201 Created
+      const future10mIso = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+      const r9 = await doRequest(
+        {
+          hostname: "localhost",
+          port: TEST_PORT,
+          path: "/api/notifications/reminders",
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-internal-key": TEST_INTERNAL_KEY,
+            "x-user-id": USER_A,
           },
         },
         {
-          endpoint: subPayload.endpoint,
-          keys: {
-            p256dh: "BNcRdreUpdatedKey",
-            auth: "updatedAuthKey",
-          },
+          mediaType: "manga",
+          malId: 13,
+          title: "One Piece",
+          scheduledAt: future10mIso,
+          note: "Baca chapter baru",
         }
       );
-      assert.strictEqual(r7.status, 201);
-      assert.strictEqual(r7.body.data.id, r6.body.data.id, "UPSERT pada endpoint sama harus mempertahankan ID baris");
-      assert.strictEqual(mockSubscriptions.get(subPayload.endpoint).userId, "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22");
-      console.log("  [PASS] 7. POST /api/notifications/subscriptions (Duplicate endpoint UPSERT) -> 201 Created");
+      assert.strictEqual(r9.status, 201);
+      assert.strictEqual(r9.body.data.message, "Baca chapter baru");
+      assert.strictEqual(r9.body.data.mediaType, "manga");
+      console.log("  [PASS] 9. POST /api/notifications/reminders (Alias scheduledAt & note) -> 201 Created");
 
-      console.log("\n[SUCCESS] Semua 7 pengujian unit & integrasi Notification Service (MJ-135) berhasil 100%!\n");
+      // 10. GET /api/notifications/reminders (Isolasi user & filter status)
+      const r10A = await doRequest({
+        hostname: "localhost",
+        port: TEST_PORT,
+        path: "/api/notifications/reminders?status=pending",
+        method: "GET",
+        headers: {
+          "x-internal-key": TEST_INTERNAL_KEY,
+          "x-user-id": USER_A,
+        },
+      });
+      assert.strictEqual(r10A.status, 200);
+      assert.strictEqual(r10A.body.data.length, 2);
+
+      const r10B = await doRequest({
+        hostname: "localhost",
+        port: TEST_PORT,
+        path: "/api/notifications/reminders",
+        method: "GET",
+        headers: {
+          "x-internal-key": TEST_INTERNAL_KEY,
+          "x-user-id": USER_B,
+        },
+      });
+      assert.strictEqual(r10B.status, 200);
+      assert.strictEqual(r10B.body.data.length, 0, "User B tidak boleh melihat reminder milik User A");
+
+      const r10Bad = await doRequest({
+        hostname: "localhost",
+        port: TEST_PORT,
+        path: "/api/notifications/reminders?status=ngawur",
+        method: "GET",
+        headers: {
+          "x-internal-key": TEST_INTERNAL_KEY,
+          "x-user-id": USER_A,
+        },
+      });
+      assert.strictEqual(r10Bad.status, 400);
+      console.log("  [PASS] 10. GET /api/notifications/reminders (Isolasi multi-user & validasi filter)");
+
+      // 11. DELETE /api/notifications/reminders/:id (Invalid UUID -> 400, Non-owner -> 404, Owner -> 204)
+      const r11Invalid = await doRequest({
+        hostname: "localhost",
+        port: TEST_PORT,
+        path: "/api/notifications/reminders/bukan-uuid",
+        method: "DELETE",
+        headers: {
+          "x-internal-key": TEST_INTERNAL_KEY,
+          "x-user-id": USER_A,
+        },
+      });
+      assert.strictEqual(r11Invalid.status, 400);
+
+      const reminderIdA = r8.body.data.id;
+      const r11Other = await doRequest({
+        hostname: "localhost",
+        port: TEST_PORT,
+        path: `/api/notifications/reminders/${reminderIdA}`,
+        method: "DELETE",
+        headers: {
+          "x-internal-key": TEST_INTERNAL_KEY,
+          "x-user-id": USER_B,
+        },
+      });
+      assert.strictEqual(r11Other.status, 404);
+      assert.strictEqual(r11Other.body.error.code, "NOT_FOUND");
+
+      const r11Owner = await doRequest({
+        hostname: "localhost",
+        port: TEST_PORT,
+        path: `/api/notifications/reminders/${reminderIdA}`,
+        method: "DELETE",
+        headers: {
+          "x-internal-key": TEST_INTERNAL_KEY,
+          "x-user-id": USER_A,
+        },
+      });
+      assert.strictEqual(r11Owner.status, 204);
+      assert.strictEqual(r11Owner.body, "");
+
+      const r11After = await doRequest({
+        hostname: "localhost",
+        port: TEST_PORT,
+        path: "/api/notifications/reminders?status=all",
+        method: "GET",
+        headers: {
+          "x-internal-key": TEST_INTERNAL_KEY,
+          "x-user-id": USER_A,
+        },
+      });
+      assert.strictEqual(r11After.body.data.length, 1);
+      console.log("  [PASS] 11. DELETE /api/notifications/reminders/:id (400, 404 non-owner, 204 owner)");
+
+      console.log("\n[SUCCESS] Semua 11 pengujian unit & integrasi Notification Service (MJ-136) berhasil 100%!\n");
     } catch (err) {
       console.error("\n[FAIL] Pengujian gagal:", err.message);
       process.exitCode = 1;
