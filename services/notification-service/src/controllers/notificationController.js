@@ -1,5 +1,10 @@
 const pool = require("../config/db");
-const { validateSubscription } = require("../validators/notificationValidator");
+const {
+  validateSubscription,
+  validateCreateReminder,
+  validateGetRemindersQuery,
+  validateReminderId,
+} = require("../validators/notificationValidator");
 
 /**
  * GET /api/notifications/public-key
@@ -91,7 +96,201 @@ async function upsertSubscription(req, res) {
   }
 }
 
+/**
+ * GET /api/notifications/reminders
+ * Mengambil daftar pengingat milik pengguna yang sedang login (US-006 / MJ-136)
+ */
+async function getReminders(req, res) {
+  try {
+    const userId = req.user.id;
+
+    const validation = validateGetRemindersQuery(req.query);
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Parameter filter pengingat tidak valid",
+          details: validation.errors,
+        },
+      });
+    }
+
+    const { status } = validation.data;
+    const values = [userId];
+    let queryText = `
+      SELECT
+        id,
+        user_id AS "userId",
+        media_type AS "mediaType",
+        mal_id AS "malId",
+        title,
+        message,
+        remind_at AS "remindAt",
+        status,
+        sent_at AS "sentAt",
+        created_at AS "createdAt",
+        updated_at AS "updatedAt"
+      FROM notification_service.reminders
+      WHERE user_id = $1
+    `;
+
+    if (status !== "all") {
+      values.push(status);
+      queryText += ` AND status = $2`;
+    }
+
+    queryText += ` ORDER BY remind_at ASC, created_at DESC;`;
+
+    const { rows } = await pool.query(queryText, values);
+
+    return res.status(200).json({
+      success: true,
+      data: rows,
+    });
+  } catch (error) {
+    console.error("[Get Reminders Error]", error.message);
+    return res.status(500).json({
+      success: false,
+      error: {
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Terjadi kesalahan pada server saat mengambil daftar pengingat",
+        details: [],
+      },
+    });
+  }
+}
+
+/**
+ * POST /api/notifications/reminders
+ * Menjadwalkan pengingat baru minimal +1 menit di masa depan (US-006 / MJ-136)
+ */
+async function createReminder(req, res) {
+  try {
+    const userId = req.user.id;
+
+    const validation = validateCreateReminder(req.body);
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: "VALIDATION_ERROR",
+          message: validation.message,
+          details: validation.errors,
+        },
+      });
+    }
+
+    const { mediaType, malId, title, remindAt, message } = validation.data;
+
+    const insertQuery = `
+      INSERT INTO notification_service.reminders (
+        user_id,
+        media_type,
+        mal_id,
+        title,
+        message,
+        remind_at,
+        status
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, 'pending')
+      RETURNING
+        id,
+        user_id AS "userId",
+        media_type AS "mediaType",
+        mal_id AS "malId",
+        title,
+        message,
+        remind_at AS "remindAt",
+        status,
+        sent_at AS "sentAt",
+        created_at AS "createdAt",
+        updated_at AS "updatedAt";
+    `;
+
+    const { rows } = await pool.query(insertQuery, [
+      userId,
+      mediaType,
+      malId,
+      title,
+      message,
+      remindAt,
+    ]);
+
+    return res.status(201).json({
+      success: true,
+      data: rows[0],
+    });
+  } catch (error) {
+    console.error("[Create Reminder Error]", error.message);
+    return res.status(500).json({
+      success: false,
+      error: {
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Terjadi kesalahan pada server saat menyimpan pengingat",
+        details: [],
+      },
+    });
+  }
+}
+
+/**
+ * DELETE /api/notifications/reminders/:id
+ * Menghapus/membatalkan pengingat milik pengguna sendiri (Strict Ownership - AC-006-07 / MJ-136)
+ */
+async function deleteReminder(req, res) {
+  try {
+    const userId = req.user.id;
+
+    const validation = validateReminderId(req.params.id);
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Parameter ID pengingat tidak valid",
+          details: validation.errors,
+        },
+      });
+    }
+
+    const reminderId = validation.data;
+    const deleteQuery = `
+      DELETE FROM notification_service.reminders
+      WHERE id = $1 AND user_id = $2
+      RETURNING id;
+    `;
+
+    const result = await pool.query(deleteQuery, [reminderId, userId]);
+    if (!result || !result.rowCount) {
+      return res.status(404).json({
+        success: false,
+        error: {
+          code: "NOT_FOUND",
+          message: "Pengingat tidak ditemukan",
+          details: [],
+        },
+      });
+    }
+
+    return res.status(204).send();
+  } catch (error) {
+    console.error("[Delete Reminder Error]", error.message);
+    return res.status(500).json({
+      success: false,
+      error: {
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Terjadi kesalahan pada server saat menghapus pengingat",
+        details: [],
+      },
+    });
+  }
+}
+
 module.exports = {
   getPublicKey,
   upsertSubscription,
+  getReminders,
+  createReminder,
+  deleteReminder,
 };
