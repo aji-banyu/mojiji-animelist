@@ -4,7 +4,8 @@
   "description": "Mojiji Anime Tracker Service",
   "main": "src/index.js",
   "scripts": {
-    "start": "node src/index.js"
+    "start": "node src/index.js",
+    "test": "node tests/tracker.test.js"
   },
   "type": "commonjs",
   "dependencies": {
