@@ -16,4 +16,5 @@ Memeriksa efisiensi dan performa query dashboard yang memfilter berdasarkan `use
   ```sql
   EXPLAIN ANALYZE 
   SELECT * FROM tracker_service.trackers 
-  WHERE user_id = '00000000-0000-0000-0000-000000000000' AND status = 'WATCHING';
+  WHERE user_id = '00000000-0000-0000-0000-000000000000' AND status = 'watching';
+  ```
