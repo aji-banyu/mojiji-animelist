@@ -4,6 +4,9 @@ const path = require("path");
 // Muat environment variables dari .env root saat dijalankan lokal
 require("dotenv").config({ path: path.resolve(__dirname, "../../../.env") });
 
+const pool = require("./config/db");
+const notificationRoutes = require("./routes/notificationRoutes");
+
 const app = express();
 const PORT = process.env.PORT || process.env.PORT_NOTIFICATION || 4005;
 
@@ -27,6 +30,11 @@ app.get("/api/health", healthHandler);
 app.get("/api/notifications/health", healthHandler);
 app.get("/api/notification/health", healthHandler);
 
+// Rute Notification & Reminder (Tiket MJ-134 s.d. MJ-137 - US-006)
+app.use("/api/notifications", notificationRoutes);
+app.use("/api/notification", notificationRoutes);
+app.use("/notifications", notificationRoutes);
+
 // Handler 404 jika route belum diimplementasikan atau tidak ditemukan
 app.use((req, res) => {
   res.status(404).json({
@@ -39,8 +47,19 @@ app.use((req, res) => {
   });
 });
 
-// Handler error terpusat
+// Handler error terpusat (Global Error Handler)
 app.use((err, req, res, next) => {
+  if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
+    return res.status(400).json({
+      success: false,
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "Format JSON pada request body tidak valid",
+        details: ["Sintaks JSON tidak dapat diparsing"],
+      },
+    });
+  }
+
   console.error("[Notification Service Error]:", err.message);
   return res.status(500).json({
     success: false,
@@ -52,10 +71,31 @@ app.use((err, req, res, next) => {
   });
 });
 
+let server;
 if (require.main === module) {
-  app.listen(PORT, () => {
+  server = app.listen(PORT, () => {
     console.log(`[Notification Service] berjalan di http://localhost:${PORT}`);
   });
+
+  const gracefulShutdown = (signal) => {
+    console.log(`Menerima sinyal ${signal}, menutup Notification Service secara rapi...`);
+    if (server) {
+      server.close(async () => {
+        try {
+          await pool.end();
+          console.log("Pool database Notification Service berhasil ditutup.");
+        } catch (err) {
+          console.error("Gagal menutup pool database:", err.message);
+        }
+        process.exit(0);
+      });
+    } else {
+      process.exit(0);
+    }
+  };
+
+  process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
+  process.on("SIGINT", () => gracefulShutdown("SIGINT"));
 }
 
 module.exports = app;
