@@ -155,10 +155,37 @@ function validateGetComments(params, query = {}) {
   };
 }
 
+const commentIdSchema = z
+  .string({
+    required_error: "ID komentar wajib diisi",
+    invalid_type_error: "ID komentar harus berupa string UUID",
+  })
+  .uuid("Format ID komentar tidak valid (harus berupa UUID)");
+
+/**
+ * Fungsi pembantu untuk memvalidasi ID komentar (DELETE /api/comments/:id)
+ */
+function validateCommentId(id) {
+  const result = commentIdSchema.safeParse(id);
+  if (!result.success) {
+    const issues = result.error.issues || [];
+    return {
+      success: false,
+      errors: issues.map((issue) => issue.message),
+    };
+  }
+  return {
+    success: true,
+    data: result.data,
+  };
+}
+
 module.exports = {
   commentParamsSchema,
   commentQuerySchema,
   commentBodySchema,
+  commentIdSchema,
   validateCreateComment,
   validateGetComments,
+  validateCommentId,
 };

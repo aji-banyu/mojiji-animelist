@@ -1,6 +1,6 @@
 const crypto = require("crypto");
 const pool = require("../config/db");
-const { validateCreateComment, validateGetComments } = require("../validators/commentValidator");
+const { validateCreateComment, validateGetComments, validateCommentId } = require("../validators/commentValidator");
 
 /**
  * Penyimpanan in-memory cadangan jika PostgreSQL lokal sedang offline (Dev Fallback)
@@ -223,7 +223,92 @@ async function createComment(req, res) {
   }
 }
 
+/**
+ * DELETE /api/comments/:id
+ * Menghapus komentar milik pengguna sendiri (Strict Ownership Deletion - US-005)
+ */
+async function deleteComment(req, res) {
+  try {
+    const userId = req.user.id;
+
+    // 1. Validasi format UUID parameter id
+    const validation = validateCommentId(req.params.id);
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "Parameter ID komentar tidak valid",
+          details: validation.errors,
+        },
+      });
+    }
+
+    const commentId = validation.data;
+
+    // 2. Eksekusi DELETE dengan verifikasi kepemilikan ketat (WHERE id = $1 AND user_id = $2)
+    try {
+      const deleteQuery = `
+        DELETE FROM interaction_service.comments
+        WHERE id = $1 AND user_id = $2
+        RETURNING id;
+      `;
+      const result = await pool.query(deleteQuery, [commentId, userId]);
+
+      if (!result || !result.rowCount) {
+        return res.status(404).json({
+          success: false,
+          error: {
+            code: "NOT_FOUND",
+            message: "Komentar tidak ditemukan",
+            details: [],
+          },
+        });
+      }
+
+      return res.status(204).send();
+    } catch (dbError) {
+      const isConnectionError =
+        dbError.code === "ECONNREFUSED" ||
+        dbError.code === "ENOTFOUND" ||
+        (dbError.errors && dbError.errors.some((e) => e.code === "ECONNREFUSED")) ||
+        String(dbError.message).includes("ECONNREFUSED");
+
+      if (isConnectionError) {
+        const idx = inMemoryComments.findIndex(
+          (c) => c.id === commentId && c.userId === userId
+        );
+        if (idx === -1) {
+          return res.status(404).json({
+            success: false,
+            error: {
+              code: "NOT_FOUND",
+              message: "Komentar tidak ditemukan",
+              details: [],
+            },
+          });
+        }
+        inMemoryComments.splice(idx, 1);
+        return res.status(204).send();
+      }
+
+      throw dbError;
+    }
+  } catch (error) {
+    console.error("[Delete Comment Error]", error);
+    return res.status(500).json({
+      success: false,
+      error: {
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Terjadi kesalahan pada server saat menghapus komentar",
+        details: [],
+      },
+    });
+  }
+}
+
 module.exports = {
   getComments,
   createComment,
+  deleteComment,
 };
