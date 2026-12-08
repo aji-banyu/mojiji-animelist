@@ -1,5 +1,5 @@
 const express = require("express");
-const { getComments, createComment } = require("../controllers/commentController");
+const { getComments, createComment, deleteComment } = require("../controllers/commentController");
 const { verifyInternalAccess } = require("../middlewares/internalAuthMiddleware");
 const { requireAuth } = require("../middlewares/authMiddleware");
 const { commentRateLimiter } = require("../middlewares/rateLimiter");
@@ -23,5 +23,12 @@ router.post("/:mediaType/:malId", verifyInternalAccess, requireAuth, commentRate
 router.post("/comments/:mediaType/:malId", verifyInternalAccess, requireAuth, commentRateLimiter, createComment);
 router.post("/", verifyInternalAccess, requireAuth, commentRateLimiter, createComment);
 router.post("/comments", verifyInternalAccess, requireAuth, commentRateLimiter, createComment);
+
+/**
+ * Endpoint Privat (Wajib Login + Internal Key + Ownership): Menghapus Komentar (US-005)
+ * Mendukung path DELETE /api/comments/:id dan alias DELETE /api/interaction/comments/:id
+ */
+router.delete("/comments/:id", verifyInternalAccess, requireAuth, deleteComment);
+router.delete("/:id", verifyInternalAccess, requireAuth, deleteComment);
 
 module.exports = router;

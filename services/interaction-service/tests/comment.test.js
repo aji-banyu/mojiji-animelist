@@ -40,6 +40,16 @@ async function runTests() {
       `Kueri SQL harus menargetkan interaction_service.comments, ditemukan: ${sql}`
     );
 
+    if (sql.includes("DELETE FROM interaction_service.comments")) {
+      const [commentId, userId] = params;
+      const idx = mockDbRows.findIndex((r) => r.id === commentId && r.userId === userId);
+      if (idx === -1) {
+        return { rowCount: 0, rows: [] };
+      }
+      mockDbRows.splice(idx, 1);
+      return { rowCount: 1, rows: [{ id: commentId }] };
+    }
+
     if (sql.includes("SELECT COUNT(*)")) {
       const [mediaType, malId] = params;
       const count = mockDbRows.filter(
@@ -48,7 +58,7 @@ async function runTests() {
       return { rows: [{ total: String(count) }] };
     }
 
-    if (sql.includes("FROM interaction_service.comments")) {
+    if (sql.includes("SELECT") && sql.includes("FROM interaction_service.comments")) {
       const [mediaType, malId, limit, offset] = params;
       const filtered = mockDbRows
         .filter((r) => r.mediaType === mediaType && r.malId === Number(malId))
@@ -285,7 +295,80 @@ async function runTests() {
       assert.strictEqual(rateLimitBlocked, true);
       console.log("  [PASS] 14. Anti-Spam Rate Limiter (Request ke-6) -> 429 RATE_LIMITED");
 
-      console.log("\n[SUCCESS] Semua 14 skenario pengujian unit & integrasi Interaction Service berhasil 100%!\n");
+      // 15. DELETE Komentar dengan ID bukan UUID (400 VALIDATION_ERROR)
+      const r15 = await doRequest({
+        hostname: "localhost",
+        port: TEST_PORT,
+        path: "/api/comments/bukan-uuid-valid",
+        method: "DELETE",
+        headers: {
+          "x-internal-key": TEST_INTERNAL_KEY,
+          "x-user-id": "user-uuid-101",
+        },
+      });
+      assert.strictEqual(r15.status, 400, "ID bukan UUID harus 400");
+      assert.strictEqual(r15.body.error.code, "VALIDATION_ERROR");
+      console.log("  [PASS] 15. DELETE /api/comments/bukan-uuid-valid -> 400 VALIDATION_ERROR");
+
+      // 16. DELETE Komentar Tanpa x-internal-key Valid (403 FORBIDDEN)
+      const createdId = r9.body.data.id;
+      const r16 = await doRequest({
+        hostname: "localhost",
+        port: TEST_PORT,
+        path: `/api/comments/${createdId}`,
+        method: "DELETE",
+        headers: {
+          "x-internal-key": "kunci-salah",
+          "x-user-id": "user-uuid-101",
+        },
+      });
+      assert.strictEqual(r16.status, 403, "DELETE tanpa x-internal-key valid harus 403");
+      assert.strictEqual(r16.body.error.code, "FORBIDDEN");
+      console.log("  [PASS] 16. DELETE /api/comments/:id (Invalid x-internal-key) -> 403 FORBIDDEN");
+
+      // 17. DELETE Komentar Milik User Lain (Strict Ownership -> 404 NOT_FOUND)
+      const r17 = await doRequest({
+        hostname: "localhost",
+        port: TEST_PORT,
+        path: `/api/comments/${createdId}`,
+        method: "DELETE",
+        headers: {
+          "x-internal-key": TEST_INTERNAL_KEY,
+          "x-user-id": "user-lain-999",
+        },
+      });
+      assert.strictEqual(r17.status, 404, "Menghapus komentar milik user lain harus 404 NOT_FOUND");
+      assert.strictEqual(r17.body.error.code, "NOT_FOUND");
+      console.log("  [PASS] 17. DELETE /api/comments/:id (Bukan pemilik) -> 404 NOT_FOUND");
+
+      // 18. DELETE Komentar Milik Sendiri (204 No Content) & Verifikasi Terhapus
+      const r18 = await doRequest({
+        hostname: "localhost",
+        port: TEST_PORT,
+        path: `/api/comments/${createdId}`,
+        method: "DELETE",
+        headers: {
+          "x-internal-key": TEST_INTERNAL_KEY,
+          "x-user-id": "user-uuid-101",
+        },
+      });
+      assert.strictEqual(r18.status, 204, "Menghapus komentar milik sendiri harus 204 No Content");
+      assert.strictEqual(r18.body, "", "Response body 204 harus kosong");
+
+      const r18Check = await doRequest({
+        hostname: "localhost",
+        port: TEST_PORT,
+        path: `/api/interaction/comments/${createdId}`,
+        method: "DELETE",
+        headers: {
+          "x-internal-key": TEST_INTERNAL_KEY,
+          "x-user-id": "user-uuid-101",
+        },
+      });
+      assert.strictEqual(r18Check.status, 404, "Komentar yang sudah dihapus harus 404 saat dihapus ulang");
+      console.log("  [PASS] 18. DELETE /api/comments/:id (Pemilik sah) -> 204 No Content & terverifikasi terhapus");
+
+      console.log("\n[SUCCESS] Semua 18 skenario pengujian unit & integrasi Interaction Service (GET, POST, DELETE) berhasil 100%!\n");
     } catch (err) {
       console.error("\n[FAIL] Pengujian gagal:", err.message);
       process.exitCode = 1;
