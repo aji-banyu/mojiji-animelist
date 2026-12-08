@@ -30,6 +30,7 @@ jobs:
           NEXT_PUBLIC_APP_ENV: production
           NEXT_PUBLIC_USE_MOCK: "false"
           NEXT_PUBLIC_API_URL: https://mojiji.web.id
+          NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${{ secrets.PROD_VAPID_PUBLIC_KEY }}
         run: |
           npm ci
           npm run build
@@ -124,6 +125,9 @@ jobs:
             PORT_TRACKER=5003
             PORT_INTERACTION=5004
             PORT_NOTIFICATION=5005
+            VAPID_PUBLIC_KEY="${{ secrets.PROD_VAPID_PUBLIC_KEY }}"
+            VAPID_PRIVATE_KEY="${{ secrets.PROD_VAPID_PRIVATE_KEY }}"
+            VAPID_SUBJECT="${{ secrets.PROD_VAPID_SUBJECT || 'mailto:admin@mojiji.web.id' }}"
             ENVFILE
 
             chmod 600 .env
