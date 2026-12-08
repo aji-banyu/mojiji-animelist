@@ -4,7 +4,8 @@
   "description": "Mojiji Anime Catalog Service",
   "main": "src/index.js",
   "scripts": {
-    "start": "node src/index.js"
+    "start": "node src/index.js",
+    "test": "node tests/catalog.test.js"
   },
   "type": "commonjs",
   "dependencies": {
