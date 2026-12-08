@@ -8,58 +8,59 @@ const {
 const { fetchCatalogMetadata } = require("../services/catalogClient");
 
 /**
- * Mapping status dari API Contract ke enum constraint Database PostgreSQL (Tiket MJ-097 & MJ-067)
- * Database constraint: 'PLAN_TO_WATCH', 'WATCHING', 'COMPLETED', 'DROPPED', 'PAUSED'
+ * Normalisasi status ke nilai canonical lowercase Database PostgreSQL (Evaluasi Sprint 2 Opsi 1 & Migrasi 005)
+ * Database constraint: 'plan', 'watching', 'reading', 'completed', 'on_hold', 'dropped' (+ toleransi 'plan_to_watch')
  */
-function toDbStatus(apiStatus) {
-  if (!apiStatus) return "PLAN_TO_WATCH";
+function toDbStatus(apiStatus, mediaType = "anime") {
+  if (!apiStatus) return "plan";
   const normalized = String(apiStatus).toLowerCase().trim();
   switch (normalized) {
     case "plan":
     case "planned":
     case "plan_to_watch":
-      return "PLAN_TO_WATCH";
+      return "plan";
     case "watching":
-    case "reading":
     case "in_progress":
-      return "WATCHING";
+      return mediaType === "manga" ? "reading" : "watching";
+    case "reading":
+      return "reading";
     case "completed":
-      return "COMPLETED";
+      return "completed";
     case "on_hold":
     case "paused":
-      return "PAUSED";
+      return "on_hold";
     case "dropped":
-      return "DROPPED";
+      return "dropped";
     default:
-      return apiStatus.toUpperCase();
+      return normalized;
   }
 }
 
 /**
- * Mapping status dari Database PostgreSQL ke format API Contract (Tiket MJ-097)
- * API Contract: 'plan', 'watching', 'reading', 'completed', 'on_hold', 'dropped'
+ * Mapping status dari Database PostgreSQL ke format API Contract
+ * Mendukung nilai canonical lowercase baru serta fallback aman nilai legacy uppercase
  */
 function toApiStatus(dbStatus, mediaType = "anime") {
   if (!dbStatus) return "plan";
-  const normalized = String(dbStatus).toUpperCase().trim();
+  const normalized = String(dbStatus).toLowerCase().trim();
   switch (normalized) {
-    case "PLAN_TO_WATCH":
-    case "PLAN":
-    case "PLANNED":
+    case "plan_to_watch":
+    case "plan":
+    case "planned":
       return "plan";
-    case "WATCHING":
+    case "watching":
       return mediaType === "manga" ? "reading" : "watching";
-    case "READING":
+    case "reading":
       return "reading";
-    case "COMPLETED":
+    case "completed":
       return "completed";
-    case "PAUSED":
-    case "ON_HOLD":
+    case "paused":
+    case "on_hold":
       return "on_hold";
-    case "DROPPED":
+    case "dropped":
       return "dropped";
     default:
-      return String(dbStatus).toLowerCase();
+      return normalized;
   }
 }
 
@@ -173,8 +174,8 @@ async function createTracker(req, res) {
       adjustedProgress = totalCount;
     }
 
-    // Normalisasi status ke format constraint database PostgreSQL
-    const dbStatus = toDbStatus(status);
+    // Normalisasi status ke format canonical lowercase database PostgreSQL
+    const dbStatus = toDbStatus(status, mediaType);
 
     // 5. Simpan ke database PostgreSQL schema tracker_service
     const insertQuery = `
@@ -273,18 +274,22 @@ async function getTrackers(req, res) {
     `;
 
     if (status) {
-      const targetDbStatus = toDbStatus(status);
-      queryValues.push(targetDbStatus);
-      queryValues.push(status.toLowerCase());
-
-      // Jika filter 'reading', cocokkan dengan DB status 'WATCHING' dan media_type 'manga'
-      if (status.toLowerCase() === "reading") {
-        queryText += ` AND (status = $2 OR status = $3) AND media_type = 'manga'`;
-      } else if (status.toLowerCase() === "watching") {
-        // Jika filter 'watching', cocokkan dengan DB status 'WATCHING' dan media_type 'anime'
-        queryText += ` AND (status = $2 OR status = $3) AND media_type = 'anime'`;
+      const normalizedFilter = status.toLowerCase();
+      if (normalizedFilter === "reading") {
+        queryValues.push("reading", "WATCHING");
+        queryText += ` AND (status = $2 OR (status = $3 AND media_type = 'manga'))`;
+      } else if (normalizedFilter === "watching") {
+        queryValues.push("watching", "WATCHING");
+        queryText += ` AND status IN ($2, $3) AND media_type = 'anime'`;
+      } else if (normalizedFilter === "plan") {
+        queryValues.push("plan", "plan_to_watch", "PLAN_TO_WATCH");
+        queryText += ` AND status IN ($2, $3, $4)`;
+      } else if (normalizedFilter === "on_hold") {
+        queryValues.push("on_hold", "paused", "PAUSED");
+        queryText += ` AND status IN ($2, $3, $4)`;
       } else {
-        queryText += ` AND (status = $2 OR status = $3)`;
+        queryValues.push(normalizedFilter, normalizedFilter.toUpperCase());
+        queryText += ` AND status IN ($2, $3)`;
       }
     }
 
@@ -387,7 +392,7 @@ async function updateTrackerStatus(req, res) {
       newProgress = currentTracker.total;
     }
 
-    const dbStatus = toDbStatus(newStatus);
+    const dbStatus = toDbStatus(newStatus, currentTracker.media_type);
 
     // 5. Update status di database (wajib WHERE id = $3 AND user_id = $4)
     const updateQuery = `
@@ -483,18 +488,19 @@ async function incrementTrackerProgress(req, res) {
     }
 
     const nextProgress = currentTracker.progress + 1;
-    let nextDbStatus = currentTracker.status;
+    let nextDbStatus = toDbStatus(currentTracker.status, currentTracker.media_type);
+    const currentStatusLower = String(currentTracker.status || "").toLowerCase();
 
-    // Jika progres mencapai total episode/chapter, otomatis ubah status ke 'COMPLETED'
+    // Jika progres mencapai total episode/chapter, otomatis ubah status ke 'completed'
     if (total > 0 && nextProgress >= total) {
-      nextDbStatus = "COMPLETED";
+      nextDbStatus = "completed";
     } else if (
-      currentTracker.status === "PLAN_TO_WATCH" ||
-      currentTracker.status === "plan" ||
-      currentTracker.status === "planned"
+      currentStatusLower === "plan" ||
+      currentStatusLower === "plan_to_watch" ||
+      currentStatusLower === "planned"
     ) {
-      // Jika sebelumnya plan dan progres mulai diisi, ubah ke WATCHING
-      nextDbStatus = "WATCHING";
+      // Jika sebelumnya plan dan progres mulai diisi, ubah ke watching (anime) atau reading (manga)
+      nextDbStatus = currentTracker.media_type === "manga" ? "reading" : "watching";
     }
 
     // 5. Update progres ke database (wajib WHERE id = $3 AND user_id = $4)
@@ -598,4 +604,6 @@ module.exports = {
   updateTrackerStatus,
   incrementTrackerProgress,
   deleteTracker,
+  toDbStatus,
+  toApiStatus,
 };
