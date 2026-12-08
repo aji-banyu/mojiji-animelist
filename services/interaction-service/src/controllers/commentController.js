@@ -21,43 +21,6 @@ function sanitizeContent(text) {
 }
 
 /**
- * Pastikan skema dan tabel comments siap digunakan (Resilient Microservice)
- */
-let isDbInitialized = false;
-async function ensureTableExists() {
-  if (isDbInitialized) return;
-  const initSql = `
-    CREATE SCHEMA IF NOT EXISTS interaction_service;
-
-    CREATE TABLE IF NOT EXISTS interaction_service.comments (
-        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        user_id UUID NOT NULL,
-        username VARCHAR(50) NOT NULL,
-        media_type VARCHAR(10) NOT NULL CHECK (media_type IN ('anime', 'manga')),
-        mal_id INTEGER NOT NULL,
-        content VARCHAR(500) NOT NULL,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_comments_media_mal_created 
-    ON interaction_service.comments (media_type, mal_id, created_at DESC);
-
-    CREATE INDEX IF NOT EXISTS idx_comments_user_id 
-    ON interaction_service.comments (user_id);
-  `;
-  try {
-    await pool.query(initSql);
-    isDbInitialized = true;
-  } catch (err) {
-    // Tidak melempar error agar mode dev fallback tetap dapat melayani request
-    if (err.code !== "ECONNREFUSED") {
-      console.error("[Interaction Service] Gagal inisialisasi tabel comments:", err.message);
-    }
-  }
-}
-
-/**
  * GET /api/comments/:mediaType/:malId
  * Mengambil daftar komentar publik per judul anime/manga (Tiket MJ-118 - US-005)
  */
@@ -79,9 +42,7 @@ async function getComments(req, res) {
     const offset = (page - 1) * limit;
 
     try {
-      await ensureTableExists();
-
-      // Hitung total komentar untuk judul terkait
+      // Hitung total komentar untuk judul terkait (skema & tabel dikelola DBA via dbmate)
       const countQuery = `
         SELECT COUNT(*) AS total 
         FROM interaction_service.comments 
@@ -161,7 +122,7 @@ async function getComments(req, res) {
       error: {
         code: "INTERNAL_SERVER_ERROR",
         message: "Terjadi kesalahan pada server saat mengambil komentar",
-        details: [error.message],
+        details: [],
       },
     });
   }
@@ -195,10 +156,8 @@ async function createComment(req, res) {
     // 3. Sanitasi konten komentar dari potensi serangan injeksi XSS
     const sanitizedContent = sanitizeContent(content);
 
-    // 4. Coba simpan ke PostgreSQL terlebih dahulu
+    // 4. Simpan ke PostgreSQL (skema & tabel dikelola DBA via dbmate)
     try {
-      await ensureTableExists();
-
       const insertQuery = `
         INSERT INTO interaction_service.comments (user_id, username, media_type, mal_id, content)
         VALUES ($1, $2, $3, $4, $5)
@@ -258,7 +217,7 @@ async function createComment(req, res) {
       error: {
         code: "INTERNAL_SERVER_ERROR",
         message: "Terjadi kesalahan pada server saat menyimpan komentar",
-        details: [error.message],
+        details: [],
       },
     });
   }
@@ -267,5 +226,4 @@ async function createComment(req, res) {
 module.exports = {
   getComments,
   createComment,
-  ensureTableExists,
 };

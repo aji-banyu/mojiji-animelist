@@ -61,8 +61,22 @@ const commentBodySchema = z.object({
 function validateCreateComment(params, body) {
   const errors = [];
 
-  // 1. Validasi parameter path
-  const paramsResult = commentParamsSchema.safeParse(params);
+  // 1. Validasi parameter path (atau fallback dari request body untuk POST /api/interaction/comments)
+  const normalizedParams = {
+    mediaType:
+      params.mediaType ||
+      (body && typeof body === "object" ? body.mediaType || body.type : undefined),
+    malId:
+      params.malId !== undefined
+        ? params.malId
+        : body && typeof body === "object"
+          ? body.malId !== undefined
+            ? body.malId
+            : body.mal_id
+          : undefined,
+  };
+
+  const paramsResult = commentParamsSchema.safeParse(normalizedParams);
   if (!paramsResult.success) {
     const issues = paramsResult.error.issues || [];
     issues.forEach((issue) => errors.push(issue.message));
