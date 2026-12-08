@@ -11,7 +11,7 @@ function requireAuth(req, res, next) {
     return res.status(401).json({
       success: false,
       error: {
-        code: "UNAUTHENTICATED",
+        code: "UNAUTHORIZED",
         message: "Anda harus login terlebih dahulu untuk menulis komentar",
         details: [],
       },
