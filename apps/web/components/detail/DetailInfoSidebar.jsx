@@ -1,5 +1,72 @@
 "use client";
 
+import Link from "next/link";
+import DetailThemeSongs from "@/components/detail/DetailThemeSongs";
+import { ALL_EXPLORE_GENRES } from "@/lib/homeData";
+
+const ANIME_FORMAT_MAP = {
+  tv: "TV",
+  movie: "Movie",
+  ova: "OVA",
+  ona: "ONA",
+  special: "Special",
+  "tv special": "TV Special",
+};
+
+const MANGA_FORMAT_MAP = {
+  manhwa: "Manhwa",
+  manhua: "Manhua",
+  "light novel": "Light Novel",
+  novel: "Novel",
+  "one-shot": "One-shot",
+  oneshot: "One-shot",
+};
+
+const EXPLORE_GENRE_LOOKUP = new Map(
+  ALL_EXPLORE_GENRES.map((g) => [g.toLowerCase(), g])
+);
+
+const INFO_ACCENT_LINK_CLASS =
+  "text-accent-text dark:text-accent hover:underline underline-offset-4 transition-colors cursor-pointer";
+
+function buildTypeExploreHref(rawType, isAnime) {
+  const val = String(rawType || "").trim();
+  const key = val.toLowerCase();
+  if (!val || val === "-") return null;
+  if (key === "anime") return "/explore/?type=anime";
+  if (key === "manga") return "/explore/?type=manga";
+  if (ANIME_FORMAT_MAP[key]) {
+    return `/explore/?type=anime&format=${encodeURIComponent(ANIME_FORMAT_MAP[key])}`;
+  }
+  if (MANGA_FORMAT_MAP[key]) {
+    return `/explore/?type=manga&format=${encodeURIComponent(MANGA_FORMAT_MAP[key])}`;
+  }
+  return `/explore/?type=${isAnime ? "anime" : "manga"}&format=${encodeURIComponent(val)}`;
+}
+
+function buildDemographicExploreHref(rawDemographic, isAnime) {
+  const val = String(rawDemographic || "").trim();
+  if (!val || val === "-") return null;
+  const matchedGenre = EXPLORE_GENRE_LOOKUP.get(val.toLowerCase());
+  if (matchedGenre) {
+    return `/explore/?genre=${encodeURIComponent(matchedGenre)}`;
+  }
+  return `/explore/?type=${isAnime ? "anime" : "manga"}&q=${encodeURIComponent(val)}`;
+}
+
+function normalizeListArray(val) {
+  if (Array.isArray(val)) {
+    return val.map((item) => String(item || "").trim()).filter(Boolean);
+  }
+  if (typeof val === "string") {
+    return val
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
 function formatListField(val) {
   if (Array.isArray(val)) {
     const clean = val.filter(Boolean);
@@ -8,7 +75,12 @@ function formatListField(val) {
   return val || null;
 }
 
-export default function DetailInfoSidebar({ data, isAnime, totalCount }) {
+export default function DetailInfoSidebar({
+  data,
+  isAnime,
+  totalCount,
+  showThemeSongs = true,
+}) {
   const synonyms = formatListField(data?.alternativeTitles?.synonyms);
   const producers = formatListField(data?.information?.producers);
   const studios = formatListField(data?.information?.studios);
@@ -19,14 +91,17 @@ export default function DetailInfoSidebar({ data, isAnime, totalCount }) {
   const licensors = formatListField(data?.information?.licensors);
   const genres = formatListField(data?.information?.genres);
   const themes = formatListField(data?.information?.themes);
-  const demographics = formatListField(data?.information?.demographics);
+  const demographicItems = normalizeListArray(data?.information?.demographics);
+  const typeValue = data?.information?.type || "-";
+  const typeHref = buildTypeExploreHref(typeValue, isAnime);
+  const sourceValue = data?.information?.source || "-";
 
   return (
-    <div className="lg:col-span-4 space-y-6">
-      <div className="rounded-xl border border-border bg-surface p-5 space-y-6 shadow-sm">
+    <div className="lg:col-span-4 min-w-0 space-y-6">
+      <div className="rounded-none border border-border bg-surface p-4 sm:p-5 space-y-4 sm:space-y-5 shadow-sm">
         {/* Alternative Titles */}
-        <div>
-          <h3 className="font-black text-text text-base sm:text-lg tracking-tight font-heading border-b border-border pb-2.5 mb-3">
+        <div className="border-b border-border pb-5">
+          <h3 className="font-black text-text text-base sm:text-lg tracking-tight font-heading mb-3">
             Alternative Titles
           </h3>
           <div className="space-y-2 text-xs sm:text-sm text-text-2">
@@ -60,16 +135,47 @@ export default function DetailInfoSidebar({ data, isAnime, totalCount }) {
 
         {/* Information */}
         <div>
-          <h3 className="font-black text-text text-base sm:text-lg tracking-tight font-heading border-b border-border pb-2.5 mb-3">
+          <h3 className="font-black text-text text-base sm:text-lg tracking-tight font-heading mb-3">
             Information
           </h3>
           <div className="space-y-2.5 text-xs sm:text-sm text-text-2">
             <p>
               <span className="font-semibold text-text-2">Type:</span>{" "}
-              <span className="text-text font-semibold">
-                {data?.information?.type || "-"}
-              </span>
+              {typeHref ? (
+                <Link
+                  href={typeHref}
+                  className={`font-semibold ${INFO_ACCENT_LINK_CLASS}`}
+                >
+                  {typeValue}
+                </Link>
+              ) : (
+                <span className="text-text font-semibold">{typeValue}</span>
+              )}
             </p>
+
+            {demographicItems.length > 0 && (
+              <p className="leading-relaxed">
+                <span className="font-semibold text-text-2">Demographic:</span>{" "}
+                {demographicItems.map((demo, idx) => {
+                  const demoHref = buildDemographicExploreHref(demo, isAnime);
+                  return (
+                    <span key={`${demo}-${idx}`}>
+                      {idx > 0 ? ", " : ""}
+                      {demoHref ? (
+                        <Link
+                          href={demoHref}
+                          className={`font-medium ${INFO_ACCENT_LINK_CLASS}`}
+                        >
+                          {demo}
+                        </Link>
+                      ) : (
+                        <span className="text-text">{demo}</span>
+                      )}
+                    </span>
+                  );
+                })}
+              </p>
+            )}
 
             <p>
               <span className="font-semibold text-text-2">
@@ -196,7 +302,7 @@ export default function DetailInfoSidebar({ data, isAnime, totalCount }) {
             {(isAnime || Boolean(data?.information?.source)) && (
               <p>
                 <span className="font-semibold text-text-2">Source:</span>{" "}
-                <span className="text-text">{data?.information?.source || "-"}</span>
+                <span className="text-text">{sourceValue}</span>
               </p>
             )}
 
@@ -213,16 +319,12 @@ export default function DetailInfoSidebar({ data, isAnime, totalCount }) {
                 <span className="text-text">{themes}</span>
               </p>
             )}
-
-            {demographics && (
-              <p className="leading-relaxed">
-                <span className="font-semibold text-text-2">Demographic:</span>{" "}
-                <span className="text-text">{demographics}</span>
-              </p>
-            )}
           </div>
         </div>
       </div>
+
+      {/* Opening & Ending Theme Songs (Anime Only — desktop di sidebar kiri, mobile setelah Trailer) */}
+      {showThemeSongs && <DetailThemeSongs data={data} isAnime={isAnime} />}
     </div>
   );
 }

@@ -19,6 +19,7 @@ let hasClientMounted = false;
 export default function AuthGuard({ children }) {
   const user = useAuthStore((s) => s.user);
   const isLoading = useAuthStore((s) => s.isLoading);
+  const isLoggingOut = useAuthStore((s) => s.isLoggingOut);
   const router = useRouter();
   const [mounted, setMounted] = useState(() => hasClientMounted);
 
@@ -28,18 +29,21 @@ export default function AuthGuard({ children }) {
   }, []);
 
   useEffect(() => {
-    if (!mounted || isLoading) return;
+    if (!mounted || isLoading || isLoggingOut) return;
 
     if (!user) {
       router.replace("/login/");
     }
-  }, [user, isLoading, router, mounted]);
+  }, [user, isLoading, isLoggingOut, router, mounted]);
 
   // Tampilkan loading saat proses mount & pengecekan sesi
   if (!mounted || isLoading) {
     return (
-      <div className="flex min-h-[calc(100vh-3.5rem)] items-center justify-center bg-bg">
-        <p className="text-sm text-text-2 animate-pulse">Memeriksa sesi...</p>
+      <div className="flex flex-1 min-h-[calc(100dvh-4rem)] items-center justify-center bg-bg">
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+          <p className="text-xs sm:text-sm text-text-2 animate-pulse">Memeriksa sesi...</p>
+        </div>
       </div>
     );
   }
@@ -47,8 +51,13 @@ export default function AuthGuard({ children }) {
   // Jika belum login, jangan render apapun (sedang proses redirect)
   if (!user) {
     return (
-      <div className="flex min-h-[calc(100vh-3.5rem)] items-center justify-center bg-bg">
-        <p className="text-sm text-text-2">Mengalihkan ke login...</p>
+      <div className="flex flex-1 min-h-[calc(100dvh-4rem)] items-center justify-center bg-bg">
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+          <p className="text-xs sm:text-sm text-text-2">
+            {isLoggingOut ? "Mengalihkan ke beranda..." : "Mengalihkan ke login..."}
+          </p>
+        </div>
       </div>
     );
   }

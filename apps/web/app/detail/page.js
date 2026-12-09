@@ -8,7 +8,6 @@ import {
   Film,
   BookOpen,
   ArrowLeft,
-  ArrowUp,
   AlertCircle,
   PlusCircle,
   SearchX,
@@ -24,12 +23,17 @@ import {
 import useAuthStore from "@/store/authStore";
 import DetailInfoSidebar from "@/components/detail/DetailInfoSidebar";
 import DetailComments from "@/components/detail/DetailComments";
+import DetailRelatedSlider from "@/components/detail/DetailRelatedSlider";
+import DetailThemeSongs from "@/components/detail/DetailThemeSongs";
 import DetailMediaSections, {
   DetailSynopsis,
+  DetailTrailerSection,
 } from "@/components/detail/DetailMediaSections";
 import { Button } from "@/components/ui/button";
 import RatingBadge from "@/components/ui/RatingBadge";
+import ScrollToTopButton from "@/components/ui/ScrollToTopButton";
 import Tag from "@/components/ui/Tag";
+import TrackerAuthModal from "@/components/ui/TrackerAuthModal";
 import { getCatalogDetailApi } from "@/lib/api";
 import {
   enrichCatalogDetail,
@@ -45,6 +49,9 @@ import useTrackerStore, { getTrackerCompositeKey } from "@/store/trackerStore";
 const DETAIL_CACHE_TTL_MS = 5 * 60 * 1000;
 const DETAIL_CACHE_MAX_ENTRIES = 30;
 const detailCache = new Map();
+
+const FLOATING_BANNER_BUTTON_CLASS =
+  "pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-border/75 dark:border-white/15 bg-surface/40 dark:bg-surface/35 text-text shadow-sm backdrop-blur-md transition-all duration-200 hover:bg-surface/75 dark:hover:bg-surface/60 hover:border-primary/60 hover:scale-105 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer";
 
 function getCachedDetail(type, id) {
   if (!id) return null;
@@ -73,33 +80,30 @@ function setCachedDetail(type, id, payload) {
 
 function formatStatNumber(val) {
   if (!val || val === "-") return "-";
-  if (typeof val === "string") {
-    if (val.startsWith("#")) return val;
-    const cleanNum = Number(val.replace(/,/g, ""));
-    if (!Number.isNaN(cleanNum) && cleanNum > 0) {
-      if (cleanNum >= 1000000) return (cleanNum / 1000000).toFixed(1).replace(/\.0$/, "") + "m";
-      if (cleanNum >= 1000) return (cleanNum / 1000).toFixed(1).replace(/\.0$/, "") + "k";
-      return cleanNum.toLocaleString();
+  if (typeof val === "string" && val.startsWith("#")) return val;
+
+  const numericVal =
+    typeof val === "number" ? val : Number(String(val).replace(/,/g, ""));
+
+  if (!Number.isNaN(numericVal) && numericVal > 0) {
+    if (numericVal >= 1000000) {
+      return (numericVal / 1000000).toFixed(1).replace(/\.0$/, "") + "m";
     }
-    return val;
+    if (numericVal >= 1000) {
+      return (numericVal / 1000).toFixed(1).replace(/\.0$/, "") + "k";
+    }
+    return numericVal.toLocaleString();
   }
-  if (typeof val === "number") {
-    if (val >= 1000000) return (val / 1000000).toFixed(1).replace(/\.0$/, "") + "m";
-    if (val >= 1000) return (val / 1000).toFixed(1).replace(/\.0$/, "") + "k";
-    return val.toString();
-  }
-  return val;
+
+  return typeof val === "string" ? val.trim() : String(val);
 }
 
 /**
  * DetailContent — Menampilkan detail katalog dengan banner horizontal parallax
  * dan sheet konten utama yang selaras dengan halaman Beranda, Jelajah, dan Tracker.
  */
-function DetailContent() {
-  const searchParams = useSearchParams();
+function DetailContent({ type = "anime", id = null }) {
   const router = useRouter();
-  const type = searchParams.get("type") || "anime"; // "anime" | "manga"
-  const id = searchParams.get("id"); // MAL ID
 
   const initialCached = id ? getCachedDetail(type, id) : null;
   const [data, setData] = useState(initialCached);
@@ -134,11 +138,17 @@ function DetailContent() {
   const [bannerIdx, setBannerIdx] = useState(0);
   const bannerLayerRef = useRef(null);
 
-  // State Deteksi Error Pemutar Trailer (YouTube Embed)
+  // State Deteksi Error Pemutar Trailer (YouTube Embed) & breakpoint layout desktop (>= lg)
   const [trailerHasError, setTrailerHasError] = useState(false);
+  const [isDesktopLg, setIsDesktopLg] = useState(null);
 
-  // State tombol gulir cepat ke atas saat halaman digulir cukup dalam
-  const [showScrollTop, setShowScrollTop] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const syncLayout = () => setIsDesktopLg(mq.matches);
+    syncLayout();
+    mq.addEventListener("change", syncLayout);
+    return () => mq.removeEventListener("change", syncLayout);
+  }, []);
 
   const isAnime = type === "anime";
   const itemKey = `${type}:${id || ""}`;
@@ -172,18 +182,6 @@ function DetailContent() {
       if (rafId !== null) window.cancelAnimationFrame(rafId);
     };
   }, [isLoading, data]);
-
-  // Tampilkan tombol gulir ke atas saat pengguna sudah menggulir cukup jauh
-  useEffect(() => {
-    const handleScrollVisibility = () => {
-      const shouldShow = window.scrollY > 420;
-      setShowScrollTop((prev) => (prev === shouldShow ? prev : shouldShow));
-    };
-
-    handleScrollVisibility();
-    window.addEventListener("scroll", handleScrollVisibility, { passive: true });
-    return () => window.removeEventListener("scroll", handleScrollVisibility);
-  }, []);
 
   // Pre-check ketersediaan embed video YouTube via oEmbed API publik
   useEffect(() => {
@@ -251,26 +249,28 @@ function DetailContent() {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  // Tutup modal auth dengan tombol Escape
+  // Pastikan halaman detail selalu mulai dari posisi scroll paling atas & layer parallax selaras
   useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === "Escape" && showAuthModal) {
-        setShowAuthModal(false);
+    if (typeof window === "undefined") return undefined;
+
+    const resetScrollAndParallax = () => {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+      if (bannerLayerRef.current) {
+        const shift = Math.min(window.scrollY * 0.14, 56);
+        bannerLayerRef.current.style.transform = `translate3d(0, ${shift}px, 0) scale(1.08)`;
       }
     };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [showAuthModal]);
 
-  // Pastikan halaman detail selalu mulai dari posisi scroll paling atas
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-      const raf = requestAnimationFrame(() => {
-        window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-      });
-      return () => cancelAnimationFrame(raf);
-    }
+    resetScrollAndParallax();
+    let raf2 = null;
+    const raf1 = window.requestAnimationFrame(() => {
+      resetScrollAndParallax();
+      raf2 = window.requestAnimationFrame(resetScrollAndParallax);
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      if (raf2 !== null) window.cancelAnimationFrame(raf2);
+    };
   }, [type, id, isLoading]);
 
   // Ambil detail katalog (gunakan cache 5 menit jika tersedia) dan cek status tracker store
@@ -603,6 +603,7 @@ function DetailContent() {
   };
 
   const genres = Array.isArray(data?.information?.genres) ? data.information.genres : [];
+  const relations = Array.isArray(data?.relations) ? data.relations : [];
   const studioOrAuthor = isAnime
     ? data?.information?.studios?.length > 0
       ? data.information.studios.join(", ")
@@ -611,15 +612,26 @@ function DetailContent() {
       ? data.information.authors.join(", ")
       : "-";
   const formatType = data?.information?.type || "-";
+  const formattedMembers = formatStatNumber(data?.statistics?.members);
+  const heroMetadataPills = [
+    data?.information?.year || data?.year || null,
+    formatType && formatType !== "-" ? formatType : null,
+    !formatType || formatType.toLowerCase() !== (isAnime ? "anime" : "manga")
+      ? isAnime
+        ? "Anime"
+        : "Manga"
+      : null,
+    genres[0] || null,
+  ].filter(Boolean);
 
   return (
-    <div className="relative min-h-screen bg-bg text-text font-sans font-normal selection:bg-accent/30 selection:text-text transition-colors duration-200">
+    <div className="relative min-h-screen overflow-x-clip bg-bg text-text font-sans font-normal selection:bg-accent/30 selection:text-text transition-colors duration-200">
       {/* Toast Notification Floating Feedback (Selaras Beranda & Tracker) */}
       {toast && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 right-6 z-50 flex items-center gap-3 rounded-xl border border-border/60 bg-surface px-4 py-3 text-xs sm:text-sm font-semibold text-text shadow-sm backdrop-blur-md transition-all animate-in fade-in slide-in-from-bottom-3 duration-200"
+          className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 max-w-[calc(100vw-2rem)] flex items-center gap-3 rounded-lg border border-border/60 bg-surface px-4 py-3 text-xs sm:text-sm font-semibold text-text shadow-sm backdrop-blur-md transition-all animate-in fade-in slide-in-from-bottom-3 duration-200"
         >
           {toast.type === "success" ? (
             <CheckCircle2 size={17} className="text-secondary shrink-0" />
@@ -644,21 +656,21 @@ function DetailContent() {
       {isLoading && (
         <div className="animate-pulse">
           <div className="relative h-[285px] sm:h-[340px] md:h-[385px] lg:h-[415px] w-full bg-surface-2" />
-          <div className="relative z-10 -mt-12 sm:-mt-14 md:-mt-16 rounded-t-2xl sm:rounded-t-3xl border-t border-border/70 bg-bg pb-20">
-            <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-5 sm:space-y-6">
+          <div className="relative z-10 -mt-12 sm:-mt-14 md:-mt-16 rounded-t-lg sm:rounded-t-xl border-t border-border/70 bg-bg pb-24 md:pb-20">
+            <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 space-y-5 sm:space-y-6">
               <div className="flex flex-col md:flex-row items-center md:items-end gap-5 sm:gap-7">
-                <div className="-mt-24 sm:-mt-28 md:-mt-32 h-[200px] w-[135px] sm:h-[234px] sm:w-[158px] md:h-[262px] md:w-[176px] rounded-xl bg-surface shrink-0 border border-border shadow-xl" />
+                <div className="-mt-24 sm:-mt-28 md:-mt-32 h-[200px] w-[135px] sm:h-[234px] sm:w-[158px] md:h-[262px] md:w-[176px] rounded-lg bg-surface shrink-0 border border-border shadow-xl" />
                 <div className="space-y-3 w-full md:w-2/3 pt-2 md:pb-2">
                   <div className="flex gap-2">
-                    <div className="h-6 w-16 rounded-full bg-surface-2" />
-                    <div className="h-6 w-24 rounded-full bg-surface-2" />
+                    <div className="h-6 w-16 rounded-md bg-surface-2" />
+                    <div className="h-6 w-24 rounded-md bg-surface-2" />
                   </div>
-                  <div className="h-9 w-3/4 rounded-xl bg-surface border border-border" />
-                  <div className="h-5 w-1/4 rounded-lg bg-surface-2" />
+                  <div className="h-9 w-3/4 rounded-lg bg-surface border border-border" />
+                  <div className="h-5 w-1/4 rounded-md bg-surface-2" />
                 </div>
               </div>
-              <div className="h-12 w-52 rounded-xl bg-surface border border-border" />
-              <div className="h-28 w-full rounded-2xl bg-surface border border-border" />
+              <div className="h-12 w-52 rounded-lg bg-surface border border-border" />
+              <div className="h-28 w-full rounded-lg bg-surface border border-border" />
             </div>
           </div>
         </div>
@@ -667,8 +679,8 @@ function DetailContent() {
       {/* === KONDISI 2: 404 Not Found === */}
       {!isLoading && isNotFound && (
         <div className="mx-auto max-w-4xl px-4 sm:px-6 pt-24 sm:pt-28 pb-16">
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-border bg-surface px-6 py-20 text-center shadow-sm">
-            <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-destructive/10 text-destructive border border-destructive/20">
+          <div className="flex flex-col items-center justify-center rounded-lg border border-border bg-surface px-6 py-20 text-center shadow-sm">
+            <div className="flex h-16 w-16 items-center justify-center rounded-lg bg-destructive/10 text-destructive border border-destructive/20">
               <SearchX size={32} />
             </div>
             <h2 className="mt-5 text-xl sm:text-2xl font-black text-text tracking-tight font-heading">
@@ -680,14 +692,14 @@ function DetailContent() {
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
               <Link
                 href="/explore/"
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary hover:bg-primary-hover px-5 text-xs sm:text-sm font-bold text-primary-foreground shadow-sm shadow-primary/25 transition-all active:scale-95"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-primary hover:bg-primary-hover px-5 text-xs sm:text-sm font-bold text-primary-foreground shadow-sm shadow-primary/25 transition-all active:scale-95"
               >
                 <Search size={15} />
                 <span>Jelajahi Katalog Lainnya</span>
               </Link>
               <Link
                 href="/"
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-surface-2 hover:bg-surface-2-hover hover:border-border-hover px-5 text-xs sm:text-sm font-semibold text-text-2 hover:text-text transition-all active:scale-95"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-border bg-surface-2 hover:bg-surface-2-hover hover:border-border-hover px-5 text-xs sm:text-sm font-semibold text-text-2 hover:text-text transition-all active:scale-95"
               >
                 <ArrowLeft size={15} />
                 <span>Kembali ke Beranda</span>
@@ -700,9 +712,9 @@ function DetailContent() {
       {/* === KONDISI 3: Upstream Error === */}
       {!isLoading && !isNotFound && error && (
         <div className="mx-auto max-w-4xl px-4 sm:px-6 pt-24 sm:pt-28 pb-16">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5 rounded-2xl border border-destructive/30 bg-surface p-5 sm:p-6 text-sm text-text shadow-sm">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5 rounded-lg border border-destructive/30 bg-surface p-5 sm:p-6 text-sm text-text shadow-sm">
             <div className="flex items-start gap-4">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-destructive/10 text-destructive border border-destructive/25">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-destructive/10 text-destructive border border-destructive/25">
                 <WifiOff size={22} />
               </div>
               <div className="space-y-1">
@@ -724,7 +736,7 @@ function DetailContent() {
               </Button>
               <Link
                 href="/explore/"
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-surface-2 hover:bg-surface-2-hover hover:border-border-hover px-4 text-xs sm:text-sm font-semibold text-text-2 hover:text-text transition-all active:scale-95"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-border bg-surface-2 hover:bg-surface-2-hover hover:border-border-hover px-4 text-xs sm:text-sm font-semibold text-text-2 hover:text-text transition-all active:scale-95"
               >
                 <Search size={15} />
                 <span>Ke Jelajah</span>
@@ -791,7 +803,7 @@ function DetailContent() {
                   onClick={handleBack}
                   aria-label="Kembali"
                   title="Kembali"
-                  className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-border/80 bg-surface/85 text-text shadow-md backdrop-blur-md transition-all duration-200 hover:bg-surface hover:border-border-hover hover:scale-105 active:scale-95 focus:outline-none focus:ring-2 focus:ring-accent/40 cursor-pointer"
+                  className={FLOATING_BANNER_BUTTON_CLASS}
                 >
                   <ArrowLeft size={18} strokeWidth={2.2} />
                 </button>
@@ -800,7 +812,7 @@ function DetailContent() {
                   href="/"
                   aria-label="Beranda"
                   title="Beranda"
-                  className="pointer-events-auto flex h-10 w-10 items-center justify-center rounded-full border border-border/80 bg-surface/85 text-text shadow-md backdrop-blur-md transition-all duration-200 hover:bg-surface hover:border-border-hover hover:scale-105 active:scale-95 focus:outline-none focus:ring-2 focus:ring-accent/40 cursor-pointer"
+                  className={FLOATING_BANNER_BUTTON_CLASS}
                 >
                   <Home size={18} strokeWidth={2.2} />
                 </Link>
@@ -809,12 +821,12 @@ function DetailContent() {
           </div>
 
           {/* ===== 2. ELEMEN INTI PENUTUP BANNER (z-10 solid bg-bg dari Card ke bawah) ===== */}
-          <div className="relative z-10 -mt-12 sm:-mt-14 md:-mt-16 rounded-t-2xl sm:rounded-t-3xl border-t border-border/70 bg-bg pt-2 pb-20">
-            <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-5 sm:space-y-6">
+          <div className="relative z-10 -mt-12 sm:-mt-14 md:-mt-16 rounded-t-lg sm:rounded-t-xl border-t border-border/70 bg-bg pt-2 pb-24 md:pb-20">
+            <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 space-y-5 sm:space-y-6">
               {/* Header: Cover Poster + Badge & Judul */}
               <div className="flex flex-col md:flex-row items-center md:items-end gap-5 sm:gap-7">
                 {/* Cover Potret menonjol ke atas menyentuh banner */}
-                <div className="relative -mt-24 sm:-mt-28 md:-mt-32 h-[236px] w-[160px] sm:h-[248px] sm:w-[168px] md:h-[262px] md:w-[176px] shrink-0 overflow-hidden rounded-xl border border-border bg-surface shadow-2xl">
+                <div className="relative -mt-24 sm:-mt-28 md:-mt-32 h-[236px] w-[160px] sm:h-[248px] sm:w-[168px] md:h-[262px] md:w-[176px] shrink-0 overflow-hidden rounded-lg border border-border bg-surface shadow-2xl">
                   {poster ? (
                     /* eslint-disable-next-line @next/next/no-img-element */
                     <img
@@ -848,33 +860,15 @@ function DetailContent() {
                       </Tag>
                     )}
 
-                    {/* Tahun rilis */}
-                    {(data?.information?.year || data?.year) ? (
-                      <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-md bg-surface-2 text-text-2 border border-border/70 text-xs font-semibold select-none">
-                        {data?.information?.year || data?.year}
+                    {/* Tahun rilis, Format, Tipe, & Genre pertama */}
+                    {heroMetadataPills.map((pill, idx) => (
+                      <span
+                        key={`${idx}-${pill}`}
+                        className="inline-flex items-center justify-center px-2.5 py-1 rounded-md bg-surface-2 text-text border border-border/70 text-xs font-semibold select-none"
+                      >
+                        {pill}
                       </span>
-                    ) : null}
-
-                    {/* Format (TV, ONA, Movie, Manga, dsb) */}
-                    {formatType && formatType !== "-" ? (
-                      <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-md bg-surface-2 text-text-2 border border-border/70 text-xs font-semibold select-none">
-                        {formatType}
-                      </span>
-                    ) : null}
-
-                    {/* Tipe Media — Anime / Manga (hindari duplikasi jika formatType sudah sama) */}
-                    {(!formatType || formatType.toLowerCase() !== (isAnime ? "anime" : "manga")) ? (
-                      <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-md bg-surface-2 text-text-2 border border-border/70 text-xs font-semibold select-none">
-                        {isAnime ? "Anime" : "Manga"}
-                      </span>
-                    ) : null}
-
-                    {/* Genre pertama */}
-                    {genres[0] ? (
-                      <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-md bg-surface-2 text-text-2 border border-border/70 text-xs font-semibold select-none">
-                        {genres[0]}
-                      </span>
-                    ) : null}
+                    ))}
                   </div>
                 </div>
               </div>
@@ -887,11 +881,10 @@ function DetailContent() {
                     size="none"
                     loading={isSavingTracker}
                     onClick={handleToggleTracker}
-                    className={`h-11 w-[160px] sm:w-[168px] md:w-[176px] px-3 text-xs sm:text-[13px] font-bold rounded-lg whitespace-nowrap border border-transparent text-white shadow-sm ${
-                      trackedItem
-                        ? "bg-[#216e8d] hover:bg-[#1a5973] shadow-[#216e8d]/25"
-                        : "bg-[#2fa3d0] hover:bg-[#2487ad] shadow-[#2fa3d0]/25"
-                    }`}
+                    className={`h-11 w-[160px] sm:w-[168px] md:w-[176px] px-3 text-xs sm:text-[13px] font-bold rounded-lg whitespace-nowrap border border-transparent text-primary-foreground shadow-sm ${trackedItem
+                      ? "bg-[#216e8d] hover:bg-[#1a5973] shadow-[#216e8d]/25"
+                      : "bg-[#2fa3d0] hover:bg-[#2487ad] shadow-[#2fa3d0]/25"
+                      }`}
                   >
                     {trackedItem ? (
                       <>
@@ -907,8 +900,8 @@ function DetailContent() {
                   </Button>
                 </div>
 
-                {/* Kartu Mini Statistik Score & Members */}
-                <div className="flex h-11 items-center justify-center sm:justify-end gap-3.5 rounded-lg border border-border bg-surface px-4 shadow-sm self-center sm:self-auto">
+                {/* Statistik Ringkas Score & Members (Tanpa Box) */}
+                <div className="flex items-center justify-center sm:justify-end gap-4 sm:gap-5 self-center sm:self-auto">
                   <div
                     className="flex items-center gap-2 cursor-help"
                     title={`Score: ${data.statistics?.score || "-"}`}
@@ -918,14 +911,17 @@ function DetailContent() {
                       {data.statistics?.score || "-"}
                     </span>
                   </div>
-                  <div className="h-4 w-[1px] bg-border" aria-hidden="true" />
+                  <div
+                    className="h-5 w-[1.5px] rounded-full bg-text-2/45"
+                    aria-hidden="true"
+                  />
                   <div
                     className="flex items-center gap-2 cursor-help"
                     title={`Members: ${data.statistics?.members || "-"}`}
                   >
                     <Bookmark size={16} className="fill-detail-members text-detail-members shrink-0" />
                     <span className="text-sm sm:text-base font-bold text-text tabular-nums">
-                      {formatStatNumber(data.statistics?.members) || "-"}
+                      {formattedMembers}
                     </span>
                   </div>
                 </div>
@@ -935,12 +931,12 @@ function DetailContent() {
               <DetailSynopsis key={itemKey} synopsis={data.synopsis} />
 
               {/* ===== 5. METADATA CHIPS (Reusable Tag) ===== */}
-              <section aria-label="Metadata" className="w-full space-y-4">
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+              <section aria-label="Metadata" className="w-full">
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-6 gap-y-3.5 sm:gap-y-4">
                   {/* Genre */}
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
-                    <span className="shrink-0 text-xs font-bold uppercase tracking-wider text-text-3">
-                      Genre
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2">
+                    <span className="shrink-0 text-[11px] sm:text-xs font-bold uppercase tracking-wider text-text-3 leading-4">
+                      Genre:
                     </span>
                     <div className="flex flex-wrap items-center gap-1.5">
                       {genres.length > 0 ? (
@@ -949,7 +945,7 @@ function DetailContent() {
                             <Tag
                               variant="secondary"
                               size="default"
-                              className="px-3 py-1.5 hover:bg-secondary hover:text-secondary-foreground transition-colors cursor-pointer"
+                              className="px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-md sm:rounded-lg text-[11px] sm:text-xs leading-4 text-text font-semibold hover:bg-secondary hover:text-secondary-foreground transition-colors cursor-pointer"
                             >
                               {g}
                             </Tag>
@@ -963,216 +959,146 @@ function DetailContent() {
 
                   <div className="hidden lg:block h-6 w-[1px] bg-border" aria-hidden="true" />
 
-                  {/* Studio / Author */}
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
-                    <span className="shrink-0 text-xs font-bold uppercase tracking-wider text-text-3">
-                      {isAnime ? "Studio" : "Author"}
-                    </span>
-                    <Tag variant="plain" size="default" className="px-3 py-1.5">
-                      {studioOrAuthor}
-                    </Tag>
-                  </div>
+                  {/* Format, Studio/Author, & Episode/Chapter — grid sejajar di mobile, inline flex di sm+ */}
+                  <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-5 gap-y-2 sm:contents">
+                    {/* Format */}
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-1.5 sm:gap-2">
+                      <span className="shrink-0 text-[11px] sm:text-xs font-bold uppercase tracking-wider text-text-3 leading-4">
+                        Format:
+                      </span>
+                      <Tag
+                        variant="plain"
+                        size="default"
+                        className="px-2.5 py-0.5 sm:px-3 sm:py-1.5 rounded-md sm:rounded-lg text-[11px] sm:text-xs leading-4 min-h-6 sm:min-h-0 text-text font-semibold whitespace-nowrap"
+                      >
+                        {formatType}
+                      </Tag>
+                    </div>
 
-                  <div className="hidden lg:block h-6 w-[1px] bg-border" aria-hidden="true" />
+                    <div className="hidden lg:block h-6 w-[1px] bg-border" aria-hidden="true" />
 
-                  {/* Format */}
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
-                    <span className="shrink-0 text-xs font-bold uppercase tracking-wider text-text-3">
-                      Format
-                    </span>
-                    <Tag
-                      variant="plain"
-                      size="default"
-                      className="px-3 py-1.5 hover:bg-secondary hover:text-secondary-foreground hover:border-secondary transition-colors cursor-pointer"
-                    >
-                      {formatType}
-                    </Tag>
-                  </div>
+                    {/* Studio / Author */}
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-1.5 sm:gap-2 min-w-0">
+                      <span className="shrink-0 text-[11px] sm:text-xs font-bold uppercase tracking-wider text-text-3 leading-4">
+                        {isAnime ? "Studio:" : "Author:"}
+                      </span>
+                      <span className="inline-flex items-center min-h-6 sm:min-h-0 text-xs sm:text-sm font-semibold text-text leading-snug break-words">
+                        {studioOrAuthor}
+                      </span>
+                    </div>
 
-                  <div className="hidden lg:block h-6 w-[1px] bg-border" aria-hidden="true" />
+                    <div className="hidden lg:block h-6 w-[1px] bg-border" aria-hidden="true" />
 
-                  {/* Episodes / Chapters */}
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
-                    <span className="shrink-0 text-xs font-bold uppercase tracking-wider text-text-3">
-                      {isAnime ? "Episode" : "Chapter"}
-                    </span>
-                    <Tag variant="plain" size="default" className="px-3 py-1.5 tabular-nums">
-                      {totalCount !== null ? `${totalCount} ${isAnime ? "Eps" : "Ch"}` : "-"}
-                    </Tag>
+                    {/* Episodes / Chapters */}
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-1.5 sm:gap-2">
+                      <span className="shrink-0 text-[11px] sm:text-xs font-bold uppercase tracking-wider text-text-3 leading-4">
+                        {isAnime ? "Episode:" : "Chapter:"}
+                      </span>
+                      <span className="inline-flex items-center min-h-6 sm:min-h-0 text-xs sm:text-sm font-semibold text-text tabular-nums leading-snug whitespace-nowrap">
+                        {totalCount !== null ? `${totalCount} ${isAnime ? "Eps" : "Ch"}` : "-"}
+                      </span>
+                    </div>
                   </div>
                 </div>
               </section>
 
-              {/* ===== 6. DETAIL MENDALAM: CHARACTERS, STAFF, THEMES & INFO ===== */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 pt-6 border-t border-border items-start">
+              {/* ===== 6. DETAIL MENDALAM: ALTERNATIVE TITLES/INFO, TRAILER (BAWAH INFO DI MOBILE), CHARACTERS, STAFF, THEMES ===== */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-7 pt-6 border-t border-border items-start">
                 <DetailInfoSidebar
+                  key={itemKey}
                   data={data}
                   isAnime={isAnime}
                   totalCount={totalCount}
+                  showThemeSongs={isDesktopLg === true}
                 />
+
+                {/* Di mobile/tablet (< lg), Trailer berada tepat di bawah Alternative Titles / Information */}
+                {isDesktopLg === false && isAnime && (
+                  <DetailTrailerSection
+                    data={data}
+                    isAnime={isAnime}
+                    trailerHasError={trailerHasError}
+                  />
+                )}
+
+                {isDesktopLg === false && (
+                  <DetailThemeSongs data={data} isAnime={isAnime} />
+                )}
+
                 <DetailMediaSections
                   key={itemKey}
                   data={data}
                   isAnime={isAnime}
                   trailerHasError={trailerHasError}
+                  showTrailer={isDesktopLg === true}
                 />
               </div>
 
-              {/* ===== 7. KOMENTAR ===== */}
-              <DetailComments type={type} malId={malId} />
+              {/* ===== 7. SERI TERKAIT ===== */}
+              <DetailRelatedSlider
+                key={itemKey}
+                relations={relations}
+                currentType={type}
+                currentId={malId}
+              />
+
+              {/* ===== 8. KOMENTAR ===== */}
+              <DetailComments key={itemKey} type={type} malId={malId} />
             </div>
           </div>
         </>
       )}
 
       {/* Modal Dialog Prompt Auth — Desain Sinematik (Guest Tracker) */}
-      {showAuthModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="auth-modal-title"
-          className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-background/80 backdrop-blur-sm p-0 sm:p-4 animate-in fade-in duration-200"
-          onClick={() => setShowAuthModal(false)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative w-full sm:max-w-md animate-in slide-in-from-bottom-4 sm:zoom-in-95 duration-250"
-          >
-            {/* Tombol close ✕ polos di luar box popup */}
-            <button
-              type="button"
-              onClick={() => setShowAuthModal(false)}
-              aria-label="Tutup"
-              className="absolute -top-9 right-3 sm:top-0 sm:-right-10 z-10 flex h-8 w-8 items-center justify-center text-text hover:opacity-75 transition-opacity cursor-pointer"
-            >
-              <X size={20} strokeWidth={2.5} />
-            </button>
-
-            <div className="w-full rounded-t-xl sm:rounded-xl overflow-hidden shadow-2xl text-text bg-surface border border-border">
-              {/* ── ZONA HEADER: Banner sinematik + gradient scrim bawah ── */}
-              <div className="relative h-[220px] sm:h-[260px] w-full overflow-hidden bg-surface-2">
-                {/* Gambar banner anime/manga (sama persis dengan halaman detail) */}
-                {activeBannerUrl ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
-                    src={activeBannerUrl}
-                    alt={data?.title || "Banner"}
-                    referrerPolicy="no-referrer"
-                    className="absolute inset-0 h-full w-full object-cover object-center select-none scale-105"
-                    style={{ filter: "brightness(0.78)" }}
-                  />
-                ) : poster ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
-                    src={poster}
-                    alt={data?.title || "Poster"}
-                    referrerPolicy="no-referrer"
-                    className="absolute inset-0 h-full w-full object-cover object-top select-none scale-110"
-                    style={{ filter: "brightness(0.72)" }}
-                  />
-                ) : (
-                  <div className="absolute inset-0 bg-gradient-to-br from-surface-2 to-surface" />
-                )}
-
-                {/* Scrim bawah — menyatu halus ke konten kartu */}
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3/4 bg-gradient-to-t from-surface via-surface/80 to-transparent" />
-              </div>
-
-              {/* ── ZONA KONTEN: Di atas background semantik kartu ── */}
-              <div className="bg-surface px-5 pb-6 pt-0 space-y-4 -mt-1">
-                {/* Judul & Badge Metadata */}
-                <div className="space-y-2">
-                  <h3
-                    id="auth-modal-title"
-                    className="text-xl sm:text-2xl font-black leading-tight tracking-tight text-text font-heading"
-                  >
-                    {data?.title || "Untitled"}
-                  </h3>
-
-                  {/* Badge kapsul metadata: Tahun • Tipe • Genre utama • Skor */}
-                  <div className="flex flex-wrap items-center gap-2">
-                    {data?.information?.year || data?.year ? (
-                      <span className="rounded-md bg-surface-2 border border-border/80 px-2 py-0.5 text-[11px] font-semibold text-text dark:text-[#e6f0f5]">
-                        {data?.information?.year || data?.year}
-                      </span>
-                    ) : null}
-                    {data?.information?.type || formatType !== "-" ? (
-                      <span className="rounded-md bg-surface-2 border border-border/80 px-2 py-0.5 text-[11px] font-semibold text-text dark:text-[#e6f0f5]">
-                        {data?.information?.type || formatType}
-                      </span>
-                    ) : null}
-                    {isAnime ? (
-                      <span className="rounded-md bg-surface-2 border border-border/80 px-2 py-0.5 text-[11px] font-semibold text-text dark:text-[#e6f0f5]">Anime</span>
-                    ) : (
-                      <span className="rounded-md bg-surface-2 border border-border/80 px-2 py-0.5 text-[11px] font-semibold text-text dark:text-[#e6f0f5]">Manga</span>
-                    )}
-                    {data?.statistics?.score ? (
-                      <span className="rounded-md bg-score-bg border border-score-bg px-2 py-0.5 text-[11px] font-bold text-score-text">
-                        ★ {data.statistics.score}
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-
-                {/* Sinopsis ringkas — maks 3 baris */}
-                {data?.synopsis ? (
-                  <p className="text-xs sm:text-sm text-text-2 leading-relaxed line-clamp-3">
-                    {data.synopsis}
-                  </p>
-                ) : null}
-
-                {/* CTA utama: Masuk sesuai warna tema + tautan daftar */}
-                <div className="pt-1 space-y-3">
-                  <Link
-                    href={`/login/?redirect=${encodeURIComponent(
-                      typeof window !== "undefined"
-                        ? window.location.pathname + window.location.search
-                        : `/detail/?type=${type}&id=${id}`
-                    )}`}
-                    className="flex w-full items-center justify-center gap-2.5 rounded-lg bg-primary hover:bg-primary-hover active:scale-95 px-5 py-3 text-sm font-bold text-primary-foreground shadow-md transition-all select-none"
-                  >
-                    <span>Masuk untuk Melacak</span>
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>
-                  </Link>
-
-                  <p className="text-center text-xs text-text-3">
-                    Belum punya akun?{" "}
-                    <Link
-                      href={`/register/?redirect=${encodeURIComponent(
-                        typeof window !== "undefined"
-                          ? window.location.pathname + window.location.search
-                          : `/detail/?type=${type}&id=${id}`
-                      )}`}
-                      className="font-semibold text-primary underline underline-offset-2 hover:opacity-85 transition-opacity"
-                    >
-                      Daftar Akun Gratis
-                    </Link>
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <TrackerAuthModal
+        isOpen={showAuthModal}
+        item={{
+          id: malId,
+          type,
+          title: data?.title,
+          year: data?.information?.year || data?.year,
+          format: data?.information?.type || (formatType !== "-" ? formatType : null),
+          score: data?.statistics?.score,
+          synopsis: data?.synopsis,
+          poster,
+          bannerUrl: activeBannerUrl,
+          bannerCandidates,
+          redirectPath:
+            typeof window !== "undefined"
+              ? window.location.pathname + window.location.search
+              : `/detail/?type=${type}&id=${id}`,
+        }}
+        onClose={() => setShowAuthModal(false)}
+        disableEnrich
+      />
 
       {/* Tombol Mengambang Transparan: Gulir Cepat ke Atas saat halaman digulir jauh */}
-      {!isLoading && !isNotFound && !error && data && (
-        <button
-          type="button"
-          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-          aria-label="Gulir ke atas"
-          title="Kembali ke atas"
-          className={`fixed bottom-20 md:bottom-7 right-4 sm:right-6 lg:right-8 z-40 flex h-10 w-10 items-center justify-center rounded-full border border-border/90 dark:border-white/15 bg-surface/50 dark:bg-surface/40 text-text shadow-sm backdrop-blur-md transition-all duration-200 ease-out hover:bg-surface/75 dark:hover:bg-surface/65 hover:border-primary/60 hover:scale-105 active:scale-95 focus:outline-none focus:ring-2 focus:ring-primary/35 cursor-pointer ${
-            showScrollTop
-              ? "opacity-100 translate-y-0 pointer-events-auto"
-              : "opacity-0 translate-y-3 pointer-events-none"
-          }`}
-        >
-          <ArrowUp size={18} strokeWidth={2.2} />
-        </button>
-      )}
+      {!isLoading && !isNotFound && !error && data && <ScrollToTopButton />}
     </div>
   );
+}
+
+function DetailRouteView() {
+  const searchParams = useSearchParams();
+  const rawType = searchParams.get("type") || "anime";
+  const type = String(rawType).toLowerCase() === "manga" ? "manga" : "anime";
+  const id = searchParams.get("id") || "";
+  const routeKey = `${type}:${id}`;
+
+  // Nonaktifkan scrollRestoration browser selama berada di halaman detail agar navigasi Back dari Seri Terkait
+  // tidak memulihkan scroll lama dan merusak posisi banner sticky & layout.
+  useEffect(() => {
+    if (typeof window === "undefined" || !("scrollRestoration" in window.history)) {
+      return undefined;
+    }
+    const previousRestoration = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
+    return () => {
+      window.history.scrollRestoration = previousRestoration;
+    };
+  }, []);
+
+  return <DetailContent key={routeKey} type={type} id={id || null} />;
 }
 
 export default function DetailPage() {
@@ -1184,7 +1110,7 @@ export default function DetailPage() {
         </div>
       }
     >
-      <DetailContent />
+      <DetailRouteView />
     </Suspense>
   );
 }

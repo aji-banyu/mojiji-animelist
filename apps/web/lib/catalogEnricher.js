@@ -164,9 +164,9 @@ export function enrichCatalogDetail(rawData, type = "anime", id = 1) {
 
   const resolvedYoutubeId = isAnime
     ? extractYoutubeId(rawData.trailer) ||
-      rawData.youtube_id ||
-      POPULAR_ANIME_TRAILERS[numericId] ||
-      null
+    rawData.youtube_id ||
+    POPULAR_ANIME_TRAILERS[numericId] ||
+    null
     : null;
 
   const trailerEmbedUrl = buildTrailerEmbedUrl(resolvedYoutubeId);
@@ -181,8 +181,8 @@ export function enrichCatalogDetail(rawData, type = "anime", id = 1) {
   const rawTypeValue =
     rawData.format ||
     (rawData.type &&
-    rawData.type !== "anime" &&
-    rawData.type !== "manga"
+      rawData.type !== "anime" &&
+      rawData.type !== "manga"
       ? rawData.type
       : null);
 
@@ -212,30 +212,34 @@ export function enrichCatalogDetail(rawData, type = "anime", id = 1) {
 
   const characters = Array.isArray(rawData.characters)
     ? rawData.characters
-        .filter((ch) => ch && ch.name)
-        .map((ch) => ({
-          name: ch.name,
-          role: ch.role || "Supporting",
-          image: ch.image || "",
-          voiceActor:
-            isAnime && ch.voiceActor && ch.voiceActor.name
-              ? {
-                  name: ch.voiceActor.name,
-                  language: ch.voiceActor.language || "Japanese",
-                  image: ch.voiceActor.image || "",
-                }
-              : null,
-        }))
+      .filter((ch) => ch && ch.name)
+      .map((ch) => ({
+        name: ch.name,
+        role: ch.role || "Supporting",
+        image: ch.image || "",
+        voiceActor:
+          isAnime && ch.voiceActor && ch.voiceActor.name
+            ? {
+              name: ch.voiceActor.name,
+              language: ch.voiceActor.language || "Japanese",
+              image: ch.voiceActor.image || "",
+            }
+            : null,
+      }))
     : [];
 
   const staff = Array.isArray(rawData.staff)
     ? rawData.staff
-        .filter((st) => st && st.name)
-        .map((st) => ({
-          name: st.name,
-          role: st.role || "-",
-          image: st.image || "",
-        }))
+      .filter((st) => st && st.name)
+      .map((st) => ({
+        name: st.name,
+        role: st.role || "-",
+        image: st.image || "",
+      }))
+    : [];
+
+  const relations = Array.isArray(rawData.relations)
+    ? rawData.relations.filter((rel) => rel && rel.malId && rel.title)
     : [];
 
   return {
@@ -289,18 +293,19 @@ export function enrichCatalogDetail(rawData, type = "anime", id = 1) {
     trailer:
       isAnime && resolvedYoutubeId
         ? {
-            title: rawData.trailer?.title || "Official Trailer",
-            youtubeId: resolvedYoutubeId,
-            embedUrl: trailerEmbedUrl,
-            images: rawData.trailer?.images || null,
-            image:
-              maxTrailerImage ||
-              rawData.trailer?.images?.large_image_url ||
-              null,
-          }
+          title: rawData.trailer?.title || "Official Trailer",
+          youtubeId: resolvedYoutubeId,
+          embedUrl: trailerEmbedUrl,
+          images: rawData.trailer?.images || null,
+          image:
+            maxTrailerImage ||
+            rawData.trailer?.images?.large_image_url ||
+            null,
+        }
         : null,
     characters,
     staff,
+    relations,
     openings: isAnime ? openings : [],
     endings: isAnime ? endings : [],
   };
@@ -352,10 +357,10 @@ function mapJikanCharacters(list) {
         image: extractImageFromJikan(item.character.images),
         voiceActor: va?.person?.name
           ? {
-              name: va.person.name,
-              language: va.language || "Japanese",
-              image: extractImageFromJikan(va.person.images),
-            }
+            name: va.person.name,
+            language: va.language || "Japanese",
+            image: extractImageFromJikan(va.person.images),
+          }
           : null,
       });
     } else if (item?.name) {
@@ -569,10 +574,10 @@ export async function fetchTenraiDetailSupplement(mediaType, malId, options = {}
   const credits =
     includeCharacters || (normalizedType === "anime" && includeStaff)
       ? await fetchTenraiCreditsSupplement(normalizedType, numericId, {
-          signal,
-          includeCharacters,
-          includeStaff,
-        })
+        signal,
+        includeCharacters,
+        includeStaff,
+      })
       : { characters: [], staff: [] };
 
   if (!fullData && credits.characters.length === 0 && credits.staff.length === 0) {
@@ -651,8 +656,87 @@ function formatAniListDateRange(startDate, endDate) {
   return `${startStr} to ${endStr}`;
 }
 
+const RELATION_TYPE_PRIORITY = {
+  SEQUEL: 0,
+  PREQUEL: 1,
+  PARENT: 2,
+  SOURCE: 2,
+  ADAPTATION: 3,
+  SIDE_STORY: 4,
+  SPIN_OFF: 5,
+  ALTERNATIVE: 6,
+  COMPILATION: 7,
+  CONTAINS: 7,
+  SUMMARY: 8,
+  CHARACTER: 9,
+  OTHER: 10,
+};
+
+function normalizeAniListRelations(edges, currentMalId, currentMediaType) {
+  if (!Array.isArray(edges) || edges.length === 0) return [];
+  const selfType = currentMediaType === "manga" ? "manga" : "anime";
+  const mapped = [];
+
+  for (const edge of edges) {
+    const node = edge?.node;
+    const malId = Number(node?.idMal);
+    if (!node || !malId || Number.isNaN(malId) || !node.type) continue;
+
+    const relMediaType = node.type === "MANGA" ? "manga" : "anime";
+    if (malId === Number(currentMalId) && relMediaType === selfType) continue;
+
+    const relationType = edge.relationType || "OTHER";
+    const resolvedScore =
+      typeof node.averageScore === "number" && node.averageScore > 0
+        ? Number((node.averageScore / 10).toFixed(1))
+        : null;
+
+    mapped.push({
+      id: malId,
+      malId,
+      type: relMediaType,
+      relationType,
+      format:
+        formatEnumLabel(node.format) || (relMediaType === "manga" ? "Manga" : "TV"),
+      title:
+        node.title?.romaji ||
+        node.title?.english ||
+        node.title?.native ||
+        "Untitled",
+      image: node.coverImage?.large || node.coverImage?.medium || null,
+      bannerImage: node.bannerImage || null,
+      year: node.startDate?.year ?? null,
+      episodes: relMediaType === "anime" ? (node.episodes ?? null) : null,
+      chapters: relMediaType === "manga" ? (node.chapters ?? null) : null,
+      score: resolvedScore,
+      genres: Array.isArray(node.genres) ? node.genres.filter(Boolean).slice(0, 3) : [],
+    });
+  }
+
+  mapped.sort((a, b) => {
+    const pDiff =
+      (RELATION_TYPE_PRIORITY[a.relationType] ?? 99) -
+      (RELATION_TYPE_PRIORITY[b.relationType] ?? 99);
+    if (pDiff !== 0) return pDiff;
+    const yearA = a.year || 9999;
+    const yearB = b.year || 9999;
+    if (yearA !== yearB) return yearA - yearB;
+    return a.malId - b.malId;
+  });
+
+  const seenKeys = new Set();
+  const deduped = [];
+  for (const item of mapped) {
+    const key = `${item.type}:${item.malId}`;
+    if (seenKeys.has(key)) continue;
+    seenKeys.add(key);
+    deduped.push(item);
+  }
+  return deduped;
+}
+
 /**
- * Mengambil banner horizontal resmi, trailer YouTube, serta metadata/karakter/staf
+ * Mengambil banner horizontal resmi, trailer YouTube, serta metadata/karakter/staf/relasi
  * dari AniList GraphQL berdasarkan MAL ID.
  */
 export async function fetchAniListMediaDetails(malId, mediaType, options = {}) {
@@ -735,6 +819,33 @@ export async function fetchAniListMediaDetails(malId, mediaType, options = {}) {
             }
           }
         }
+        relations {
+          edges {
+            relationType(version: 2)
+            node {
+              idMal
+              type
+              format
+              title {
+                romaji
+                english
+                native
+              }
+              coverImage {
+                large
+                medium
+              }
+              bannerImage
+              startDate {
+                year
+              }
+              episodes
+              chapters
+              averageScore
+              genres
+            }
+          }
+        }
       }
     }
   `;
@@ -774,33 +885,39 @@ export async function fetchAniListMediaDetails(malId, mediaType, options = {}) {
 
     const characters = Array.isArray(media.characters?.edges)
       ? media.characters.edges
-          .filter((edge) => edge?.node?.name?.full)
-          .map((edge) => {
-            const va = Array.isArray(edge.voiceActors) ? edge.voiceActors[0] : null;
-            return {
-              name: edge.node.name.full,
-              role: edge.role ? capitalizeWord(edge.role) : "Supporting",
-              image: edge.node.image?.large || "",
-              voiceActor: va?.name?.full
-                ? {
-                    name: va.name.full,
-                    language: "Japanese",
-                    image: va.image?.large || "",
-                  }
-                : null,
-            };
-          })
+        .filter((edge) => edge?.node?.name?.full)
+        .map((edge) => {
+          const va = Array.isArray(edge.voiceActors) ? edge.voiceActors[0] : null;
+          return {
+            name: edge.node.name.full,
+            role: edge.role ? capitalizeWord(edge.role) : "Supporting",
+            image: edge.node.image?.large || "",
+            voiceActor: va?.name?.full
+              ? {
+                name: va.name.full,
+                language: "Japanese",
+                image: va.image?.large || "",
+              }
+              : null,
+          };
+        })
       : [];
 
     const staff = Array.isArray(media.staff?.edges)
       ? media.staff.edges
-          .filter((edge) => edge?.node?.name?.full)
-          .map((edge) => ({
-            name: edge.node.name.full,
-            role: edge.role || "-",
-            image: edge.node.image?.large || "",
-          }))
+        .filter((edge) => edge?.node?.name?.full)
+        .map((edge) => ({
+          name: edge.node.name.full,
+          role: edge.role || "-",
+          image: edge.node.image?.large || "",
+        }))
       : [];
+
+    const relations = normalizeAniListRelations(
+      media.relations?.edges,
+      numericId,
+      mediaType
+    );
 
     return {
       bannerImage: media.bannerImage || null,
@@ -825,6 +942,7 @@ export async function fetchAniListMediaDetails(malId, mediaType, options = {}) {
       studios: mainStudios.length > 0 ? mainStudios : allStudios,
       characters,
       staff,
+      relations,
     };
   } catch (err) {
     if (options.signal?.aborted) {
@@ -861,18 +979,18 @@ export function mergeCatalogDetailSources(backendRaw, jikanSup, anilistSup) {
   const resolvedTrailer = backendTrailerId
     ? backendRaw.trailer
     : jikanTrailerId
-    ? jikanSup.trailer
-    : anilistSup?.trailerYoutubeId
-    ? {
-        title: "Official PV Trailer",
-        youtubeId: anilistSup.trailerYoutubeId,
-        embedUrl: buildTrailerEmbedUrl(anilistSup.trailerYoutubeId),
-        images: anilistSup.trailerThumbnail
-          ? { maximum_image_url: anilistSup.trailerThumbnail }
-          : null,
-        image: anilistSup.trailerThumbnail || null,
-      }
-    : backendRaw.trailer || jikanSup?.trailer || null;
+      ? jikanSup.trailer
+      : anilistSup?.trailerYoutubeId
+        ? {
+          title: "Official PV Trailer",
+          youtubeId: anilistSup.trailerYoutubeId,
+          embedUrl: buildTrailerEmbedUrl(anilistSup.trailerYoutubeId),
+          images: anilistSup.trailerThumbnail
+            ? { maximum_image_url: anilistSup.trailerThumbnail }
+            : null,
+          image: anilistSup.trailerThumbnail || null,
+        }
+        : backendRaw.trailer || jikanSup?.trailer || null;
 
   return {
     ...backendRaw,
@@ -952,6 +1070,92 @@ export function mergeCatalogDetailSources(backendRaw, jikanSup, anilistSup) {
     endings: pickFirstArray(backendRaw.endings, backendRaw.theme?.endings, jikanSup?.endings),
     characters: pickFirstArray(backendRaw.characters, anilistSup?.characters, jikanSup?.characters),
     staff: pickFirstArray(backendRaw.staff, anilistSup?.staff, jikanSup?.staff),
+    relations: pickFirstArray(anilistSup?.relations, backendRaw.relations),
     trailer: resolvedTrailer,
   };
+}
+
+/**
+ * Mengambil peta banner horizontal resmi dari AniList dalam satu permintaan batch
+ * untuk memperkaya kartu landscape 16:9 pada Beranda.
+ */
+export async function fetchAniListBannerBatch(
+  malIds = [],
+  mediaType = "anime",
+  options = {}
+) {
+  const uniqueIds = Array.from(
+    new Set(
+      (Array.isArray(malIds) ? malIds : [])
+        .map((id) => Number(id))
+        .filter((id) => Number.isFinite(id) && id > 0)
+    )
+  ).slice(0, 25);
+
+  if (uniqueIds.length === 0) return {};
+
+  const query = `
+    query ($ids: [Int], $type: MediaType) {
+      Page(perPage: 25) {
+        media(idMal_in: $ids, type: $type) {
+          idMal
+          bannerImage
+          trailer {
+            id
+            site
+            thumbnail
+          }
+        }
+      }
+    }
+  `;
+
+  const reqControl = createDetailRequestSignal(options.signal, 3500);
+  try {
+    const res = await fetch("https://graphql.anilist.co", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        query,
+        variables: {
+          ids: uniqueIds,
+          type: mediaType === "manga" ? "MANGA" : "ANIME",
+        },
+      }),
+      signal: reqControl.signal,
+    });
+
+    if (!res.ok) return {};
+    const json = await res.json();
+    const list = json?.data?.Page?.media;
+    if (!Array.isArray(list)) return {};
+
+    const bannerMap = {};
+    for (const media of list) {
+      const malId = Number(media?.idMal);
+      if (!malId) continue;
+      const ytId =
+        media.trailer?.site === "youtube" && media.trailer?.id
+          ? media.trailer.id
+          : null;
+      const resolved =
+        media.bannerImage ||
+        media.trailer?.thumbnail ||
+        (ytId ? `https://img.youtube.com/vi/${ytId}/maxresdefault.jpg` : null);
+      if (resolved) {
+        bannerMap[malId] = resolved;
+      }
+    }
+    return bannerMap;
+  } catch (err) {
+    if (options.signal?.aborted) {
+      throw err;
+    }
+    return {};
+  } finally {
+    reqControl.cleanup();
+  }
 }

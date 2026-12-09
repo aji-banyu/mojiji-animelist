@@ -22,7 +22,7 @@ const Input = React.forwardRef(function Input(
         type={actualType}
         aria-invalid={error ? "true" : undefined}
         className={cn(
-          "h-11 w-full rounded-lg border border-border bg-surface px-3.5 py-2 text-sm text-text placeholder:text-text-3 transition-colors outline-none",
+          "h-10 sm:h-11 w-full rounded-lg border border-border bg-surface px-3 sm:px-3.5 py-2 text-sm text-text placeholder:text-text-3 transition-colors outline-none",
           "hover:border-border-hover focus:border-primary focus:outline-none focus:ring-0",
           "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-45",
           isPassword && "pr-10",
@@ -37,7 +37,7 @@ const Input = React.forwardRef(function Input(
           tabIndex={-1}
           aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
           onClick={() => setShowPassword((v) => !v)}
-          className="absolute right-3 top-1/2 -translate-y-1/2 text-text-3 hover:text-text transition-colors p-1 cursor-pointer"
+          className="absolute right-2.5 sm:right-3 top-1/2 -translate-y-1/2 text-text-3 hover:text-text transition-colors p-1 cursor-pointer"
         >
           {showPassword ? (
             <EyeOff className="size-4" strokeWidth={1.8} />
@@ -54,18 +54,18 @@ const Input = React.forwardRef(function Input(
   }
 
   return (
-    <div className="w-full space-y-1.5">
+    <div className="w-full space-y-1 sm:space-y-1.5">
       {label && (
-        <label htmlFor={inputId} className="block text-sm font-medium text-text-2">
+        <label htmlFor={inputId} className="block text-xs sm:text-sm font-medium text-text-2">
           {label}
         </label>
       )}
       {inputElement}
       {hint && !error && (
-        <p className="text-xs text-text-3">{hint}</p>
+        <p className="text-[11px] sm:text-xs text-text-3">{hint}</p>
       )}
       {error && (
-        <p role="alert" className="text-xs text-destructive">
+        <p role="alert" className="text-[11px] sm:text-xs text-destructive">
           {error}
         </p>
       )}

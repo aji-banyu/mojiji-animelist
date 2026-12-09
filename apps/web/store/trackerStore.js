@@ -165,14 +165,15 @@ const useTrackerStore = create((set, get) => ({
         response?.data && typeof response.data === "object"
           ? response.data
           : {
-              id: `trk_${normalizedType}_${malId}`,
-              mediaType: normalizedType,
-              media_type: normalizedType,
-              malId: Number(malId) || malId,
-              mal_id: Number(malId) || malId,
-              status,
-              progress,
-            };
+            id: `trk_${normalizedType}_${malId}`,
+            mediaType: normalizedType,
+            media_type: normalizedType,
+            malId: Number(malId) || malId,
+            mal_id: Number(malId) || malId,
+            status,
+            progress,
+            createdAt: new Date().toISOString(),
+          };
 
       const hydrated = {
         ...metadata,
@@ -192,7 +193,7 @@ const useTrackerStore = create((set, get) => ({
       return { ok: true, alreadyExists: false, item: hydrated };
     } catch (err) {
       if (err?.status === 409 || err?.error?.code === "CONFLICT") {
-        await get().fetchTrackerList({ force: true }).catch(() => {});
+        await get().fetchTrackerList({ force: true }).catch(() => { });
         const existing = get().findItem(normalizedType, malId);
         return { ok: true, alreadyExists: true, item: existing };
       }
@@ -204,17 +205,20 @@ const useTrackerStore = create((set, get) => ({
     const prevItems = get().items;
     const prevItem = prevItems.find((it) => String(it.id) === String(id));
     const nextProgNum = Number(newProgress) || 0;
+    const nowIso = new Date().toISOString();
 
     // 1. Pembaruan optimistik di state lokal seketika
     set((state) => ({
       items: state.items.map((it) =>
         String(it.id) === String(id)
           ? {
-              ...it,
-              status: newStatus,
-              progress: nextProgNum,
-              total: nextTotal || it.total,
-            }
+            ...it,
+            status: newStatus,
+            progress: nextProgNum,
+            total: nextTotal || it.total,
+            updatedAt: nowIso,
+            updated_at: nowIso,
+          }
           : it
       ),
     }));
@@ -229,17 +233,21 @@ const useTrackerStore = create((set, get) => ({
           typeof serverProgress === "number" && (serverProgress > 0 || nextProgNum === 0)
             ? serverProgress
             : nextProgNum;
+        const resolvedUpdatedAt =
+          response.data.updatedAt || response.data.updated_at || nowIso;
 
         set((state) => ({
           items: state.items.map((it) =>
             String(it.id) === String(id)
               ? {
-                  ...it,
-                  ...response.data,
-                  status: response.data.status || newStatus,
-                  progress: safeProgress,
-                  total: nextTotal || response.data.total || it.total,
-                }
+                ...it,
+                ...response.data,
+                status: response.data.status || newStatus,
+                progress: safeProgress,
+                total: nextTotal || response.data.total || it.total,
+                updatedAt: resolvedUpdatedAt,
+                updated_at: resolvedUpdatedAt,
+              }
               : it
           ),
         }));

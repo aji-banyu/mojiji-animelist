@@ -3,37 +3,102 @@
 import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import Link from "next/link";
 import {
-  Heart,
   MessageCircle,
-  CornerDownRight,
   Send,
   User,
   ChevronDown,
   Check,
   ArrowUpDown,
+  Trash2,
+  AlertCircle,
+  RotateCcw,
+  Loader2,
 } from "lucide-react";
 import useAuthStore from "@/store/authStore";
 import { Button } from "@/components/ui/button";
+import {
+  getCommentsApi,
+  createCommentApi,
+  deleteCommentApi,
+} from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-const INPUT_WRAPPER_CLASS =
-  "flex flex-1 min-w-0 items-end gap-2.5 rounded-xl border border-border px-3.5 outline-none hover:border-border-hover focus-within:border-primary/40 transition-colors cursor-text";
+const MAX_COMMENT_LENGTH = 500;
+const WARN_COMMENT_LENGTH = 450;
+const COMMENTS_PAGE_LIMIT = 20;
+
+const INPUT_BOX_CLASS =
+  "flex-1 min-w-0 overflow-hidden rounded-xl sm:rounded-2xl border border-border";
 
 const TEXTAREA_BASE_CLASS =
-  "w-full flex-1 min-w-0 resize-none border-0 bg-transparent py-[3px] text-sm leading-[22px] text-text placeholder:text-text-3 outline-none focus:outline-none focus:ring-0 custom-scrollbar";
+  "w-full resize-none border-0 bg-transparent text-xs sm:text-sm leading-[18px] sm:leading-[22px] text-text placeholder:text-text-3 outline-none focus:outline-none focus:ring-0 custom-scrollbar";
 
 const COMMENT_SORT_OPTIONS = [
   { value: "newest", label: "Terbaru" },
-  { value: "best", label: "Terbaik" },
   { value: "oldest", label: "Terlama" },
 ];
 
 /* ─── Helpers ─────────────────────────────────────────────── */
-function getInitials(name) {
-  if (!name) return "AN";
-  const parts = name.trim().split(/[\s_]+/);
-  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
-  return name.slice(0, 2).toUpperCase();
+function decodeCommentEntities(text) {
+  if (typeof text !== "string" || !text) return "";
+  // Decode HTML entities dari sanitizeContent backend dengan aman;
+  // &amp; didecode paling akhir agar tidak terjadi double-unescape.
+  return text
+    .replace(/&#0*39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&gt;/g, ">")
+    .replace(/&lt;/g, "<")
+    .replace(/&amp;/g, "&");
+}
+
+function normalizeComment(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const id = raw.id ?? raw._id;
+  if (!id) return null;
+
+  return {
+    id: String(id),
+    userId: raw.userId ?? raw.user_id ?? null,
+    username: raw.username || "Pengguna",
+    mediaType: raw.mediaType ?? raw.media_type ?? "",
+    malId: Number(raw.malId ?? raw.mal_id) || null,
+    content: decodeCommentEntities(raw.content ?? ""),
+    createdAt: raw.createdAt ?? raw.created_at ?? new Date().toISOString(),
+    updatedAt: raw.updatedAt ?? raw.updated_at ?? raw.createdAt ?? raw.created_at ?? "",
+  };
+}
+
+function isCanceledRequest(err) {
+  return Boolean(
+    err?.isCanceled ||
+      err?.name === "AbortError" ||
+      err?.name === "CanceledError" ||
+      err?.code === "ERR_CANCELED"
+  );
+}
+
+function extractErrorMessage(err, fallback) {
+  if (err?.status === 401) {
+    return "Sesi Anda telah berakhir. Silakan masuk kembali untuk melanjutkan.";
+  }
+  if (err?.status === 429) {
+    return (
+      err?.error?.message ||
+      "Terlalu banyak komentar dalam waktu singkat. Silakan tunggu 1 menit."
+    );
+  }
+  const details = err?.error?.details;
+  if (Array.isArray(details) && details.length > 0) {
+    const first = details[0];
+    if (typeof first === "string" && first.trim()) return first;
+    if (typeof first?.message === "string" && first.message.trim()) {
+      return first.message;
+    }
+  }
+  if (typeof err?.error?.message === "string" && err.error.message.trim()) {
+    return err.error.message;
+  }
+  return fallback;
 }
 
 function formatRelativeTime(isoString, nowMs) {
@@ -74,208 +139,143 @@ function autoResizeTextarea(el, maxHeight) {
   el.style.overflowY = el.scrollHeight > maxHeight ? "auto" : "hidden";
 }
 
-/* ─── Avatar ──────────────────────────────────────────────── */
-function Avatar({ username, className = "" }) {
+/* ─── Avatar (Ikon Profil Default Ringkas) ───────────────── */
+function Avatar({ size = "md", className = "" }) {
+  const isSmall = size === "sm";
   return (
     <span
-      className={`h-8 w-8 shrink-0 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center select-none uppercase ${className}`}
+      aria-hidden="true"
+      className={`${
+        isSmall ? "h-5 w-5 sm:h-7 sm:w-7" : "h-6 w-6 sm:h-8 sm:w-8"
+      } shrink-0 rounded-full bg-surface-2 border border-border text-text-2 flex items-center justify-center select-none ${className}`}
     >
-      {getInitials(username)}
+      <User
+        size={isSmall ? 11 : 12}
+        className={isSmall ? "sm:h-[13px] sm:w-[13px]" : "sm:h-[15px] sm:w-[15px]"}
+      />
     </span>
   );
 }
 
-/* ─── Soft Like Button ────────────────────────────────────── */
-function LikeButton({ liked, count, size = 13, onClick }) {
+/* ─── Character Counter ──────────────────────────────────── */
+function CharacterCounter({ length, max = MAX_COMMENT_LENGTH }) {
+  const isAtLimit = length >= max;
+  const isNearLimit = !isAtLimit && length >= WARN_COMMENT_LENGTH;
+
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`inline-flex items-center gap-1 text-xs font-semibold transition-colors cursor-pointer outline-none focus:outline-none ${
-        liked ? "text-text-2" : "text-text-3 hover:text-destructive/75"
-      }`}
-      aria-label={liked ? "Batalkan suka" : "Suka"}
+    <span
+      aria-live="polite"
+      className={cn(
+        "text-[10px] sm:text-[11px] font-mono tabular-nums select-none transition-colors",
+        isAtLimit
+          ? "text-destructive font-semibold"
+          : isNearLimit
+            ? "text-amber-600 dark:text-amber-400 font-medium"
+            : "text-text-3"
+      )}
     >
-      <Heart
-        size={size}
-        className={
-          liked
-            ? "fill-destructive/65 text-destructive/80 transition-colors"
-            : "transition-colors"
-        }
-      />
-      <span className="tabular-nums">{count}</span>
-    </button>
+      {length}/{max}
+    </span>
   );
 }
 
-/* ─── Single Reply ────────────────────────────────────────── */
-function ReplyItem({ reply, nowMs, onLikeReply, commentId }) {
+/* ─── Loading Skeleton ────────────────────────────────────── */
+function CommentSkeletonList() {
   return (
-    <div className="flex gap-2.5 group">
-      <Avatar username={reply.username} />
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-sm font-bold text-text leading-none">
-            {reply.username}
-          </span>
-          <time
-            dateTime={reply.createdAt}
-            title={formatExactTime(reply.createdAt)}
-            className="text-[11px] text-text-3"
-          >
-            {formatRelativeTime(reply.createdAt, nowMs)}
-          </time>
+    <div className="p-3 sm:p-6 divide-y divide-border/60" aria-busy="true" aria-label="Memuat komentar">
+      {[0, 1, 2].map((idx) => (
+        <div key={idx} className="py-3 sm:py-5 first:pt-0 last:pb-0 flex gap-2 sm:gap-3 animate-pulse">
+          <div className="h-6 w-6 sm:h-8 sm:w-8 shrink-0 rounded-full bg-surface-2 border border-border" />
+          <div className="flex-1 space-y-2">
+            <div className="flex items-center gap-2">
+              <div className="h-3 sm:h-3.5 w-24 rounded bg-surface-2" />
+              <div className="h-2.5 w-16 rounded bg-surface-2" />
+            </div>
+            <div className="h-3 sm:h-3.5 w-full rounded bg-surface-2" />
+            <div className="h-3 sm:h-3.5 w-3/4 rounded bg-surface-2" />
+          </div>
         </div>
-        <p className="mt-1 text-sm text-text leading-relaxed break-words">
-          {reply.content}
-        </p>
-        <div className="mt-1.5">
-          <LikeButton
-            liked={reply.likedByMe}
-            count={reply.likes}
-            size={12}
-            onClick={() => onLikeReply(commentId, reply.id)}
-          />
-        </div>
-      </div>
+      ))}
     </div>
   );
 }
 
-/* ─── Single Comment ──────────────────────────────────────── */
+/* ─── Single Comment (Komentar Biasa Tanpa Like/Reply/Profil) ─── */
 function CommentItem({
   comment,
   nowMs,
-  currentUser,
-  onLike,
-  onLikeReply,
-  onReplySubmit,
+  isOwner,
+  isConfirmingDelete,
+  isDeleting,
+  onRequestDelete,
+  onCancelDelete,
+  onConfirmDelete,
 }) {
-  const [showReplyInput, setShowReplyInput] = useState(false);
-  const [replyValue, setReplyValue] = useState("");
-  const replyRef = useRef(null);
-
-  const handleToggleReply = useCallback(() => {
-    setShowReplyInput((v) => {
-      if (!v) setTimeout(() => replyRef.current?.focus(), 50);
-      return !v;
-    });
-  }, []);
-
-  const handleSendReply = useCallback(() => {
-    const content = replyValue.trim();
-    if (!content) return;
-    onReplySubmit(comment.id, content);
-    setReplyValue("");
-    setShowReplyInput(false);
-  }, [comment.id, onReplySubmit, replyValue]);
-
-  const handleReplyKeyDown = useCallback(
-    (e) => {
-      if (e.key === "Enter" && !e.shiftKey && replyValue.trim()) {
-        e.preventDefault();
-        handleSendReply();
-      }
-    },
-    [handleSendReply, replyValue]
-  );
-
   return (
-    <div className="flex gap-3 group">
-      <Avatar username={comment.username} />
+    <div className="flex gap-2 sm:gap-3 group">
+      <Avatar className="mt-0.5 sm:mt-0" />
 
       <div className="flex-1 min-w-0">
-        {/* Meta */}
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-sm font-bold text-text leading-none">
-            {comment.username}
-          </span>
-          <time
-            dateTime={comment.createdAt}
-            title={formatExactTime(comment.createdAt)}
-            className="text-[11px] text-text-3"
-          >
-            {formatRelativeTime(comment.createdAt, nowMs)}
-          </time>
-        </div>
-
-        {/* Content */}
-        <p className="mt-1 text-sm text-text leading-relaxed break-words">
-          {comment.content}
-        </p>
-
-        {/* Actions */}
-        <div className="mt-2 flex items-center gap-3.5">
-          <LikeButton
-            liked={comment.likedByMe}
-            count={comment.likes}
-            size={13}
-            onClick={() => onLike(comment.id)}
-          />
-
-          {currentUser && (
-            <button
-              type="button"
-              onClick={handleToggleReply}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-text-3 hover:text-primary-text transition-colors cursor-pointer outline-none focus:outline-none"
+        {/* Meta & Aksi Hapus Khusus Pemilik */}
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+            <span className="text-xs sm:text-sm font-bold text-text leading-none">
+              {comment.username}
+            </span>
+            <time
+              dateTime={comment.createdAt}
+              title={formatExactTime(comment.createdAt)}
+              className="text-[10px] sm:text-[11px] text-text-3"
             >
-              <CornerDownRight size={12} />
-              Balas
-            </button>
-          )}
-        </div>
+              {formatRelativeTime(comment.createdAt, nowMs)}
+            </time>
+          </div>
 
-        {/* Inline Reply Input */}
-        {showReplyInput && currentUser && (
-          <div className="mt-3 flex max-w-xl items-start gap-2.5">
-            <Avatar username={currentUser.username} className="mt-1" />
-            <div
-              onClick={() => replyRef.current?.focus()}
-              className={`${INPUT_WRAPPER_CLASS} bg-bg py-[5px] min-h-[40px]`}
-            >
-              <textarea
-                ref={replyRef}
-                value={replyValue}
-                onChange={(e) => setReplyValue(e.target.value)}
-                onKeyDown={handleReplyKeyDown}
-                placeholder={`Balas ke ${comment.username}...`}
-                rows={1}
-                className={TEXTAREA_BASE_CLASS}
-                style={{ maxHeight: "120px", overflowY: "hidden" }}
-                onInput={(e) => autoResizeTextarea(e.target, 120)}
-              />
-              {replyValue.trim() && (
+          {isOwner && (
+            <div className="shrink-0 flex items-center gap-1.5">
+              {isConfirmingDelete ? (
+                <div className="inline-flex items-center gap-1 rounded-md border border-border bg-surface-2 px-1.5 py-0.5">
+                  <span className="text-[10px] sm:text-[11px] text-text-2 font-medium px-0.5">
+                    Hapus?
+                  </span>
+                  <button
+                    type="button"
+                    disabled={isDeleting}
+                    onClick={() => onConfirmDelete(comment.id)}
+                    className="rounded px-1.5 py-0.5 text-[10px] sm:text-[11px] font-bold bg-destructive text-white hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1"
+                  >
+                    {isDeleting && <Loader2 size={10} className="animate-spin" />}
+                    <span>Ya</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isDeleting}
+                    onClick={onCancelDelete}
+                    className="rounded px-1.5 py-0.5 text-[10px] sm:text-[11px] font-semibold text-text-2 hover:text-text hover:bg-surface transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    Batal
+                  </button>
+                </div>
+              ) : (
                 <button
                   type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleSendReply();
-                  }}
-                  className="shrink-0 inline-flex h-7 w-7 items-center justify-center bg-transparent text-primary hover:text-primary-hover active:scale-95 transition-all cursor-pointer outline-none focus:outline-none"
-                  aria-label="Kirim balasan"
+                  onClick={() => onRequestDelete(comment.id)}
+                  aria-label="Hapus komentar"
+                  title="Hapus komentar"
+                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] text-text-3 hover:text-destructive hover:bg-surface-2 transition-colors cursor-pointer"
                 >
-                  <Send size={14} />
+                  <Trash2 size={12} className="sm:h-[13px] sm:w-[13px]" />
+                  <span className="hidden sm:inline text-[11px] font-medium">Hapus</span>
                 </button>
               )}
             </div>
-          </div>
-        )}
+          )}
+        </div>
 
-        {/* Reply Thread */}
-        {comment.replies && comment.replies.length > 0 && (
-          <div className="mt-3 pl-3.5 border-l-2 border-border space-y-3">
-            {comment.replies.map((reply) => (
-              <ReplyItem
-                key={reply.id}
-                reply={reply}
-                nowMs={nowMs}
-                commentId={comment.id}
-                onLikeReply={onLikeReply}
-              />
-            ))}
-          </div>
-        )}
+        {/* Content */}
+        <p className="mt-1 text-xs sm:text-sm text-text leading-snug sm:leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+          {comment.content}
+        </p>
       </div>
     </div>
   );
@@ -284,13 +284,42 @@ function CommentItem({
 /* ─── Main Component ──────────────────────────────────────── */
 export default function DetailComments({ type, malId }) {
   const user = useAuthStore((s) => s.user);
+  const logout = useAuthStore((s) => s.logout);
+
   const [comments, setComments] = useState([]);
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: COMMENTS_PAGE_LIMIT,
+    total: 0,
+    totalPages: 0,
+  });
+  const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [fetchError, setFetchError] = useState(null);
+
   const [inputValue, setInputValue] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState(null);
+
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
+  const [actionError, setActionError] = useState(null);
+
   const [sortBy, setSortBy] = useState("newest");
   const [sortOpen, setSortOpen] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [reloadNonce, setReloadNonce] = useState(0);
+
   const textareaRef = useRef(null);
   const sortRef = useRef(null);
+  const fetchSeqRef = useRef(0);
+
+  const normalizedType = String(type || "").trim().toLowerCase();
+  const numericMalId = Number(malId);
+  const hasValidTarget =
+    (normalizedType === "anime" || normalizedType === "manga") &&
+    Number.isInteger(numericMalId) &&
+    numericMalId > 0;
 
   /* ── Realtime clock tick for relative timestamps ── */
   useEffect(() => {
@@ -320,31 +349,154 @@ export default function DetailComments({ type, malId }) {
     };
   }, [sortOpen]);
 
+  /* ── Fetch komentar halaman pertama dari API ── */
+  useEffect(() => {
+    if (!hasValidTarget) {
+      setComments([]);
+      setPagination({
+        page: 1,
+        limit: COMMENTS_PAGE_LIMIT,
+        total: 0,
+        totalPages: 0,
+      });
+      setIsLoading(false);
+      setFetchError(null);
+      return undefined;
+    }
+
+    const seq = ++fetchSeqRef.current;
+    const controller = new AbortController();
+
+    setIsLoading(true);
+    setFetchError(null);
+    setActionError(null);
+    setConfirmDeleteId(null);
+
+    getCommentsApi(
+      {
+        type: normalizedType,
+        malId: numericMalId,
+        page: 1,
+        limit: COMMENTS_PAGE_LIMIT,
+      },
+      controller.signal
+    )
+      .then((res) => {
+        if (controller.signal.aborted || seq !== fetchSeqRef.current) return;
+        const payload = res?.data || res || {};
+        const rawList = Array.isArray(payload.comments) ? payload.comments : [];
+        const normalized = rawList.map(normalizeComment).filter(Boolean);
+        const pag = payload.pagination || {};
+
+        setComments(normalized);
+        setPagination({
+          page: Number(pag.page) || 1,
+          limit: Number(pag.limit) || COMMENTS_PAGE_LIMIT,
+          total:
+            typeof pag.total === "number" ? pag.total : normalized.length,
+          totalPages:
+            typeof pag.totalPages === "number"
+              ? pag.totalPages
+              : normalized.length > 0
+                ? 1
+                : 0,
+        });
+        setNowMs(Date.now());
+      })
+      .catch((err) => {
+        if (
+          controller.signal.aborted ||
+          seq !== fetchSeqRef.current ||
+          isCanceledRequest(err)
+        ) {
+          return;
+        }
+        setFetchError(
+          extractErrorMessage(
+            err,
+            "Gagal memuat komentar. Silakan coba lagi beberapa saat."
+          )
+        );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted && seq === fetchSeqRef.current) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [hasValidTarget, normalizedType, numericMalId, reloadNonce]);
+
+  /* ── Muat halaman berikutnya ── */
+  const handleLoadMore = useCallback(async () => {
+    if (!hasValidTarget || isLoadingMore) return;
+    if (pagination.page >= pagination.totalPages) return;
+
+    const nextPage = pagination.page + 1;
+    setIsLoadingMore(true);
+    setActionError(null);
+
+    try {
+      const res = await getCommentsApi({
+        type: normalizedType,
+        malId: numericMalId,
+        page: nextPage,
+        limit: pagination.limit || COMMENTS_PAGE_LIMIT,
+      });
+      const payload = res?.data || res || {};
+      const rawList = Array.isArray(payload.comments) ? payload.comments : [];
+      const incoming = rawList.map(normalizeComment).filter(Boolean);
+      const pag = payload.pagination || {};
+
+      setComments((prev) => {
+        const seenIds = new Set(prev.map((item) => item.id));
+        const merged = [...prev];
+        for (const item of incoming) {
+          if (!seenIds.has(item.id)) {
+            seenIds.add(item.id);
+            merged.push(item);
+          }
+        }
+        return merged;
+      });
+      setPagination((prev) => ({
+        page: Number(pag.page) || nextPage,
+        limit: Number(pag.limit) || prev.limit,
+        total: typeof pag.total === "number" ? pag.total : prev.total,
+        totalPages:
+          typeof pag.totalPages === "number" ? pag.totalPages : prev.totalPages,
+      }));
+      setNowMs(Date.now());
+    } catch (err) {
+      if (!isCanceledRequest(err)) {
+        setActionError(
+          extractErrorMessage(err, "Gagal memuat komentar tambahan.")
+        );
+      }
+    } finally {
+      setIsLoadingMore(false);
+    }
+  }, [hasValidTarget, isLoadingMore, normalizedType, numericMalId, pagination]);
+
   /* ── Redirect path for guest ── */
   const redirectPath =
     typeof window !== "undefined"
       ? `/login/?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`
       : "/login/";
 
-  /* ── Total count (top-level + replies) ── */
-  const totalCount = comments.reduce(
-    (acc, c) => acc + 1 + (c.replies?.length || 0),
-    0
-  );
+  /* ── Total count ── */
+  const totalCount = Math.max(pagination.total, comments.length);
+  const hasMorePages =
+    pagination.totalPages > 0 && pagination.page < pagination.totalPages;
 
-  /* ── Sorted comments ── */
+  /* ── Sorted comments (hanya Terbaru / Terlama) ── */
   const sortedComments = useMemo(() => {
     const list = [...comments];
     if (sortBy === "oldest") {
       return list.sort(
         (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
-      );
-    }
-    if (sortBy === "best") {
-      return list.sort(
-        (a, b) =>
-          b.likes - a.likes ||
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
       );
     }
     return list.sort(
@@ -355,126 +507,137 @@ export default function DetailComments({ type, malId }) {
   const activeSortLabel =
     COMMENT_SORT_OPTIONS.find((opt) => opt.value === sortBy)?.label || "Terbaru";
 
-  /* ── Handlers ── */
-  const handleSubmit = useCallback(() => {
-    const content = inputValue.trim();
-    if (!content || !user) return;
-    const nowIso = new Date().toISOString();
-    setNowMs(Date.now());
-    setComments((prev) => [
-      {
-        id: crypto.randomUUID(),
+  /* ── Kirim komentar baru ke API ── */
+  const handleSubmit = useCallback(async () => {
+    const trimmed = inputValue.trim();
+    if (!trimmed || !user || !hasValidTarget || isSubmitting) return;
+    const content = trimmed.slice(0, MAX_COMMENT_LENGTH);
+
+    setIsSubmitting(true);
+    setSubmitError(null);
+    setActionError(null);
+
+    try {
+      const res = await createCommentApi({
+        type: normalizedType,
+        malId: numericMalId,
+        content,
+      });
+
+      const rawCreated = res?.data?.comment || res?.data || res;
+      const createdComment = normalizeComment(rawCreated) || {
+        id: `temp_${Date.now()}`,
         userId: user.id,
         username: user.username,
+        mediaType: normalizedType,
+        malId: numericMalId,
         content,
-        createdAt: nowIso,
-        likes: 0,
-        likedByMe: false,
-        replies: [],
-      },
-      ...prev,
-    ]);
-    setInputValue("");
-    if (textareaRef.current) {
-      textareaRef.current.style.height = "auto";
-      textareaRef.current.style.overflowY = "hidden";
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+
+      setNowMs(Date.now());
+      setComments((prev) => {
+        if (prev.some((c) => c.id === createdComment.id)) return prev;
+        return [createdComment, ...prev];
+      });
+      setPagination((prev) => ({
+        ...prev,
+        total: Math.max(prev.total, comments.length) + 1,
+      }));
+      setInputValue("");
+      if (textareaRef.current) {
+        textareaRef.current.style.height = "auto";
+        textareaRef.current.style.overflowY = "hidden";
+      }
+    } catch (err) {
+      if (err?.status === 401) {
+        logout();
+      }
+      setSubmitError(
+        extractErrorMessage(
+          err,
+          "Gagal mengirim komentar. Silakan coba lagi."
+        )
+      );
+    } finally {
+      setIsSubmitting(false);
     }
-  }, [inputValue, user]);
+  }, [
+    comments.length,
+    hasValidTarget,
+    inputValue,
+    isSubmitting,
+    logout,
+    normalizedType,
+    numericMalId,
+    user,
+  ]);
 
   const handleKeyDown = useCallback(
     (e) => {
-      if (e.key === "Enter" && !e.shiftKey && inputValue.trim()) {
+      if (
+        e.key === "Enter" &&
+        !e.shiftKey &&
+        inputValue.trim() &&
+        !isSubmitting
+      ) {
         e.preventDefault();
         handleSubmit();
       }
     },
-    [inputValue, handleSubmit]
+    [handleSubmit, inputValue, isSubmitting]
   );
 
-  const handleLike = useCallback((commentId) => {
-    setComments((prev) =>
-      prev.map((c) =>
-        c.id === commentId
-          ? {
-              ...c,
-              likedByMe: !c.likedByMe,
-              likes: c.likedByMe ? c.likes - 1 : c.likes + 1,
-            }
-          : c
-      )
-    );
-  }, []);
+  /* ── Hapus komentar milik sendiri ── */
+  const handleConfirmDelete = useCallback(
+    async (commentId) => {
+      if (!commentId || deletingId) return;
+      setDeletingId(commentId);
+      setActionError(null);
 
-  const handleLikeReply = useCallback((commentId, replyId) => {
-    setComments((prev) =>
-      prev.map((c) =>
-        c.id === commentId
-          ? {
-              ...c,
-              replies: c.replies.map((r) =>
-                r.id === replyId
-                  ? {
-                      ...r,
-                      likedByMe: !r.likedByMe,
-                      likes: r.likedByMe ? r.likes - 1 : r.likes + 1,
-                    }
-                  : r
-              ),
-            }
-          : c
-      )
-    );
-  }, []);
-
-  const handleReplySubmit = useCallback(
-    (parentId, content) => {
-      if (!user || !content) return;
-      const nowIso = new Date().toISOString();
-      setNowMs(Date.now());
-      setComments((prev) =>
-        prev.map((c) =>
-          c.id === parentId
-            ? {
-                ...c,
-                replies: [
-                  ...(c.replies || []),
-                  {
-                    id: crypto.randomUUID(),
-                    userId: user.id,
-                    username: user.username,
-                    content,
-                    createdAt: nowIso,
-                    likes: 0,
-                    likedByMe: false,
-                  },
-                ],
-              }
-            : c
-        )
-      );
+      try {
+        await deleteCommentApi(commentId);
+        setComments((prev) => prev.filter((item) => item.id !== commentId));
+        setPagination((prev) => ({
+          ...prev,
+          total: Math.max(0, prev.total - 1),
+        }));
+        setConfirmDeleteId(null);
+      } catch (err) {
+        if (err?.status === 401) {
+          logout();
+        }
+        setActionError(
+          extractErrorMessage(
+            err,
+            "Gagal menghapus komentar. Silakan coba lagi."
+          )
+        );
+      } finally {
+        setDeletingId(null);
+      }
     },
-    [user]
+    [deletingId, logout]
   );
 
-  /* suppress unused vars for future API integration */
-  void type;
-  void malId;
+  const canSubmit = Boolean(inputValue.trim()) && !isSubmitting && hasValidTarget;
 
   /* ───────────────────────── RENDER ───────────────────────── */
   return (
-    <section className="pt-6 border-t border-border space-y-5">
-      {/* ── Header + Sortiran (Sejajar lebar box komentar) ── */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <h2 className="text-lg sm:text-xl font-black tracking-tight text-text font-heading">
+    <section className="pt-6 border-t border-border space-y-4 sm:space-y-5">
+      {/* ── Header Komentar + Sortiran Sejajar ── */}
+      <div className="flex max-w-4xl items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <h2 className="text-base sm:text-xl font-black tracking-tight text-text font-heading">
             Komentar
           </h2>
-          <span className="text-xs font-bold text-text-3 bg-surface-2 border border-border rounded-full px-2.5 py-0.5 tabular-nums">
+          <span className="text-xs sm:text-base font-bold text-text-2 tabular-nums">
             {totalCount}
           </span>
         </div>
 
-        {/* Sort Dropdown */}
+        {/* Sort Dropdown Sejajar Pojok Kanan Header */}
         <div className="relative shrink-0" ref={sortRef}>
           <Button
             variant="outline"
@@ -482,14 +645,14 @@ export default function DetailComments({ type, malId }) {
             onClick={() => setSortOpen((prev) => !prev)}
             aria-expanded={sortOpen}
             aria-haspopup="listbox"
-            className="rounded-full px-3.5 text-xs font-semibold gap-1.5"
+            className="h-8 sm:h-9 rounded-md px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold gap-1 sm:gap-1.5"
           >
-            <ArrowUpDown size={13} className="text-text-2" />
+            <ArrowUpDown size={12} className="sm:h-[13px] sm:w-[13px] text-text-2" />
             <span>{activeSortLabel}</span>
             <ChevronDown
-              size={14}
+              size={13}
               className={cn(
-                "text-text-2 transition-transform duration-150",
+                "sm:h-3.5 sm:w-3.5 text-text-2 transition-transform duration-150",
                 sortOpen && "rotate-180"
               )}
             />
@@ -499,7 +662,7 @@ export default function DetailComments({ type, malId }) {
             <div
               role="listbox"
               aria-label="Urutkan komentar berdasarkan"
-              className="absolute right-0 top-full mt-2 z-30 w-40 overflow-hidden rounded-xl border border-border bg-surface shadow-lg animate-in fade-in zoom-in-95 duration-150"
+              className="absolute right-0 top-full mt-1.5 sm:mt-2 z-30 w-36 sm:w-40 overflow-hidden rounded-md border border-border bg-surface shadow-lg animate-in fade-in zoom-in-95 duration-150"
             >
               {COMMENT_SORT_OPTIONS.map((opt) => {
                 const isSelected = sortBy === opt.value;
@@ -514,14 +677,16 @@ export default function DetailComments({ type, malId }) {
                       setSortOpen(false);
                     }}
                     className={cn(
-                      "flex w-full items-center justify-between px-4 py-2.5 text-xs sm:text-sm transition-colors cursor-pointer",
+                      "flex w-full items-center justify-between px-3 py-2 sm:px-4 sm:py-2.5 text-xs sm:text-sm transition-colors cursor-pointer",
                       isSelected
-                        ? "bg-primary-soft text-primary-text font-bold"
+                        ? "bg-accent-soft text-accent-text dark:text-accent font-bold"
                         : "font-medium text-text-2 hover:text-text hover:bg-surface-2"
                     )}
                   >
                     <span>{opt.label}</span>
-                    {isSelected && <Check size={14} className="text-primary-text" />}
+                    {isSelected && (
+                      <Check size={14} className="text-accent-text dark:text-accent" />
+                    )}
                   </button>
                 );
               })}
@@ -530,87 +695,186 @@ export default function DetailComments({ type, malId }) {
         </div>
       </div>
 
-      {/* ── Input Bar (Tetap ringkas, terpisah di atas box) ── */}
-      <div className="max-w-2xl">
+      {/* ── Form Tulis Komentar / Ajakan Masuk (Sejajar Lebar Box Komentar) ── */}
+      <div className="w-full max-w-4xl space-y-2">
+        {submitError && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs sm:text-sm text-destructive"
+          >
+            <AlertCircle size={15} className="shrink-0 mt-0.5" />
+            <span>{submitError}</span>
+          </div>
+        )}
+
         {user ? (
-          /* Logged-in: active flex input bar */
-          <div className="flex gap-3 items-start">
-            <Avatar username={user.username} className="mt-1.5" />
+          <div className="flex gap-2 sm:gap-3 items-start">
+            <Avatar className="mt-0.5 sm:mt-1" />
             <div
-              onClick={() => textareaRef.current?.focus()}
-              className={`${INPUT_WRAPPER_CLASS} bg-surface py-[7px] min-h-[44px]`}
+              onClick={() => {
+                if (!isSubmitting) textareaRef.current?.focus();
+              }}
+              className={cn(
+                INPUT_BOX_CLASS,
+                "bg-surface",
+                isSubmitting ? "opacity-75 cursor-wait" : "cursor-text"
+              )}
             >
-              <textarea
-                ref={textareaRef}
-                value={inputValue}
-                onChange={(e) => setInputValue(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder="Tulis komentar..."
-                rows={1}
-                className={TEXTAREA_BASE_CLASS}
-                style={{ maxHeight: "160px", overflowY: "hidden" }}
-                onInput={(e) => autoResizeTextarea(e.target, 160)}
-              />
-              {inputValue.trim() && (
+              <div className="px-2.5 pt-2 pb-0.5 sm:px-3.5 sm:pt-2.5 sm:pb-2">
+                <textarea
+                  ref={textareaRef}
+                  value={inputValue}
+                  disabled={isSubmitting}
+                  maxLength={MAX_COMMENT_LENGTH}
+                  onChange={(e) => {
+                    if (submitError) setSubmitError(null);
+                    setInputValue(e.target.value.slice(0, MAX_COMMENT_LENGTH));
+                  }}
+                  onKeyDown={handleKeyDown}
+                  placeholder="Tulis komentar..."
+                  rows={1}
+                  className={`${TEXTAREA_BASE_CLASS} min-h-[24px] sm:min-h-[44px] disabled:cursor-wait`}
+                  style={{ maxHeight: "160px", overflowY: "hidden" }}
+                  onInput={(e) => autoResizeTextarea(e.target, 160)}
+                />
+              </div>
+
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="flex items-center justify-between gap-2 px-2.5 py-1.5 sm:px-3.5 sm:py-2 cursor-default"
+              >
+                <CharacterCounter length={inputValue.length} />
+
                 <button
                   type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleSubmit();
-                  }}
-                  className="shrink-0 inline-flex h-7 w-7 items-center justify-center bg-transparent text-primary hover:text-primary-hover active:scale-95 transition-all cursor-pointer outline-none focus:outline-none"
+                  onClick={handleSubmit}
+                  disabled={!canSubmit}
+                  className="inline-flex items-center gap-1 sm:gap-1.5 rounded-lg bg-primary hover:bg-primary-hover px-2.5 sm:px-3.5 py-1 sm:py-1.5 text-[11px] sm:text-xs font-bold text-primary-foreground shadow-xs active:scale-95 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100"
                   aria-label="Kirim komentar"
                 >
-                  <Send size={16} />
+                  {isSubmitting ? (
+                    <Loader2 size={11} className="sm:h-[13px] sm:w-[13px] animate-spin" />
+                  ) : (
+                    <Send size={11} className="sm:h-[13px] sm:w-[13px]" />
+                  )}
+                  <span>{isSubmitting ? "Mengirim..." : "Kirim"}</span>
                 </button>
-              )}
+              </div>
             </div>
           </div>
         ) : (
-          /* Guest: clickable bar → redirect to login */
-          <div className="flex items-center gap-3 rounded-xl border border-border bg-surface px-3.5 py-2 min-h-[44px]">
-            <div className="h-8 w-8 shrink-0 rounded-full bg-surface-2 border border-border flex items-center justify-center">
-              <User size={15} className="text-text-3" />
+          /* Guest: ajakan "Masuk untuk berkomentar" sebagai pengganti kotak tulis */
+          <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 rounded-xl sm:rounded-2xl border border-border bg-surface px-3 sm:px-4 py-2 sm:py-3 min-h-[42px] sm:min-h-[46px]">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+              <div className="h-6 w-6 sm:h-8 sm:w-8 shrink-0 rounded-full bg-surface-2 border border-border flex items-center justify-center">
+                <User size={12} className="sm:h-[15px] sm:w-[15px] text-text-3" />
+              </div>
+              <span className="text-xs sm:text-sm font-medium text-text-2">
+                Masuk untuk berkomentar
+              </span>
             </div>
-            <span className="flex-1 text-sm text-text-3 select-none">
-              Tulis komentar...
-            </span>
+
             <Link
               href={redirectPath}
-              className="shrink-0 bg-primary text-primary-foreground text-xs font-bold rounded-full px-4 py-1.5 hover:bg-primary-hover transition-colors"
+              className="inline-flex shrink-0 items-center gap-1 sm:gap-1.5 rounded-lg bg-primary hover:bg-primary-hover px-3 sm:px-4 py-1.5 text-[11px] sm:text-xs font-bold text-primary-foreground shadow-xs transition-colors"
             >
-              Masuk
+              <User size={12} strokeWidth={2.35} className="sm:h-[13px] sm:w-[13px]" />
+              <span>Masuk</span>
             </Link>
           </div>
         )}
       </div>
 
-      {/* ── Box Isi Komentar (Terpisah dari Input Bar) ── */}
-      <div className="w-full rounded-xl border border-border bg-surface shadow-sm">
-        {sortedComments.length === 0 ? (
-          <div className="flex w-full flex-col items-center justify-center gap-3 px-4 py-12 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full border border-border bg-surface-2 text-text-3">
-              <MessageCircle size={20} strokeWidth={1.6} />
+      {/* ── Error Aksi Tambahan (Hapus / Muat Lagi) ── */}
+      {actionError && (
+        <div
+          role="alert"
+          className="w-full max-w-4xl flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs sm:text-sm text-destructive"
+        >
+          <AlertCircle size={15} className="shrink-0 mt-0.5" />
+          <span>{actionError}</span>
+        </div>
+      )}
+
+      {/* ── Box Isi Komentar (Terpisah dari Input Bar, Kotak Tajam) ── */}
+      <div className="w-full max-w-4xl rounded-none border border-border bg-surface shadow-sm">
+        {isLoading ? (
+          <CommentSkeletonList />
+        ) : fetchError ? (
+          <div className="flex w-full flex-col items-center justify-center gap-3 px-4 py-8 sm:py-12 text-center">
+            <div className="flex h-9 w-9 sm:h-11 sm:w-11 items-center justify-center rounded-full border border-destructive/30 bg-destructive/10 text-destructive">
+              <AlertCircle size={18} />
             </div>
-            <p className="text-sm font-semibold text-text-2">
+            <p className="text-xs sm:text-sm font-medium text-text-2 max-w-md">
+              {fetchError}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setReloadNonce((n) => n + 1)}
+              className="gap-1.5 text-xs"
+            >
+              <RotateCcw size={13} />
+              <span>Coba Lagi</span>
+            </Button>
+          </div>
+        ) : sortedComments.length === 0 ? (
+          <div className="flex w-full flex-col items-center justify-center gap-2.5 sm:gap-3 px-4 py-7 sm:py-12 text-center">
+            <div className="flex h-9 w-9 sm:h-12 sm:w-12 items-center justify-center rounded-full border border-border bg-surface-2 text-text-3">
+              <MessageCircle size={16} strokeWidth={1.6} className="sm:h-5 sm:w-5" />
+            </div>
+            <p className="text-xs sm:text-sm font-semibold text-text-2">
               Belum ada komentar
             </p>
           </div>
         ) : (
-          <div className="p-5 sm:p-6 divide-y divide-border/60">
-            {sortedComments.map((comment) => (
-              <div key={comment.id} className="py-5 first:pt-0 last:pb-0">
-                <CommentItem
-                  comment={comment}
-                  nowMs={nowMs}
-                  currentUser={user}
-                  onLike={handleLike}
-                  onLikeReply={handleLikeReply}
-                  onReplySubmit={handleReplySubmit}
-                />
+          <>
+            <div className="p-3 sm:p-6 divide-y divide-border/60">
+              {sortedComments.map((comment) => {
+                const isOwner = Boolean(
+                  user?.id &&
+                    comment.userId &&
+                    String(user.id) === String(comment.userId)
+                );
+                return (
+                  <div key={comment.id} className="py-3 sm:py-5 first:pt-0 last:pb-0">
+                    <CommentItem
+                      comment={comment}
+                      nowMs={nowMs}
+                      isOwner={isOwner}
+                      isConfirmingDelete={confirmDeleteId === comment.id}
+                      isDeleting={deletingId === comment.id}
+                      onRequestDelete={(id) => {
+                        setActionError(null);
+                        setConfirmDeleteId(id);
+                      }}
+                      onCancelDelete={() => setConfirmDeleteId(null)}
+                      onConfirmDelete={handleConfirmDelete}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+
+            {hasMorePages && (
+              <div className="border-t border-border px-3 py-3 sm:px-6 flex justify-center">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isLoadingMore}
+                  onClick={handleLoadMore}
+                  className="text-xs font-semibold gap-1.5"
+                >
+                  {isLoadingMore && <Loader2 size={13} className="animate-spin" />}
+                  <span>
+                    {isLoadingMore ? "Memuat..." : "Muat lebih banyak"}
+                  </span>
+                </Button>
               </div>
-            ))}
-          </div>
+            )}
+          </>
         )}
       </div>
     </section>

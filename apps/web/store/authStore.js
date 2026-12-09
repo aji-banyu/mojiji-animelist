@@ -18,6 +18,7 @@ const useAuthStore = create(
       // --- State ---
       user: null, // { id, username, email } | null
       isLoading: false,
+      isLoggingOut: false,
 
       // --- Actions ---
       login: (userData) =>
@@ -28,6 +29,7 @@ const useAuthStore = create(
             email: userData?.email || "dika@mojiji.com",
           },
           isLoading: false,
+          isLoggingOut: false,
         }),
 
       logout: () =>
@@ -39,6 +41,11 @@ const useAuthStore = create(
       setLoading: (value) =>
         set({
           isLoading: value,
+        }),
+
+      setLoggingOut: (value) =>
+        set({
+          isLoggingOut: Boolean(value),
         }),
 
       // Verifikasi sesi cookie ke backend saat aplikasi dimuat / di-refresh
@@ -53,6 +60,7 @@ const useAuthStore = create(
                 username: userData.username,
                 email: userData.email,
               },
+              isLoggingOut: false,
             });
           } else {
             set({ user: null });

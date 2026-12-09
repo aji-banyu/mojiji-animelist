@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Eye } from "lucide-react";
-import RatingBadge from "@/components/ui/RatingBadge";
+import { Eye, Plus, Check, Loader2 } from "lucide-react";
+import RatingBadge, { formatScore } from "@/components/ui/RatingBadge";
+import useQuickTracker from "@/hooks/useQuickTracker";
 
 // Helper inisial judul cerdas untuk fallback visual jika poster gagal dimuat
 function getTitleInitials(title = "") {
@@ -22,36 +23,23 @@ function getTitleInitials(title = "") {
   return title.slice(0, 2).toUpperCase();
 }
 
-// Format skor desimal dengan koma (misal: 8.6 -> 8,6)
-function formatScore(score) {
-  if (!score) return "8,5";
-  const str = String(score).replace(",", ".");
-  const num = parseFloat(str);
-  if (isNaN(num)) return "8,5";
-  return num.toFixed(1).replace(".", ",");
-}
-
 // Format episode sesuai kontrak: "12 Eps" (atau "Ch" untuk manga)
 function formatEpisodes(item) {
   const eps = item.episodes || item.metaCount || "";
   const str = String(eps).trim();
   if (!str) return item.type === "manga" ? "Manga" : "TV";
 
-  // Sudah berupa "12 Eps"
   if (/^\d+\s*eps$/i.test(str)) {
     const num = str.match(/\d+/)[0];
     return `${num} Eps`;
   }
-  // Berupa "EPS. 12" atau "eps. 12"
   if (/^eps\.?\s*\d+/i.test(str)) {
     const num = str.match(/\d+/)?.[0];
     return num ? `${num} Eps` : str;
   }
-  // Berupa angka saja
   if (/^\d+$/.test(str)) {
     return `${str} ${item.type === "manga" ? "Ch" : "Eps"}`;
   }
-  // Berupa "CH. 120" atau "ch 120"
   if (/^ch\.?\s*\d+/i.test(str)) {
     const num = str.match(/\d+/)?.[0];
     return num ? `${num} Ch` : str;
@@ -76,82 +64,228 @@ function formatViews(item) {
   return "1.2m";
 }
 
-export default function CatalogCard({ item, className = "" }) {
+export default function CatalogCard({
+  item,
+  className = "",
+  variant = "portrait",
+  compactMobile = false,
+}) {
   const [imgError, setImgError] = useState(false);
+  const [bannerError, setBannerError] = useState(false);
+  const {
+    type,
+    id,
+    title,
+    formatBadge,
+    isTracked,
+    isSubmitting,
+    handleQuickAdd,
+  } = useQuickTracker(item);
 
   if (!item) return null;
 
-  const type = item.type || "anime";
-  const id = item.malId || item.id;
-  const title = item.title || item.title_english || "Untitled";
+  const isLandscape = variant === "landscape";
+  const hasWideBanner = Boolean(
+    isLandscape &&
+    !bannerError &&
+    item.bannerImage &&
+    item.bannerImage !== item.image
+  );
   const eps = formatEpisodes(item);
   const year = formatYear(item);
   const views = formatViews(item);
   const score = formatScore(item.score);
-  const formatBadge = item.typeLabel || item.format || (type === "anime" ? "TV" : "Manga");
   const initials = item.initials || getTitleInitials(title);
+  const detailHref = `/detail/?type=${type}&id=${id}`;
 
   return (
-    <Link
-      href={`/detail/?type=${type}&id=${id}`}
-      scroll={true}
-      className={`group relative flex flex-col rounded-xl overflow-hidden border border-border bg-surface transition-all duration-200 hover:-translate-y-1 hover:border-border-hover shadow-sm hover:shadow-md cursor-pointer select-none ${className}`}
+    <div
+      className={`group relative flex flex-col overflow-hidden border border-border bg-surface transition-all duration-200 hover:-translate-y-1 hover:border-border-hover shadow-sm hover:shadow-md select-none ${
+        compactMobile ? "rounded-lg sm:rounded-xl" : "rounded-xl"
+      } ${className}`}
     >
-      {/* Bagian Atas: Gambar Poster Asli */}
-      <div className="relative aspect-[3/4] w-full overflow-hidden bg-bg">
-        {!imgError && item.image ? (
-          /* eslint-disable-next-line @next/next/no-img-element */
-          <img
-            src={item.image}
-            alt={title}
-            onError={() => setImgError(true)}
-            referrerPolicy="no-referrer"
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 select-none"
-            loading="lazy"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center bg-surface">
-            <span className="text-2xl sm:text-3xl font-black text-text/80 font-heading">
-              {initials}
+      {/* Bagian Atas: Poster 3:4 atau Banner 16:9 untuk varian landscape */}
+      <div
+        className={`relative ${isLandscape ? "aspect-video" : "aspect-[3/4]"} w-full overflow-hidden bg-bg`}
+      >
+        <Link href={detailHref} scroll={true} className="block h-full w-full cursor-pointer">
+          {hasWideBanner ? (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={item.bannerImage}
+                alt={title}
+                onError={() => setBannerError(true)}
+                referrerPolicy="no-referrer"
+                className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-105 select-none"
+                loading="lazy"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0b0d12]/55 via-transparent to-[#0b0d12]/15" />
+            </>
+          ) : !imgError && item.image ? (
+            isLandscape ? (
+              <div className="relative h-full w-full overflow-hidden bg-[#12141a]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={item.image}
+                  alt=""
+                  aria-hidden="true"
+                  referrerPolicy="no-referrer"
+                  className="pointer-events-none absolute inset-0 h-full w-full object-cover scale-125 blur-md brightness-50 saturate-125 select-none"
+                  loading="lazy"
+                />
+                <div className="relative z-0 mx-auto h-full aspect-[3/4] overflow-hidden shadow-lg">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={item.image}
+                    alt={title}
+                    onError={() => setImgError(true)}
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 select-none"
+                    loading="lazy"
+                  />
+                </div>
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0b0d12]/45 via-transparent to-[#0b0d12]/10" />
+              </div>
+            ) : (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={item.image}
+                alt={title}
+                onError={() => setImgError(true)}
+                referrerPolicy="no-referrer"
+                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 select-none"
+                loading="lazy"
+              />
+            )
+          ) : (
+            <div className="flex h-full w-full items-center justify-center bg-surface">
+              <span className="text-2xl sm:text-3xl font-black text-text/80 font-heading">
+                {initials}
+              </span>
+            </div>
+          )}
+
+          {/* Badge Atas: Kiri Rating Kuning Solid, Kanan Tipe Pekat Solid (Tidak Bertabrakan) */}
+          <div className="absolute top-1.5 inset-x-1.5 sm:top-2 sm:inset-x-2 z-10 flex items-center justify-between gap-1 pointer-events-none">
+            <RatingBadge
+              score={score}
+              className={
+                compactMobile
+                  ? "px-1 sm:px-1.5 py-0.5 text-[9px] sm:text-[11px] rounded sm:rounded-md [&>svg]:h-[9px] [&>svg]:w-[9px] sm:[&>svg]:h-2.5 sm:[&>svg]:w-2.5"
+                  : ""
+              }
+            />
+            <div
+              className={`inline-flex items-center bg-bg border border-border font-bold text-text shadow-md ${
+                compactMobile
+                  ? "max-w-[54%] sm:max-w-[58%] rounded sm:rounded-[4px] px-1 sm:px-2 py-0.5 text-[8px] sm:text-[11px]"
+                  : "max-w-[58%] rounded-[4px] px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px]"
+              }`}
+            >
+              <span className="truncate">{formatBadge}</span>
+            </div>
+          </div>
+
+          {isLandscape && item.statusBadge && (
+            <span className="absolute bottom-1.5 left-1.5 sm:bottom-2 sm:left-2 z-10 inline-flex items-center gap-1 sm:gap-1.5 rounded-[4px] bg-[#0b0d12]/80 border border-[#d4e4ed]/15 px-1.5 sm:px-2 py-0.5 text-[8.5px] sm:text-[10px] font-semibold text-[#e6f0f5] backdrop-blur-sm pointer-events-none">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#2FA3D0]" />
+              <span>{item.statusBadge}</span>
             </span>
-          </div>
-        )}
+          )}
+        </Link>
 
-        {/* Badge Atas: Kiri Rating Kuning Solid, Kanan Tipe Pekat Solid (Tidak Bertabrakan) */}
-        <div className="absolute top-2 inset-x-2 flex items-center justify-between pointer-events-none">
-          {/* Badge Rating Reusable: Background Kuning Solid, Teks & Ikon Hitam Pekat */}
-          <RatingBadge score={score} />
-
-          {/* Badge Tipe/Format: Background Pekat Gelap Solid (Tidak Tembus / Tidak Bertabrakan dengan Poster) */}
-          <div className="inline-flex items-center rounded-md bg-bg border border-border px-2 py-0.5 text-[11px] font-bold text-text shadow-md">
-            <span>{formatBadge}</span>
-          </div>
-        </div>
+        {/* Tombol Quick-Add Tracker: kotak sedikit rounded, biru #2FA3D0, slide-up saat hover desktop, selalu tampil di mobile */}
+        <button
+          type="button"
+          onClick={handleQuickAdd}
+          aria-label={isTracked ? "Sudah di Tracker" : "Tambah ke Tracker"}
+          title={isTracked ? "Sudah di Tracker" : "Tambah ke Tracker"}
+          disabled={isSubmitting}
+          className={[
+            "absolute z-10",
+            compactMobile
+              ? "bottom-1.5 right-1.5 sm:bottom-2 sm:right-2 flex h-6 w-6 sm:h-[30px] sm:w-[30px] items-center justify-center rounded-md"
+              : "bottom-2 right-2 flex h-7 w-7 sm:h-[30px] sm:w-[30px] items-center justify-center rounded-md",
+            "bg-[#2FA3D0] hover:bg-[#258BB3] active:bg-[#1E7598] active:scale-95",
+            "text-primary-foreground border border-[#d4e4ed]/20 shadow-md shadow-black/25",
+            "transition-all duration-200 ease-out outline-none focus-visible:ring-2 focus-visible:ring-primary-ring cursor-pointer",
+            isSubmitting ? "opacity-80 cursor-wait !translate-y-0 !opacity-100" : "",
+            "translate-y-0 opacity-100 md:translate-y-2 md:opacity-0 md:group-hover:translate-y-0 md:group-hover:opacity-100 md:group-focus-within:translate-y-0 md:group-focus-within:opacity-100",
+          ].join(" ")}
+        >
+          {isSubmitting ? (
+            <Loader2 size={compactMobile ? 12 : 14} strokeWidth={2.5} className="animate-spin sm:h-3.5 sm:w-3.5" />
+          ) : isTracked ? (
+            <Check size={compactMobile ? 12 : 14} strokeWidth={2.75} className="sm:h-3.5 sm:w-3.5" />
+          ) : (
+            <Plus size={compactMobile ? 12 : 14} strokeWidth={2.75} className="sm:h-3.5 sm:w-3.5" />
+          )}
+        </button>
       </div>
 
       {/* Bagian Bawah: Background Sendiri Berisi Judul & Metadata (12 Eps, Tahun, Total Watch) */}
-      <div className="p-2.5 sm:p-3 bg-surface border-t border-border flex flex-col justify-between flex-1 gap-1.5 min-w-0">
+      <Link
+        href={detailHref}
+        scroll={true}
+        className={`bg-surface border-t border-border flex flex-col justify-between flex-1 min-w-0 cursor-pointer ${
+          compactMobile
+            ? isLandscape
+              ? "px-2 py-1.5 sm:p-3 gap-1 sm:gap-1.5"
+              : "p-1.5 sm:p-3 gap-1 sm:gap-1.5"
+            : "p-2 sm:p-3 gap-1 sm:gap-1.5"
+        }`}
+      >
         <h3
           title={title}
-          className="text-xs sm:text-[13px] font-bold text-text line-clamp-1 group-hover:text-accent-text transition-colors leading-snug tracking-tight"
+          className={`font-bold text-text group-hover:text-[#2FA3D0] transition-colors leading-snug tracking-tight ${
+            compactMobile && !isLandscape
+              ? "text-[11px] sm:text-[13px] line-clamp-2 sm:line-clamp-1 min-h-[2.75em] sm:min-h-0"
+              : isLandscape
+                ? "text-[11px] sm:text-[13px] line-clamp-1"
+                : "text-xs sm:text-[13px] line-clamp-1"
+          }`}
         >
           {title}
         </h3>
 
         {/* Metadata Baris: [12 Eps • 2024] [👁 2.1m] */}
-        <div className="flex items-center justify-between text-[11px] text-text-2 font-medium pt-0.5">
-          <div className="flex items-center gap-1.5 truncate">
-            <span className="font-semibold text-text/90">{eps}</span>
-            <span className="text-text-3 text-[9px]">•</span>
-            <span>{year}</span>
+        <div
+          className={`flex items-center justify-between gap-1 text-text-2 font-medium pt-0.5 min-w-0 ${
+            compactMobile
+              ? isLandscape
+                ? "text-[9.5px] sm:text-[11px]"
+                : "text-[9px] sm:text-[11px]"
+              : "text-[10px] sm:text-[11px]"
+          }`}
+        >
+          <div className="flex items-center gap-1 sm:gap-1.5 truncate min-w-0">
+            <span className="font-semibold text-text/90 truncate">{eps}</span>
+            <span
+              className={`text-text-3 text-[9px] shrink-0 ${
+                compactMobile && !isLandscape ? "hidden sm:inline" : ""
+              }`}
+            >
+              •
+            </span>
+            <span className={`shrink-0 ${compactMobile && !isLandscape ? "hidden sm:inline" : ""}`}>
+              {year}
+            </span>
           </div>
-          <div className="flex items-center gap-1 text-[11px] text-text-2 shrink-0 pl-1">
-            <Eye size={11} className="text-text-3" />
+          <div
+            className={`flex items-center gap-0.5 sm:gap-1 text-text-2 shrink-0 pl-0.5 ${
+              compactMobile
+                ? isLandscape
+                  ? "text-[9.5px] sm:text-[11px]"
+                  : "text-[9px] sm:text-[11px]"
+                : "text-[10px] sm:text-[11px]"
+            }`}
+          >
+            <Eye size={compactMobile ? 10 : 11} className="text-text-3 sm:h-[11px] sm:w-[11px]" />
             <span className="tabular-nums font-mono">{views}</span>
           </div>
         </div>
-      </div>
-    </Link>
+      </Link>
+    </div>
   );
 }
-

@@ -208,6 +208,9 @@ export default function NavbarSearch() {
   useEffect(() => {
     const handleGlobalKeyDown = (e) => {
       if (e.key === "/" && !["INPUT", "TEXTAREA"].includes(e.target?.tagName)) {
+        if (!containerRef.current || containerRef.current.offsetParent === null) {
+          return;
+        }
         e.preventDefault();
         inputRef.current?.focus();
         setIsFocused(true);
@@ -240,7 +243,7 @@ export default function NavbarSearch() {
   return (
     <div
       ref={containerRef}
-      className="relative w-36 sm:w-52 md:w-48 lg:w-64 xl:w-80"
+      className="relative hidden md:block md:w-44 lg:w-52 xl:w-60"
     >
       {/* ========================================================================= */}
       {/* 1. INPUT CAPSULE / PILL SEARCH BAR (Outline Tipis Biru)                    */}
@@ -297,7 +300,7 @@ export default function NavbarSearch() {
       {/* 2. DROPDOWN POPUP HASIL PENCARIAN (Sesuai Gambar 2)                        */}
       {/* ========================================================================= */}
       {isOpen && query.trim().length > 0 && (
-        <div className="absolute right-0 top-full mt-2 w-[280px] sm:w-[320px] md:w-[350px] xl:w-full z-50 rounded-2xl border border-border bg-surface shadow-2xl overflow-hidden backdrop-blur-xl animate-in fade-in slide-in-from-top-2 duration-150">
+        <div className="absolute right-0 top-full mt-2 w-[280px] sm:w-[320px] md:w-[340px] z-50 rounded-2xl border border-border bg-surface shadow-2xl overflow-hidden backdrop-blur-xl animate-in fade-in slide-in-from-top-2 duration-150">
           {isLoading ? (
             /* State Loading dengan Animasi Halus */
             <div className="p-6 flex items-center justify-center gap-2.5 text-text-2 text-xs sm:text-sm">
@@ -351,7 +354,7 @@ export default function NavbarSearch() {
                   {/* Judul & Metadata Subtitle */}
                   <div className="flex-1 min-w-0">
                     <h4
-                      className="text-xs sm:text-sm font-bold text-text line-clamp-1"
+                      className="text-xs sm:text-sm font-bold text-text line-clamp-1 group-hover:text-[#2FA3D0] transition-colors"
                       title={item.title}
                     >
                       {item.title}
