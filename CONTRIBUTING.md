@@ -224,8 +224,45 @@ Untuk memudahkan anggota tim melakukan pemeliharaan server tanpa memerlukan akse
 
 | Nama Workflow | Berkas Konfigurasi | Kapan Digunakan | Cara Menjalankan |
 | :--- | :--- | :--- | :--- |
-| **Staging Environment Toggle** | `.github/workflows/staging-toggle.yml` | Menghemat RAM VPS (2 GB) saat staging tidak dipakai. Mematikan 4 mikroservis backend (`DOWN`) atau menyalakannya kembali saat pengujian (`UP`). | Tab **Actions** &rarr; Pilih *Staging Environment Toggle* &rarr; Klik **Run workflow** &rarr; Pilih aksi `UP` atau `DOWN`. |
+| **Staging Environment Toggle** | `.github/workflows/staging-toggle.yml` | Menghemat RAM VPS (2 GB) saat staging tidak dipakai. Mematikan 6 mikroservis backend (`DOWN`) atau menyalakannya kembali saat pengujian (`UP`). | Tab **Actions** &rarr; Pilih *Staging Environment Toggle* &rarr; Klik **Run workflow** &rarr; Pilih aksi `UP` atau `DOWN`. |
 | **Ops - Caddy Server Control** | `.github/workflows/ops-restart-caddy.yml` | Menyegarkan reverse proxy Caddy secara instan (mengatasi desinkronisasi berkas mount/inode) atau memuat ulang konfigurasi *zero-downtime*. | Tab **Actions** &rarr; Pilih *Ops - Caddy Server Control* &rarr; Klik **Run workflow** &rarr; Pilih opsi `restart` (default) atau `reload`. |
 | **Production Pipeline (Otomatis & Cadangan Manual)** | `.github/workflows/production.yml` | **Utamanya Otomatis:** Berjalan saat PR di-merge ke branch `main`.<br>**Cadangan Manual:** Memicu rilis ulang produksi secara instan jika ada kegagalan jaringan atau perubahan rahasia (*secrets*) tanpa perlu membuat commit baru. | **Otomatis:** Merge PR ke `main`.<br>**Manual:** Tab **Actions** &rarr; Pilih *Production Pipeline* &rarr; Klik **Run workflow** (branch `main`). |
 
 *Catatan Keamanan & Arsitektur:* Alur kerja operasional di atas dirancang dengan pengenalan kontainer dinamis (*Dynamic Auto-Detect*) sehingga aman dijalankan dan tetap kompatibel saat struktur Caddy dipindahkan ke `mojiji-infra` pada Sprint 2.
+
+---
+
+## 11. Cara Membaca Laporan Pengujian API (Postman / Newman) di CI (MJ-146)
+
+Setiap Pull Request menuju branch `develop` secara otomatis menjalankan paket regression API penuh (`tests/api/mojiji.postman_collection.json` — 23 skenario MVP + Sprint 2) melalui job **`API Regression Test (Postman/Newman)`** pada workflow `.github/workflows/ci.yml`. Jika ada satu pun assertion yang gagal, status CI akan otomatis merah (*Failed*) dan PR tidak boleh di-merge sebelum diperbaiki.
+
+### Langkah Mengunduh & Membaca Laporan HTML
+1. Buka halaman Pull Request Anda di GitHub, lalu klik tab **Checks** (atau klik tab **Actions** di menu atas repositori dan pilih run **`CI (Lint, Build & Test)`** terbaru).
+2. Klik menu **Summary** di sisi kiri halaman workflow run.
+3. Gulir ke bagian paling bawah pada panel **Artifacts**, lalu klik **`postman-regression-report`** untuk mengunduh berkas arsip `.zip`.
+4. Ekstrak arsip `.zip` tersebut dan buka berkas **`mojiji-regression-report.html`** menggunakan browser (Chrome/Edge/Firefox).
+5. Panduan membaca tab laporan `htmlextra`:
+   * **Summary:** Menampilkan ringkasan total *Iterations*, *Requests*, *Prerequest Scripts*, *Test Scripts*, *Assertions*, dan jumlah **`Failed Tests`** (harus `0` agar lolos).
+   * **Total Requests:** Menampilkan detail tiap endpoint yang dijalankan berurutan (kode status HTTP, latensi respons, header, dan isi JSON *request/response*).
+   * **Failed Tests:** Menampilkan daftar assertion yang gagal beserta perbandingan nilai aktual vs yang diharapkan (*expected vs actual*) untuk memudahkan debugging.
+   * **Skipped Tests:** Menampilkan tes yang dilewati (jika ada).
+
+### Menjalankan Ulang Secara Lokal Sebelum Push Perbaikan
+Jika laporan CI menunjukkan kegagalan pada endpoint tertentu, Anda dapat mereproduksinya secara lokal:
+
+```bash
+# 1. Pastikan database lokal, migrasi, dan 6 microservice menyala
+cp .env.example .env
+docker compose --env-file .env -f infra/compose/docker-compose.dev.yml up -d db redis
+docker compose --env-file .env -f infra/compose/docker-compose.dev.yml run --rm migrate --no-dump-schema up
+docker compose --env-file .env -f infra/compose/docker-compose.dev.yml up -d --build
+
+# 2. Jalankan paket regression Newman & simpan laporan HTML lokal
+mkdir -p test-reports
+npx newman run tests/api/mojiji.postman_collection.json \
+  -e tests/api/local.postman_environment.json \
+  -r cli,htmlextra \
+  --reporter-htmlextra-export test-reports/mojiji-regression-report.html
+```
+
+*Catatan:* Direktori `test-reports/` tidak perlu di-commit ke repositori (hanya digunakan untuk verifikasi lokal dan artifact otomatis CI).

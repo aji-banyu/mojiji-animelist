@@ -82,7 +82,7 @@ jobs:
           npm run build --if-present
 
   api-test:
-    name: API Health & Contract Test (Postman/Newman)
+    name: API Regression Test (Postman/Newman)
     runs-on: ubuntu-latest
     needs: build-and-lint
 
@@ -99,32 +99,47 @@ jobs:
         run: |
           cp .env.example .env
 
-      - name: Start Services via Docker Compose
+      - name: Start Database, Redis & Run Migrations
         run: |
-          docker compose --env-file .env -f infra/compose/docker-compose.dev.yml up -d --build api-gateway
-          timeout 60s bash -c 'until curl -s http://localhost:4000/health | grep -q "ok"; do sleep 2; done'
+          docker compose --env-file .env -f infra/compose/docker-compose.dev.yml up -d db redis
+          timeout 60s bash -c 'until docker exec mojiji_db_dev pg_isready -U postgres -d mojiji; do sleep 2; done'
+          docker compose --env-file .env -f infra/compose/docker-compose.dev.yml run --rm migrate --no-dump-schema up
+
+      - name: Start All 6 Microservices via Docker Compose
+        run: |
+          docker compose --env-file .env -f infra/compose/docker-compose.dev.yml up -d --build \
+            api-gateway user-service catalog-service tracker-service interaction-service notification-service
+          for port in 4000 4001 4002 4003 4004 4005; do
+            echo "Menunggu layanan pada port $port sehat..."
+            timeout 60s bash -c "until curl -sf http://localhost:$port/health | grep -q 'ok'; do sleep 2; done"
+          done
 
       - name: Install Newman & HTML Reporter
         run: |
           npm install -g newman newman-reporter-htmlextra
 
-      - name: Run Postman Tests (Health Check)
+      - name: Run Full Postman Regression Suite (MVP + Sprint 2)
         run: |
           mkdir -p test-reports
-          newman run tests/api/MOJIJI-MVP.postman_collection.json \
-            --folder "Health" \
-            -e tests/api/MOJIJI-local.postman_environment.json \
+          npx newman run tests/api/mojiji.postman_collection.json \
+            -e tests/api/local.postman_environment.json \
             -r cli,htmlextra \
-            --reporter-htmlextra-export test-reports/newman-report.html
+            --reporter-htmlextra-export test-reports/mojiji-regression-report.html
 
-      - name: Upload Test Report Artifact
+      - name: Print Container Logs on Failure
+        if: failure()
+        run: |
+          docker compose --env-file .env -f infra/compose/docker-compose.dev.yml ps
+          docker compose --env-file .env -f infra/compose/docker-compose.dev.yml logs --tail=50
+
+      - name: Upload Postman HTML Test Report Artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: postman-api-test-report
-          path: test-reports/newman-report.html
+          name: postman-regression-report
+          path: test-reports/mojiji-regression-report.html
 
       - name: Teardown Services
         if: always()
         run: |
-          docker compose --env-file .env -f infra/compose/docker-compose.dev.yml down
+          docker compose --env-file .env -f infra/compose/docker-compose.dev.yml down -v
