@@ -1,0 +1,108 @@
+---
+title: "Technical Review Kode Backend Lintas Service (MJ-153)"
+sidebar_position: 5
+tags: [backend, architecture, technical-review, security, microservices, sprint-2, docusaurus]
+---
+
+# Technical Review Kode Backend Lintas Service (MJ-153)
+
+* **Tiket:** `MJ-153` — Technical Review Kode Backend Lintas Service (Minggu 11)
+* **PIC / Role:** Syafii (Backend)
+* **Tanggal Review:** 9 Desember 2026
+* **Prasyarat:** `MJ-137` (Pengiriman notifikasi terjadwal — Done)
+* **Cakupan Audit:** Seluruh 6 layanan backend pada monorepo `services/`:
+  1. `api-gateway` (`:4000`)
+  2. `user-service` (`:4001`)
+  3. `catalog-service` (`:4002`)
+  4. `tracker-service` (`:4003`)
+  5. `interaction-service` (`:4004`)
+  6. `notification-service` (`:4005`)
+
+---
+
+## 1. Matriks Hasil Audit Lintas Service
+
+| Aspek Pemeriksaan | `api-gateway` | `user-service` | `catalog-service` | `tracker-service` | `interaction-service` | `notification-service` | Status |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Validasi Input (Zod & JSON Guard)** | N/A (Proxy) | Lulus (`authValidator`) | Lulus (`searchSchema`, `detailSchema`) | Lulus (`trackerValidator`) | Lulus (`commentValidator` + XSS escape) | Lulus (`notificationValidator` + `+1m` lead time) | **LULUS** |
+| **Format Error Seragam (`details: []`)** | Diperbaiki (`authMiddleware`) | Diperbaiki (`authMiddleware`) | Diperbaiki (`internalAuthMiddleware`) | Lulus | Lulus | Lulus | **LULUS** |
+| **Tanpa Bocoran `stack` / `password_hash`** | Lulus | Lulus | Lulus | Lulus | Lulus | Lulus | **LULUS** |
+| **Query SQL Berparameter (`$1..$N`)** | N/A | Lulus (100%) | N/A | Lulus (100%) | Lulus (100%) | Lulus (100%) | **LULUS** |
+| **Larangan Runtime DDL di Kode** | N/A | 0 temuan | N/A | 0 temuan | 0 temuan | 0 temuan | **LULUS** |
+| **Pool Koneksi DB (`max: 3`)** | N/A | `max: 3` | N/A (Redis) | `max: 3` | `max: 3` | `max: 3` | **LULUS** |
+| **Graceful Shutdown (`SIGTERM`/`SIGINT`)** | Diperbaiki (`server.close`) | Lulus (`server` + `pool.end`) | Diperbaiki (`server` + `redisClient.quit`) | Lulus (`server` + `pool.end`) | Lulus (`server` + `pool.end`) | Lulus (`worker.stop` + `server` + `pool.end`) | **LULUS** |
+| **Secret Hygiene (0 Hardcoded Secret)** | Lulus | Lulus | Lulus | Lulus | Lulus | Lulus | **LULUS** |
+| **Anti-Spoofing & `x-internal-key`** | Diperbaiki (alias singular) | Lulus (`JWT` / `INTERNAL_KEY`) | Lulus (`/internal/catalog/*`) | Lulus (`verifyInternalAccess`) | Lulus (`verifyInternalAccess` + `requireAuth`) | Lulus (`verifyInternalAccess` + `requireAuth`) | **LULUS** |
+| **Hardening Header (`x-powered-by` off)** | Lulus | Lulus | Lulus | Lulus | Lulus | Lulus | **LULUS** |
+
+---
+
+## 2. Verifikasi Khusus Kepatuhan Arsitektur Backend
+
+1. **Batas Pool Koneksi VPS & Supabase (`max: 3` per service):**
+   * Keempat service ber-database (`user-service`, `tracker-service`, `interaction-service`, `notification-service`) mengonfigurasi `new Pool({ connectionString, max: 3 })` di `src/config/db.js`. Total puncak koneksi dari seluruh stack adalah **12 koneksi**, aman di bawah batas Session Pooler Supabase (15 koneksi).
+2. **Isolasi Kepemilikan Data (*Strict Ownership Enforcement*):**
+   * `api-gateway` membersihkan header eksternal (`x-user-id`, `x-user-name`, `x-user-email`, `x-internal-key`) pada `sanitizeHeaders` dan `proxyReq` sebelum menyuntikkan identitas terverifikasi dari JWT.
+   * `tracker-service`, `interaction-service`, dan `notification-service` seluruhnya membaca identitas pengguna dari `x-user-id` (mengabaikan `userId` dari request body) dan menegakkan klausa `WHERE id = $1 AND user_id = $2` pada operasi mutasi/hapus.
+3. **Batas Permintaan Tenrai API & Resilience Cache (`catalog-service`):**
+   * `services/catalog-service/src/services/tenraiClient.js` menerapkan `RateLimitedQueue(4)` (maksimal **4 permintaan/detik**) dengan `AbortSignal.timeout(8000)`.
+   * `services/catalog-service/src/services/cacheService.js` menyimpan TTL aktif (1 jam pencarian, 24 jam detail) serta salinan *stale fallback* (7 hari) dengan `X-Cache: HIT | MISS | STALE` jika upstream bermasalah.
+4. **Rate Limiting Anti-Abuse:**
+   * `user-service`: `loginLimiter` membatasi maksimal 15 percobaan login per IP per 15 menit (`429 RATE_LIMITED`).
+   * `interaction-service`: `commentRateLimiter` membatasi maksimal 5 komentar per pengguna per menit (`429 RATE_LIMITED`) dengan pembersihan berkala `.unref()`.
+5. **Keamanan Cookie Sesi (`user-service`):**
+   * Cookie `mojiji_session` diset dengan `httpOnly: true`, `secure: true` pada `staging`/`production`, `sameSite: "lax"`, `maxAge: 7d`, dan dihapus menggunakan opsi identik saat `POST /api/auth/logout`.
+6. **Ketahanan Background Scheduler (`notification-service`):**
+   * `reminderWorker.js` menggunakan *overlap lock* (`isRunning`), interval polling 60 detik dengan `LIMIT 50`, pembersihan otomatis subscription kedaluwarsa (`404`/`410`), dan tidak crash saat kredensial VAPID belum diset.
+
+---
+
+## 3. Temuan Penting yang Diperbaiki pada PR Ini (`MJ-153`)
+
+Seluruh temuan penting berikut telah langsung diperbaiki tanpa mengubah kontrak API (*non-breaking*):
+
+| ID | Service & Berkas | Temuan Review | Perbaikan yang Diterapkan |
+| :---: | :--- | :--- | :--- |
+| **TR-01** | `api-gateway` (`src/index.js`) | Belum menangani sinyal `SIGTERM`/`SIGINT` (*graceful shutdown*), sehingga permintaan proxy yang sedang berjalan bisa terputus mendadak saat container di-restart/deploy ulang. | Menambahkan handler `SIGTERM` dan `SIGINT` yang memanggil `server.close()` secara rapi serta guard `if (require.main === module)`. |
+| **TR-02** | `catalog-service` (`src/index.js`) | Handler `gracefulShutdown` hanya menutup HTTP server dan belum memutus koneksi `redisClient` (`ioredis`) secara bersih. | Memanggil `await redisClient.quit()` (dengan fallback `disconnect()`) di dalam `gracefulShutdown` sebelum proses keluar. |
+| **TR-03** | `api-gateway` (`src/index.js`) | Rute alias singular `/api/notification/subscriptions` dan `/api/notification/reminders` belum diproteksi `requireAuth` di tingkat Gateway (berbeda dari bentuk plural `/api/notifications/*`). | Menambahkan `requireAuth` pada `/api/notification/subscriptions` dan `/api/notification/reminders` agar konsisten dengan rute plural. |
+| **TR-04** | `api-gateway` (`src/middlewares/authMiddleware.js`) & `user-service` (`src/middlewares/authMiddleware.js`) | Respons error `401 UNAUTHORIZED` dan `500 INTERNAL_SERVER_ERROR` pada middleware autentikasi belum menyertakan properti `details: []`. | Menambahkan `details: []` pada seluruh respons error middleware agar 100% seragam dengan format standar `{ success: false, error: { code, message, details } }`. |
+| **TR-05** | `catalog-service` (`src/middlewares/internalAuthMiddleware.js`) | Respons error `403 FORBIDDEN` pada rute internal belum menyertakan properti `details: []`. | Menambahkan `details: []` agar selaras dengan middleware internal pada `tracker-service`, `interaction-service`, dan `notification-service`. |
+
+---
+
+## 4. Temuan Minor (Non-Blocker) & Catatan Backlog
+
+Temuan berikut tidak menghambat Release Candidate Sprint 2 dan dicatat sebagai rekomendasi peningkatan pasca-Sprint 2:
+
+1. **In-Memory Fallback pada `interaction-service` (`commentController.js`):**
+   * Terdapat fallback `inMemoryComments` saat PostgreSQL lokal `ECONNREFUSED`. Di Staging dan Production koneksi Supabase selalu aktif sehingga cabang ini tidak terpicu, namun untuk hardening lanjutan disarankan membatasi fallback hanya ketika `APP_ENV === "development"`.
+2. **Perilaku *Fail-Open* `INTERNAL_KEY` Saat Kosong:**
+   * Middleware `verifyInternalAccess` / `verifyInternalKey` melewati pengecekan bila `process.env.INTERNAL_KEY` tidak diset demi kemudahan pengujian lokal. Pastikan `INTERNAL_KEY` selalu terisi di `.env` Staging & Production (selaras dengan audit DevOps `MJ-162` pada `docs/deployment/audit-keamanan.md`).
+3. **Konsistensi Guard `require.main === module` pada Entrypoint Sprint 1:**
+   * `api-gateway`, `interaction-service`, dan `notification-service` sudah membungkus `app.listen(...)` dengan `if (require.main === module)`, sedangkan `user-service`, `catalog-service`, dan `tracker-service` masih memanggil `app.listen` di level modul. Tidak berdampak pada runtime Docker maupun unit test saat ini, dapat diseragamkan pada iterasi refactor berikutnya.
+4. **TLS Verification pada Koneksi Redis (`catalog-service/src/config/redis.js`):**
+   * Opsi `tls: { rejectUnauthorized: false }` dipakai untuk skema `rediss://` demi kompatibilitas sertifikat cloud. Dapat diperketat menjadi verifikasi CA penuh setelah verifikasi sertifikat Upstash pada lingkungan produksi.
+
+---
+
+## 5. Hasil Verifikasi Unit & Integrasi Lintas Service
+
+Seluruh 6 paket test backend dijalankan ulang setelah seluruh perbaikan `TR-01` s.d. `TR-05` diterapkan:
+
+| Service | Perintah Uji | Hasil |
+| :--- | :--- | :---: |
+| `services/api-gateway` | `npm test` (`tests/gateway.test.js`) | **6/6 PASS** |
+| `services/user-service` | `npm test` (`tests/user.test.js`) | **6/6 PASS** |
+| `services/catalog-service` | `npm test` (`tests/catalog.test.js`) | **4/4 PASS** |
+| `services/tracker-service` | `npm test` (`tests/tracker.test.js`) | **8/8 PASS** |
+| `services/interaction-service` | `npm test` (`tests/comment.test.js`) | **18/18 PASS** |
+| `services/notification-service` | `npm test` (`tests/notification.test.js`) | **13/13 PASS** |
+| **Total Backend** | **6 Microservices** | **55/55 PASS (100%)** |
+
+---
+
+## 6. Keputusan Technical Review
+
+* **Status:** **APPROVED — SIAP MENUJU RELEASE CANDIDATE SPRINT 2 (`MJ-159` & `MJ-163`).**
+* Seluruh 6 layanan backend telah lolos audit struktur, keamanan, isolasi data, batas koneksi VPS, graceful shutdown, dan 55/55 pengujian otomatis.

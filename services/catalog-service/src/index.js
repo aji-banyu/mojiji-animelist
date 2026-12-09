@@ -6,6 +6,7 @@ require("dotenv").config({ path: path.resolve(__dirname, "../../../.env") });
 
 const catalogRoutes = require("./routes/catalogRoutes");
 const internalCatalogRoutes = require("./routes/internalCatalogRoutes");
+const { redisClient } = require("./config/redis");
 
 const app = express();
 const PORT = process.env.PORT || process.env.PORT_CATALOG || 4002;
@@ -75,10 +76,21 @@ const server = app.listen(PORT, () => {
   console.log(`Catalog Service running on http://localhost:${PORT}`);
 });
 
-// Penanganan Graceful Shutdown saat menerima sinyal terminasi
+// Penanganan Graceful Shutdown saat menerima sinyal terminasi (termasuk penutupan Redis)
 function gracefulShutdown(signal) {
   console.log(`Menerima sinyal ${signal}. Menutup Catalog Service dengan rapi...`);
-  server.close(() => {
+  server.close(async () => {
+    try {
+      if (redisClient && typeof redisClient.quit === "function") {
+        await redisClient.quit();
+        console.log("Koneksi Redis Catalog Service berhasil ditutup.");
+      }
+    } catch (err) {
+      console.warn("Gagal menutup koneksi Redis secara rapi:", err.message);
+      if (redisClient && typeof redisClient.disconnect === "function") {
+        redisClient.disconnect();
+      }
+    }
     console.log("Catalog Service berhasil ditutup.");
     process.exit(0);
   });

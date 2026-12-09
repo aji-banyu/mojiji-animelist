@@ -18,6 +18,7 @@ function requireAuth(req, res, next) {
         error: {
           code: "INTERNAL_SERVER_ERROR",
           message: "Konfigurasi keamanan server belum lengkap.",
+          details: [],
         },
       });
     }
@@ -32,6 +33,7 @@ function requireAuth(req, res, next) {
         error: {
           code: "UNAUTHORIZED",
           message: "Sesi tidak valid atau telah kedaluwarsa. Silakan login kembali.",
+          details: [],
         },
       });
     }
@@ -58,6 +60,7 @@ function requireAuth(req, res, next) {
     error: {
       code: "UNAUTHORIZED",
       message: "Sesi tidak ditemukan atau telah berakhir. Silakan login kembali.",
+      details: [],
     },
   });
 }
