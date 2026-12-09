@@ -9,14 +9,14 @@
   --color-black: #16171b;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: "Plus Jakarta Sans", var(--font-jakarta), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-sans: var(--font-jakarta-face), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-  --font-heading: "Outfit", "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-display: "Outfit", "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-jakarta: "Plus Jakarta Sans", system-ui, sans-serif;
-  --font-outfit: "Outfit", system-ui, sans-serif;
-  --font-inter: "Inter", system-ui, sans-serif;
-  --font-poppins: "Poppins", system-ui, sans-serif;
+  --font-heading: var(--font-outfit-face), var(--font-jakarta-face), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-outfit-face), var(--font-jakarta-face), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-jakarta: var(--font-jakarta-face), system-ui, sans-serif;
+  --font-outfit: var(--font-outfit-face), system-ui, sans-serif;
+  --font-inter: var(--font-jakarta-face), system-ui, sans-serif;
+  --font-poppins: var(--font-jakarta-face), system-ui, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -117,6 +117,13 @@
   --color-st-done-soft-text: var(--st-done-soft-text);
   --color-st-done-muted: var(--st-done-muted);
   --color-st-done-muted-hover: var(--st-done-muted-hover);
+  --color-st-drop-badge: var(--st-drop-badge);
+  --color-st-drop-badge-hover: var(--st-drop-badge-hover);
+  --color-st-drop-soft: var(--st-drop-soft);
+  --color-st-drop-soft-hover: var(--st-drop-soft-hover);
+  --color-st-drop-soft-text: var(--st-drop-soft-text);
+  --color-st-drop-muted: var(--st-drop-muted);
+  --color-st-drop-muted-hover: var(--st-drop-muted-hover);
   --color-text-50: var(--text-50);
   --color-text-100: var(--text-100);
   --color-text-200: var(--text-200);
@@ -187,8 +194,8 @@
 }
 
 :root {
-  --font-inter: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-poppins: "Poppins", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-inter: var(--font-jakarta-face), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-poppins: var(--font-jakarta-face), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 
   /* Realtime Colors - Softer, Eye-Friendly Light Theme (Warna Asli Mojiji Lembut) */
   --text: #16242c;
@@ -198,13 +205,13 @@
   --accent: #bfa5c2;
 
   --foreground: #16242c;
-  --card: #ffffff;
+  --card: #f8fbfd;
   --card-foreground: #16242c;
-  --popover: #ffffff;
+  --popover: #f8fbfd;
   --popover-foreground: #16242c;
 
   --bg: #f2f7fa;
-  --surface: #ffffff;
+  --surface: #f8fbfd;
   --surface-2: #e6edf2;
   --surface-2-hover: #dbe4ea;
   --border: #d4e0e7;
@@ -212,13 +219,13 @@
   --input: #d4e0e7;
 
   --primary-hover: #1f89b0;
-  --primary-foreground: #ffffff;
+  --primary-foreground: #eef5f9;
   --primary-soft: rgba(43, 158, 201, 0.12);
   --primary-text: #1f89b0;
   --primary-ring: rgba(43, 158, 201, 0.30);
 
   --secondary-hover: #8471e3;
-  --secondary-foreground: #ffffff;
+  --secondary-foreground: #eef5f9;
   --secondary-text: #6a54d6;
   --secondary-soft: rgba(150, 133, 237, 0.14);
 
@@ -240,7 +247,7 @@
 
   --switch-pill-bg: #9685ed;
   --switch-pill-border: #9685ed;
-  --switch-pill-text: #ffffff;
+  --switch-pill-text: #eef5f9;
 
   --muted: #e6edf2;
   --muted-foreground: #556c7a;
@@ -252,10 +259,10 @@
   --ring: rgba(43, 158, 201, 0.30);
   --radius: 0.625rem;
 
-  --sidebar: #ffffff;
+  --sidebar: #f8fbfd;
   --sidebar-foreground: #16242c;
   --sidebar-primary: #2b9ec9;
-  --sidebar-primary-foreground: #ffffff;
+  --sidebar-primary-foreground: #eef5f9;
   --sidebar-accent: #e6edf2;
   --sidebar-accent-foreground: #16242c;
   --sidebar-border: #d4e0e7;
@@ -264,6 +271,7 @@
   /* Typography & Status Tokens */
   --text-2: #526775;
   --text-3: #8296a3;
+  --text-shadow-media: 0 1px 2px rgba(242, 247, 250, 0.85);
   --score-star: #d9895c;
   --score-bg: #e2a63e;
   --score-text: #16242c;
@@ -272,44 +280,52 @@
   --media-anime: #2b9ec9;
   --media-manga: #d46529;
 
-  --st-plan: #5d4fb8;
+  --st-plan: #2c7882;
   --st-active: #2b9ec9;
-  --st-done: #6e4ca8;
-  --st-hold: #1c87ab;
+  --st-done: #2d7a45;
+  --st-hold: #a65b38;
   --st-drop: #cc495b;
 
   /* Palet Semantik Card & Modal Tracker */
-  --st-plan-badge: #7668c4;
-  --st-plan-badge-hover: #6557b4;
-  --st-plan-soft: #edeaf8;
-  --st-plan-soft-hover: #dedaf3;
-  --st-plan-soft-text: #2a206b;
-  --st-plan-muted: #7668c4;
-  --st-plan-muted-hover: #5d4fb8;
+  --st-plan-badge: #95cbd1;
+  --st-plan-badge-hover: #82bfc6;
+  --st-plan-soft: #e3f2f4;
+  --st-plan-soft-hover: #d2eaed;
+  --st-plan-soft-text: #16464d;
+  --st-plan-muted: #2c7882;
+  --st-plan-muted-hover: #1f5f68;
 
-  --st-hold-badge: #53b3d1;
-  --st-hold-badge-hover: #41a3c2;
-  --st-hold-soft: #e5f3f8;
-  --st-hold-soft-hover: #d2eaf2;
-  --st-hold-soft-text: #104e63;
-  --st-hold-muted: #2ea3c8;
-  --st-hold-muted-hover: #1c87ab;
+  --st-hold-badge: #e4baa1;
+  --st-hold-badge-hover: #d9a88b;
+  --st-hold-soft: #f9eee7;
+  --st-hold-soft-hover: #f0dfd4;
+  --st-hold-soft-text: #5e331c;
+  --st-hold-muted: #a65b38;
+  --st-hold-muted-hover: #8a4728;
 
-  --st-watching-badge: #2b9ec9;
-  --st-watching-badge-hover: #1f89b0;
-  --st-watching-soft: #e2f1f7;
-  --st-watching-soft-hover: #cee5f0;
-  --st-watching-soft-text: #0e455c;
-  --st-watching-muted: #2b9ec9;
-  --st-watching-muted-hover: #1f89b0;
+  --st-watching-badge: #e6ca8d;
+  --st-watching-badge-hover: #dcbb76;
+  --st-watching-soft: #faf3e1;
+  --st-watching-soft-hover: #f2e7c9;
+  --st-watching-soft-text: #5c4310;
+  --st-watching-muted: #9e731e;
+  --st-watching-muted-hover: #805b12;
 
-  --st-done-badge: #8262b8;
-  --st-done-badge-hover: #7252a7;
-  --st-done-soft: #f0eaf7;
-  --st-done-soft-hover: #e4d9f1;
-  --st-done-soft-text: #391e63;
-  --st-done-muted: #8262b8;
-  --st-done-muted-hover: #6e4ca8;
+  --st-done-badge: #a2d6ad;
+  --st-done-badge-hover: #90cb9c;
+  --st-done-soft: #e6f4e9;
+  --st-done-soft-hover: #d5ebd9;
+  --st-done-soft-text: #184d27;
+  --st-done-muted: #2d7a45;
+  --st-done-muted-hover: #216135;
+
+  --st-drop-badge: #eba5af;
+  --st-drop-badge-hover: #e2939e;
+  --st-drop-soft: #fae8eb;
+  --st-drop-soft-hover: #f3d5da;
+  --st-drop-soft-text: #6e1c28;
+  --st-drop-muted: #b84757;
+  --st-drop-muted-hover: #9c3544;
 
   --scrollbar-thumb: rgba(2, 25, 34, 0.18);
   --scrollbar-thumb-hover: rgba(2, 25, 34, 0.32);
@@ -403,7 +419,7 @@
   --input: rgba(212, 228, 237, 0.09);
 
   --primary-hover: #42b2de;
-  --primary-foreground: #ffffff;
+  --primary-foreground: #eef5f9;
   --primary-soft: rgba(47, 163, 208, 0.15);
   --primary-text: #4fc3f0;
   --primary-ring: rgba(47, 163, 208, 0.35);
@@ -445,7 +461,7 @@
   --sidebar: #1c1d22;
   --sidebar-foreground: #d4e4ed;
   --sidebar-primary: #2fa3d0;
-  --sidebar-primary-foreground: #ffffff;
+  --sidebar-primary-foreground: #eef5f9;
   --sidebar-accent: #25262c;
   --sidebar-accent-foreground: #d4e4ed;
   --sidebar-border: rgba(212, 228, 237, 0.08);
@@ -454,6 +470,7 @@
   /* Typography & Status Tokens */
   --text-2: #8aa0ad;
   --text-3: #5b717d;
+  --text-shadow-media: 0 1px 2px rgba(11, 13, 18, 0.65);
   --score-star: #d9895c;
   --score-bg: #e2a63e;
   --score-text: #07171f;
@@ -462,44 +479,52 @@
   --media-anime: #2fa3d0;
   --media-manga: #f08c42;
 
-  --st-plan: #786dc2;
+  --st-plan: #5daab4;
   --st-active: #2fa3d0;
-  --st-done: #977cd0;
-  --st-hold: #2291b8;
+  --st-done: #5cb577;
+  --st-hold: #cc8566;
   --st-drop: #db586b;
 
   /* Palet Semantik Card & Modal Tracker */
-  --st-plan-badge: #463e7d;
-  --st-plan-badge-hover: #544b94;
-  --st-plan-soft: rgba(150, 133, 237, 0.13);
-  --st-plan-soft-hover: rgba(150, 133, 237, 0.22);
-  --st-plan-soft-text: #cfc7f5;
-  --st-plan-muted: #8b80d4;
-  --st-plan-muted-hover: #a59be5;
+  --st-plan-badge: #2a626b;
+  --st-plan-badge-hover: #347580;
+  --st-plan-soft: rgba(74, 158, 168, 0.16);
+  --st-plan-soft-hover: rgba(74, 158, 168, 0.25);
+  --st-plan-soft-text: #a9dce2;
+  --st-plan-muted: #5daab4;
+  --st-plan-muted-hover: #7ec1c9;
 
-  --st-hold-badge: #1b7496;
-  --st-hold-badge-hover: #2285ab;
-  --st-hold-soft: rgba(34, 145, 184, 0.13);
-  --st-hold-soft-hover: rgba(34, 145, 184, 0.22);
-  --st-hold-soft-text: #96d6ee;
-  --st-hold-muted: #30a0c9;
-  --st-hold-muted-hover: #4fb3d9;
+  --st-hold-badge: #85523c;
+  --st-hold-badge-hover: #996149;
+  --st-hold-soft: rgba(209, 130, 96, 0.15);
+  --st-hold-soft-hover: rgba(209, 130, 96, 0.24);
+  --st-hold-soft-text: #ecc3b0;
+  --st-hold-muted: #cc8566;
+  --st-hold-muted-hover: #de9e81;
 
-  --st-watching-badge: #2fa3d0;
-  --st-watching-badge-hover: #42b2de;
-  --st-watching-soft: rgba(47, 163, 208, 0.13);
-  --st-watching-soft-hover: rgba(47, 163, 208, 0.22);
-  --st-watching-soft-text: #c0e8f7;
-  --st-watching-muted: #30a0c9;
-  --st-watching-muted-hover: #4fb3d9;
+  --st-watching-badge: #856526;
+  --st-watching-badge-hover: #997631;
+  --st-watching-soft: rgba(214, 168, 72, 0.15);
+  --st-watching-soft-hover: rgba(214, 168, 72, 0.24);
+  --st-watching-soft-text: #edd59d;
+  --st-watching-muted: #cf9e42;
+  --st-watching-muted-hover: #e0b45e;
 
-  --st-done-badge: #5b4387;
-  --st-done-badge-hover: #694e9b;
-  --st-done-soft: rgba(151, 124, 208, 0.13);
-  --st-done-soft-hover: rgba(151, 124, 208, 0.22);
-  --st-done-soft-text: #dfd4f6;
-  --st-done-muted: #9b7fd3;
-  --st-done-muted-hover: #bda6ed;
+  --st-done-badge: #2f6b43;
+  --st-done-badge-hover: #397f51;
+  --st-done-soft: rgba(72, 160, 98, 0.16);
+  --st-done-soft-hover: rgba(72, 160, 98, 0.25);
+  --st-done-soft-text: #aee0bc;
+  --st-done-muted: #5cb577;
+  --st-done-muted-hover: #7cc993;
+
+  --st-drop-badge: #9e3545;
+  --st-drop-badge-hover: #b54052;
+  --st-drop-soft: rgba(219, 88, 107, 0.14);
+  --st-drop-soft-hover: rgba(219, 88, 107, 0.23);
+  --st-drop-soft-text: #f6c4cc;
+  --st-drop-muted: #e06c7d;
+  --st-drop-muted-hover: #ed8a98;
 
   --scrollbar-thumb: rgba(221, 244, 253, 0.15);
   --scrollbar-thumb-hover: rgba(221, 244, 253, 0.3);
@@ -579,13 +604,13 @@
   --accent: #bfa5c2;
 
   --foreground: #16242c;
-  --card: #ffffff;
+  --card: #f8fbfd;
   --card-foreground: #16242c;
-  --popover: #ffffff;
+  --popover: #f8fbfd;
   --popover-foreground: #16242c;
 
   --bg: #f2f7fa;
-  --surface: #ffffff;
+  --surface: #f8fbfd;
   --surface-2: #e6edf2;
   --surface-2-hover: #dbe4ea;
   --border: #d4e0e7;
@@ -593,13 +618,13 @@
   --input: #d4e0e7;
 
   --primary-hover: #1f89b0;
-  --primary-foreground: #ffffff;
+  --primary-foreground: #eef5f9;
   --primary-soft: rgba(43, 158, 201, 0.12);
   --primary-text: #1f89b0;
   --primary-ring: rgba(43, 158, 201, 0.30);
 
   --secondary-hover: #8471e3;
-  --secondary-foreground: #ffffff;
+  --secondary-foreground: #eef5f9;
   --secondary-text: #6a54d6;
   --secondary-soft: rgba(150, 133, 237, 0.14);
 
@@ -621,7 +646,7 @@
 
   --switch-pill-bg: #9685ed;
   --switch-pill-border: #9685ed;
-  --switch-pill-text: #ffffff;
+  --switch-pill-text: #eef5f9;
 
   --muted: #e6edf2;
   --muted-foreground: #556c7a;
@@ -632,10 +657,10 @@
   --success-border: rgba(52, 138, 96, 0.22);
   --ring: rgba(43, 158, 201, 0.30);
 
-  --sidebar: #ffffff;
+  --sidebar: #f8fbfd;
   --sidebar-foreground: #16242c;
   --sidebar-primary: #2b9ec9;
-  --sidebar-primary-foreground: #ffffff;
+  --sidebar-primary-foreground: #eef5f9;
   --sidebar-accent: #e6edf2;
   --sidebar-accent-foreground: #16242c;
   --sidebar-border: #d4e0e7;
@@ -644,6 +669,7 @@
   /* Typography & Status Tokens */
   --text-2: #526775;
   --text-3: #8296a3;
+  --text-shadow-media: 0 1px 2px rgba(242, 247, 250, 0.85);
   --score-star: #d9895c;
   --score-bg: #e2a63e;
   --score-text: #16242c;
@@ -652,44 +678,52 @@
   --media-anime: #2b9ec9;
   --media-manga: #d46529;
 
-  --st-plan: #5d4fb8;
+  --st-plan: #2c7882;
   --st-active: #2b9ec9;
-  --st-done: #6e4ca8;
-  --st-hold: #1c87ab;
+  --st-done: #2d7a45;
+  --st-hold: #a65b38;
   --st-drop: #cc495b;
 
   /* Palet Semantik Card & Modal Tracker */
-  --st-plan-badge: #7668c4;
-  --st-plan-badge-hover: #6557b4;
-  --st-plan-soft: #edeaf8;
-  --st-plan-soft-hover: #dedaf3;
-  --st-plan-soft-text: #2a206b;
-  --st-plan-muted: #7668c4;
-  --st-plan-muted-hover: #5d4fb8;
+  --st-plan-badge: #95cbd1;
+  --st-plan-badge-hover: #82bfc6;
+  --st-plan-soft: #e3f2f4;
+  --st-plan-soft-hover: #d2eaed;
+  --st-plan-soft-text: #16464d;
+  --st-plan-muted: #2c7882;
+  --st-plan-muted-hover: #1f5f68;
 
-  --st-hold-badge: #53b3d1;
-  --st-hold-badge-hover: #41a3c2;
-  --st-hold-soft: #e5f3f8;
-  --st-hold-soft-hover: #d2eaf2;
-  --st-hold-soft-text: #104e63;
-  --st-hold-muted: #2ea3c8;
-  --st-hold-muted-hover: #1c87ab;
+  --st-hold-badge: #e4baa1;
+  --st-hold-badge-hover: #d9a88b;
+  --st-hold-soft: #f9eee7;
+  --st-hold-soft-hover: #f0dfd4;
+  --st-hold-soft-text: #5e331c;
+  --st-hold-muted: #a65b38;
+  --st-hold-muted-hover: #8a4728;
 
-  --st-watching-badge: #2b9ec9;
-  --st-watching-badge-hover: #1f89b0;
-  --st-watching-soft: #e2f1f7;
-  --st-watching-soft-hover: #cee5f0;
-  --st-watching-soft-text: #0e455c;
-  --st-watching-muted: #2b9ec9;
-  --st-watching-muted-hover: #1f89b0;
+  --st-watching-badge: #e6ca8d;
+  --st-watching-badge-hover: #dcbb76;
+  --st-watching-soft: #faf3e1;
+  --st-watching-soft-hover: #f2e7c9;
+  --st-watching-soft-text: #5c4310;
+  --st-watching-muted: #9e731e;
+  --st-watching-muted-hover: #805b12;
 
-  --st-done-badge: #8262b8;
-  --st-done-badge-hover: #7252a7;
-  --st-done-soft: #f0eaf7;
-  --st-done-soft-hover: #e4d9f1;
-  --st-done-soft-text: #391e63;
-  --st-done-muted: #8262b8;
-  --st-done-muted-hover: #6e4ca8;
+  --st-done-badge: #a2d6ad;
+  --st-done-badge-hover: #90cb9c;
+  --st-done-soft: #e6f4e9;
+  --st-done-soft-hover: #d5ebd9;
+  --st-done-soft-text: #184d27;
+  --st-done-muted: #2d7a45;
+  --st-done-muted-hover: #216135;
+
+  --st-drop-badge: #eba5af;
+  --st-drop-badge-hover: #e2939e;
+  --st-drop-soft: #fae8eb;
+  --st-drop-soft-hover: #f3d5da;
+  --st-drop-soft-text: #6e1c28;
+  --st-drop-muted: #b84757;
+  --st-drop-muted-hover: #9c3544;
 
   --scrollbar-thumb: rgba(2, 25, 34, 0.18);
   --scrollbar-thumb-hover: rgba(2, 25, 34, 0.32);
@@ -766,14 +800,14 @@
   }
 
   html {
-    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-family: var(--font-jakarta-face), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   body {
     @apply bg-background text-foreground;
-    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-family: var(--font-jakarta-face), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   }
 }
 
@@ -908,9 +942,55 @@ div[data-nextjs-dev-tools-indicator] {
   .collage-col {
     animation: none;
   }
+
+  .animate-profile-slide-right,
+  .animate-profile-slide-left {
+    animation: none !important;
+  }
+}
+
+/* Animasi Pergeseran Halus Panel Tab Profil */
+@keyframes profileSlideFromRight {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes profileSlideFromLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-profile-slide-right {
+  animation: profileSlideFromRight 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-profile-slide-left {
+  animation: profileSlideFromLeft 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 /* Sembunyikan Navbar pada halaman 404 (not-found.js) */
 body:has([data-not-found="true"]) > header {
   display: none;
+}
+
+@layer utilities {
+  .text-shadow-media {
+    text-shadow: var(--text-shadow-media);
+  }
+
+  .text-shadow-backdrop {
+    text-shadow: 0 1px 2px rgba(11, 13, 18, 0.65);
+  }
 }

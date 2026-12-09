@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Play, VideoOff } from "lucide-react";
+import { ChevronDown, VideoOff } from "lucide-react";
 import Pagination from "@/components/ui/Pagination";
 
-const DETAIL_LIST_PAGE_SIZE = 4;
+const CHARACTER_LIST_PAGE_SIZE = 4;
+const STAFF_LIST_PAGE_SIZE = 6;
 
 /**
  * Mengiris daftar karakter atau staf per halaman agar tinggi kartu tetap ringkas.
@@ -12,7 +13,7 @@ const DETAIL_LIST_PAGE_SIZE = 4;
 function paginateDetailList(
   items = [],
   currentPage = 1,
-  pageSize = DETAIL_LIST_PAGE_SIZE
+  pageSize = CHARACTER_LIST_PAGE_SIZE
 ) {
   const list = Array.isArray(items) ? items : [];
   const totalItems = list.length;
@@ -39,107 +40,129 @@ export function DetailSynopsis({ synopsis }) {
 
   return (
     <section aria-label="Sinopsis" className="w-full">
-      {!isSynopsisExpanded ? (
-        <div className="space-y-2.5">
-          <p className="line-clamp-3 text-sm sm:text-base leading-relaxed text-text/90 font-normal text-justify select-text">
-            {synopsisText}
-          </p>
-          {isLongSynopsis && (
-            <button
-              type="button"
-              onClick={() => setIsSynopsisExpanded(true)}
-              className="inline-flex items-center text-accent-text font-bold text-xs sm:text-sm hover:text-accent transition-colors cursor-pointer outline-none select-none"
-            >
-              Baca Selengkapnya
-            </button>
-          )}
-        </div>
-      ) : (
-        <div className="space-y-2.5">
-          <p className="text-sm sm:text-base leading-relaxed text-text/90 font-normal text-justify select-text transition-all duration-300">
-            {synopsisText}
-          </p>
+      <div className="space-y-2.5">
+        <p
+          className={`text-sm sm:text-base leading-relaxed text-text/90 font-normal text-justify select-text ${
+            isSynopsisExpanded
+              ? "transition-all duration-300"
+              : "line-clamp-3"
+          }`}
+        >
+          {synopsisText}
+        </p>
+        {isLongSynopsis && (
           <button
             type="button"
-            onClick={() => setIsSynopsisExpanded(false)}
-            className="inline-flex items-center text-accent-text font-bold text-xs sm:text-sm hover:text-accent transition-colors cursor-pointer outline-none select-none"
+            aria-expanded={isSynopsisExpanded}
+            onClick={() => setIsSynopsisExpanded((prev) => !prev)}
+            className="inline-flex items-center gap-1 text-accent-text font-bold text-xs sm:text-sm hover:text-accent transition-colors cursor-pointer outline-none select-none"
           >
-            Tampilkan Lebih Sedikit
+            <span>
+              {isSynopsisExpanded
+                ? "Tampilkan Lebih Sedikit"
+                : "Baca Selengkapnya"}
+            </span>
+            <ChevronDown
+              size={14}
+              strokeWidth={2.5}
+              aria-hidden="true"
+              className={`transition-transform duration-200 ${
+                isSynopsisExpanded ? "rotate-180" : ""
+              }`}
+            />
           </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+export function DetailTrailerSection({ data, isAnime, trailerHasError }) {
+  if (!isAnime) return null;
+
+  return (
+    <section
+      aria-label="Trailer"
+      className="w-full overflow-hidden rounded-none border border-border bg-surface shadow-sm"
+    >
+      {data?.trailer?.embedUrl && !trailerHasError ? (
+        <div className="relative aspect-video w-full bg-bg rounded-none">
+          <iframe
+            src={data.trailer.embedUrl}
+            title={`${data.title || "Anime"} - Trailer`}
+            className="h-full w-full border-0 rounded-none"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowFullScreen
+            loading="lazy"
+          />
+        </div>
+      ) : (
+        <div className="flex aspect-video min-h-[200px] w-full flex-col items-center justify-center gap-3 rounded-none bg-surface-2/60 px-6 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-none border border-border bg-surface text-text-3 shadow-sm">
+            <VideoOff size={22} />
+          </div>
+          <div className="max-w-md space-y-1">
+            <p className="text-sm sm:text-base font-bold text-text font-heading">
+              Trailer Tidak Tersedia
+            </p>
+            <p className="text-xs sm:text-sm leading-relaxed text-text-2">
+              {trailerHasError
+                ? "Video trailer tidak dapat dimuat atau dibatasi untuk pemutaran sematan."
+                : "Video trailer resmi untuk judul ini belum tersedia saat ini."}
+            </p>
+          </div>
         </div>
       )}
     </section>
   );
 }
 
-export default function DetailMediaSections({ data, isAnime, trailerHasError }) {
+export default function DetailMediaSections({
+  data,
+  isAnime,
+  trailerHasError,
+  showTrailer = true,
+}) {
   const [characterPage, setCharacterPage] = useState(1);
   const [staffPage, setStaffPage] = useState(1);
 
-  const characterPagination = paginateDetailList(data?.characters, characterPage);
-  const staffPagination = paginateDetailList(data?.staff, staffPage);
+  const characterPagination = paginateDetailList(
+    data?.characters,
+    characterPage,
+    CHARACTER_LIST_PAGE_SIZE
+  );
+  const staffPagination = paginateDetailList(
+    data?.staff,
+    staffPage,
+    STAFF_LIST_PAGE_SIZE
+  );
 
   return (
-    <div className="lg:col-span-8 space-y-6">
-      {/* Trailer (Sejajar Alternative Titles, tepat di atas Characters & Voice Actors, tanpa padding & siku tajam) */}
-      {isAnime && (
-        <section
-          aria-label="Trailer"
-          className="w-full overflow-hidden rounded-none border border-border bg-surface shadow-sm"
-        >
-          {data?.trailer?.embedUrl && !trailerHasError ? (
-            <div className="relative aspect-video w-full bg-bg rounded-none">
-              <iframe
-                src={data.trailer.embedUrl}
-                title={`${data.title || "Anime"} - Trailer`}
-                className="h-full w-full border-0 rounded-none"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                allowFullScreen
-                loading="lazy"
-              />
-            </div>
-          ) : (
-            <div className="flex aspect-video min-h-[200px] w-full flex-col items-center justify-center gap-3 rounded-none bg-surface-2/60 px-6 text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-none border border-border bg-surface text-text-3 shadow-sm">
-                <VideoOff size={22} />
-              </div>
-              <div className="max-w-md space-y-1">
-                <p className="text-sm sm:text-base font-bold text-text font-heading">
-                  Trailer Tidak Tersedia
-                </p>
-                <p className="text-xs sm:text-sm leading-relaxed text-text-2">
-                  {trailerHasError
-                    ? "Video trailer tidak dapat dimuat atau dibatasi untuk pemutaran sematan."
-                    : "Video trailer resmi untuk judul ini belum tersedia saat ini."}
-                </p>
-              </div>
-            </div>
-          )}
-        </section>
+    <div className="lg:col-span-8 min-w-0 space-y-6">
+      {/* Trailer (Desktop berada di kolom kanan tepat di atas Characters & Voice Actors) */}
+      {showTrailer && (
+        <DetailTrailerSection
+          data={data}
+          isAnime={isAnime}
+          trailerHasError={trailerHasError}
+        />
       )}
 
       {/* Characters */}
-      <div className="space-y-4 rounded-xl border border-border bg-surface p-5 sm:p-6 shadow-sm">
-        <div className="flex items-center justify-between gap-3 border-b border-border pb-3">
-          <h3 className="text-lg sm:text-xl font-black tracking-tight text-text font-heading">
-            {isAnime ? "Characters & Voice Actors" : "Characters"}
-          </h3>
-          {characterPagination.totalPages > 1 && (
-            <span className="text-xs font-medium text-text-3 tabular-nums">
-              Halaman {characterPagination.safePage} dari {characterPagination.totalPages}
-            </span>
-          )}
-        </div>
+      <div className="space-y-4 rounded-none border border-border bg-surface p-4 sm:p-6 shadow-sm">
+        <h3 className="text-lg sm:text-xl font-black tracking-tight text-text font-heading">
+          {isAnime ? "Characters & Voice Actors" : "Characters"}
+        </h3>
         {characterPagination.totalItems > 0 ? (
           <>
-            <div className="flex flex-col gap-3 pt-1">
+            <div className="flex flex-col gap-3">
               {characterPagination.paginatedItems.map((char, idx) => (
                 <div
                   key={`${characterPagination.safePage}-${idx}-${char.name}`}
-                  className="flex items-center justify-between rounded-lg border border-border bg-surface-2 p-3 sm:p-3.5 overflow-hidden min-w-0"
+                  className="flex items-center justify-between gap-2 rounded-none border border-border bg-transparent p-2.5 sm:p-3.5 overflow-hidden min-w-0"
                 >
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <div className="h-14 w-11 shrink-0 overflow-hidden rounded-md bg-surface border border-border">
+                  <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+                    <div className="h-12 w-9 sm:h-14 sm:w-11 shrink-0 overflow-hidden rounded-none bg-surface border border-border">
                       {char.image ? (
                         /* eslint-disable-next-line @next/next/no-img-element */
                         <img
@@ -155,26 +178,26 @@ export default function DetailMediaSections({ data, isAnime, trailerHasError }) 
                       )}
                     </div>
                     <div className="overflow-hidden min-w-0 flex-1">
-                      <p className="text-sm sm:text-base font-bold text-text truncate">
+                      <p className="text-xs sm:text-base font-bold text-text truncate">
                         {char.name}
                       </p>
-                      <p className="text-xs sm:text-sm text-text-2 truncate mt-0.5">
+                      <p className="text-[11px] sm:text-sm text-text-2 truncate mt-0.5">
                         {char.role}
                       </p>
                     </div>
                   </div>
 
                   {isAnime && char.voiceActor && (
-                    <div className="flex items-center justify-end gap-3 text-right pl-3 shrink-0 max-w-[50%] overflow-hidden min-w-0">
+                    <div className="flex items-center justify-end gap-2 sm:gap-3 text-right pl-1.5 sm:pl-3 shrink-0 max-w-[48%] sm:max-w-[50%] overflow-hidden min-w-0">
                       <div className="overflow-hidden min-w-0 flex-1">
-                        <p className="text-xs sm:text-sm font-semibold text-accent-text truncate">
+                        <p className="text-xs sm:text-sm font-semibold text-text truncate">
                           {char.voiceActor.name}
                         </p>
-                        <p className="text-xs text-text-2 truncate mt-0.5">
+                        <p className="text-[11px] sm:text-xs text-text-2 truncate mt-0.5">
                           {char.voiceActor.language}
                         </p>
                       </div>
-                      <div className="h-14 w-11 shrink-0 overflow-hidden rounded-md bg-surface border border-border">
+                      <div className="h-12 w-9 sm:h-14 sm:w-11 shrink-0 overflow-hidden rounded-none bg-surface border border-border">
                         {char.voiceActor.image ? (
                           /* eslint-disable-next-line @next/next/no-img-element */
                           <img
@@ -200,12 +223,11 @@ export default function DetailMediaSections({ data, isAnime, trailerHasError }) 
               activeColor="primary"
               currentPage={characterPagination.safePage}
               totalPages={characterPagination.totalPages}
-              totalItems={characterPagination.totalItems}
-              itemsPerPage={DETAIL_LIST_PAGE_SIZE}
-              itemLabel={isAnime ? "karakter & pengisi suara" : "karakter"}
+              maxVisiblePages={3}
+              showFirstLast={false}
               ariaLabel="Navigasi Halaman Karakter"
               onPageChange={setCharacterPage}
-              className="border-t border-border/70 pt-3.5 pb-0.5"
+              className="pt-2 pb-0.5"
             />
           </>
         ) : (
@@ -217,26 +239,19 @@ export default function DetailMediaSections({ data, isAnime, trailerHasError }) 
 
       {/* Staff */}
       {(isAnime || staffPagination.totalItems > 0) && (
-        <div className="space-y-4 rounded-xl border border-border bg-surface p-5 sm:p-6 shadow-sm">
-          <div className="flex items-center justify-between gap-3 border-b border-border pb-3">
-            <h3 className="text-lg sm:text-xl font-black tracking-tight text-text font-heading">
-              Staff
-            </h3>
-            {staffPagination.totalPages > 1 && (
-              <span className="text-xs font-medium text-text-3 tabular-nums">
-                Halaman {staffPagination.safePage} dari {staffPagination.totalPages}
-              </span>
-            )}
-          </div>
+        <div className="space-y-4 rounded-none border border-border bg-surface p-4 sm:p-6 shadow-sm">
+          <h3 className="text-lg sm:text-xl font-black tracking-tight text-text font-heading">
+            Staff
+          </h3>
           {staffPagination.totalItems > 0 ? (
             <>
-              <div className="flex flex-col gap-2.5 pt-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {staffPagination.paginatedItems.map((st, idx) => (
                   <div
                     key={`${staffPagination.safePage}-${idx}-${st.name}`}
-                    className="flex items-center gap-3.5 rounded-lg border border-border bg-surface-2 p-3 sm:p-3.5 overflow-hidden min-w-0"
+                    className="flex items-center gap-2.5 sm:gap-3.5 rounded-none border border-border bg-transparent p-2.5 sm:p-3.5 overflow-hidden min-w-0"
                   >
-                    <div className="h-12 w-10 shrink-0 overflow-hidden rounded-md bg-surface border border-border">
+                    <div className="h-12 w-10 shrink-0 overflow-hidden rounded-none bg-surface border border-border">
                       {st.image ? (
                         /* eslint-disable-next-line @next/next/no-img-element */
                         <img
@@ -268,79 +283,17 @@ export default function DetailMediaSections({ data, isAnime, trailerHasError }) 
                 activeColor="primary"
                 currentPage={staffPagination.safePage}
                 totalPages={staffPagination.totalPages}
-                totalItems={staffPagination.totalItems}
-                itemsPerPage={DETAIL_LIST_PAGE_SIZE}
-                itemLabel="staf"
+                maxVisiblePages={3}
+                showFirstLast={false}
                 ariaLabel="Navigasi Halaman Staff"
                 onPageChange={setStaffPage}
-                className="border-t border-border/70 pt-3.5 pb-0.5"
+                className="pt-2 pb-0.5"
               />
             </>
           ) : (
             <p className="py-2 text-xs sm:text-sm text-text-2">
               Data staf produksi belum tersedia dari API untuk judul ini.
             </p>
-          )}
-        </div>
-      )}
-
-      {/* Theme Songs (Opening & Ending - Anime Only) */}
-      {isAnime && (data?.openings?.length > 0 || data?.endings?.length > 0) && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {data.openings?.length > 0 && (
-            <div className="space-y-3 rounded-xl border border-border bg-surface p-5 shadow-sm">
-              <h3 className="text-base sm:text-lg font-black tracking-tight text-text font-heading border-b border-border pb-3">
-                Opening Theme
-              </h3>
-              <div className="space-y-2 pt-1">
-                {data.openings.slice(0, 6).map((op, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface-2 p-3 text-xs"
-                  >
-                    <div className="flex items-center gap-2.5 overflow-hidden">
-                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent-text">
-                        <Play size={12} className="fill-current ml-0.5" />
-                      </div>
-                      <div className="truncate">
-                        <p className="font-semibold text-text truncate">&quot;{op.title}&quot;</p>
-                        {op.artist && op.artist !== "-" && (
-                          <p className="text-text-2 truncate mt-0.5">by {op.artist}</p>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {data.endings?.length > 0 && (
-            <div className="space-y-3 rounded-xl border border-border bg-surface p-5 shadow-sm">
-              <h3 className="text-base sm:text-lg font-black tracking-tight text-text font-heading border-b border-border pb-3">
-                Ending Theme
-              </h3>
-              <div className="space-y-2 pt-1">
-                {data.endings.slice(0, 6).map((ed, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface-2 p-3 text-xs"
-                  >
-                    <div className="flex items-center gap-2.5 overflow-hidden">
-                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-success-soft text-success">
-                        <Play size={12} className="fill-success ml-0.5" />
-                      </div>
-                      <div className="truncate">
-                        <p className="font-semibold text-text truncate">&quot;{ed.title}&quot;</p>
-                        {ed.artist && ed.artist !== "-" && (
-                          <p className="text-text-2 truncate mt-0.5">by {ed.artist}</p>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
           )}
         </div>
       )}

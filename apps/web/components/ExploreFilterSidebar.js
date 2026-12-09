@@ -74,14 +74,15 @@ export default function ExploreFilterSidebar({
 
   const sidebarContent = (
     <div>
-      {/* 1. Tipe Section (Ukuran ringkas & proporsional) */}
+      {/* 1. Tipe Section (Satu-satunya kontrol Semua / Anime / Manga di Filter Katalog) */}
       <SidebarSection title="Tipe" defaultOpen={true}>
         <SegmentedSwitch
           options={TYPE_OPTIONS}
           value={selectedType}
           onChange={onTypeChange}
           size="xs"
-          className="w-[216px] max-w-full"
+          rounded="sm"
+          className="w-full"
           ariaLabel="Filter Tipe Media"
         />
       </SidebarSection>
@@ -96,7 +97,7 @@ export default function ExploreFilterSidebar({
                 key={genre}
                 as="button"
                 type="button"
-                size="default"
+                size="compact"
                 variant={isActive ? "active" : "filter"}
                 aria-pressed={isActive}
                 onClick={() => onToggleGenre(genre)}
@@ -119,7 +120,7 @@ export default function ExploreFilterSidebar({
                 key={fmt}
                 as="button"
                 type="button"
-                size="default"
+                size="compact"
                 variant={isSelected ? "active" : "filter"}
                 aria-pressed={isSelected}
                 onClick={() => onSelectFormat(fmt)}
@@ -138,27 +139,29 @@ export default function ExploreFilterSidebar({
     <button
       type="button"
       onClick={onReset}
-      className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent-text hover:text-accent transition-colors cursor-pointer"
+      className="group inline-flex items-center gap-1 text-[11px] font-semibold text-accent-text hover:text-accent transition-colors cursor-pointer"
     >
       <RotateCcw size={11} />
-      <span>Reset ({activeFilterCount})</span>
+      <span className="group-hover:underline underline-offset-4">
+        Reset ({activeFilterCount})
+      </span>
     </button>
   );
 
   return (
     <>
-      {/* Desktop Docked Left Sidebar (Menempel Kiri-Atas-Bawah di Bawah Navbar dengan Tampilan Soft) */}
+      {/* Desktop Sidebar Card (Terpisah rapi dari Navbar & Footer, sejajar max-w-7xl) */}
       <aside
         aria-label="Sidebar Filter Katalog"
-        className="hidden lg:flex lg:flex-col lg:self-start sticky top-[65px] h-[calc(100vh-65px)] w-[272px] xl:w-[288px] shrink-0 border-r border-border/60 bg-surface/65 backdrop-blur-sm"
+        className="hidden lg:flex lg:flex-col lg:self-start sticky top-[84px] max-h-[calc(100vh-108px)] w-[252px] xl:w-[272px] shrink-0 rounded-md border border-border bg-surface/75 backdrop-blur-sm shadow-xs overflow-hidden"
       >
-        <div className="flex items-center justify-between border-b border-border/50 px-5 py-3 shrink-0">
+        <div className="flex items-center justify-between border-b border-border/50 px-4 py-3 shrink-0">
           <span className="text-xs font-bold uppercase tracking-wider text-text select-none">
             Filter Katalog
           </span>
           {resetHeaderButton}
         </div>
-        <div className="flex-1 overflow-y-auto overflow-x-hidden px-5 py-1.5 custom-scrollbar">
+        <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 py-1.5 custom-scrollbar">
           {sidebarContent}
         </div>
       </aside>
@@ -170,7 +173,7 @@ export default function ExploreFilterSidebar({
             className="absolute inset-0 bg-background/80 backdrop-blur-sm"
             onClick={onCloseMobile}
           />
-          <div className="absolute left-0 top-0 bottom-0 w-[300px] bg-surface border-r border-border p-5 overflow-y-auto scrollbar-none shadow-2xl animate-in slide-in-from-left duration-200">
+          <div className="absolute left-0 top-0 bottom-0 w-[min(300px,85vw)] bg-surface border-r border-border p-4 sm:p-5 overflow-y-auto custom-scrollbar shadow-2xl animate-in slide-in-from-left duration-200">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-base font-black text-text tracking-tight font-heading">
                 Filter
@@ -182,7 +185,7 @@ export default function ExploreFilterSidebar({
                   size="icon"
                   onClick={onCloseMobile}
                   aria-label="Tutup Filter"
-                  className="rounded-xl"
+                  className="rounded-md"
                 >
                   <X size={16} />
                 </Button>

@@ -45,19 +45,19 @@ export default function AuthLayout({ children }) {
         </div>
       </aside>
 
-      <section className="flex flex-col items-center justify-start pt-10 sm:pt-14 md:pt-16 lg:pt-20 px-5 pb-12 min-h-dvh overflow-y-auto bg-bg">
+      <section className="flex flex-col items-center justify-start pt-7 pb-10 sm:pt-14 sm:pb-12 md:pt-16 lg:pt-20 px-4 sm:px-6 min-h-dvh overflow-y-auto bg-bg">
         <div className="w-full max-w-sm">
           {/* Logo Mojiji khusus mobile / small screen */}
           <Link
             href="/"
-            className="mb-8 flex items-center justify-center sm:justify-start gap-3 font-heading text-2xl font-black tracking-tight text-text md:hidden hover:opacity-90 transition-opacity"
+            className="mb-5 sm:mb-8 flex items-center justify-center sm:justify-start gap-2.5 sm:gap-3 font-heading text-xl sm:text-2xl font-black tracking-tight text-text md:hidden hover:opacity-90 transition-opacity"
           >
             <Image
               src="/images/logo_mojiji.png"
               alt="Logo Mojiji"
               width={36}
               height={26}
-              className="h-7 w-auto drop-shadow-md"
+              className="h-6 sm:h-7 w-auto drop-shadow-md"
               priority
             />
             <span>Mojiji</span>

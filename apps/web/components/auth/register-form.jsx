@@ -75,7 +75,7 @@ export function RegisterForm() {
         setSuccessMessage("Akun berhasil dibuat! Mengalihkan ke halaman masuk...");
         const redirectQuery = rawRedirect ? `?redirect=${encodeURIComponent(rawRedirect)}` : "";
         setTimeout(() => {
-          router.push(`/login/${redirectQuery}`);
+          router.replace(`/login/${redirectQuery}`);
         }, 1200);
       }
     } catch (err) {
@@ -109,11 +109,11 @@ export function RegisterForm() {
 
   return (
     <>
-      <form onSubmit={onSubmit} noValidate className="space-y-4">
+      <form onSubmit={onSubmit} noValidate className="space-y-3.5 sm:space-y-4">
         {successMessage && (
           <div
             role="status"
-            className="flex items-start gap-2 rounded-md bg-success-soft p-3 text-sm text-success border border-success-border"
+            className="flex items-start gap-2 rounded-md bg-success-soft p-2.5 sm:p-3 text-xs sm:text-sm text-success border border-success-border"
           >
             <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" strokeWidth={1.75} />
             <span>{successMessage}</span>
@@ -122,7 +122,7 @@ export function RegisterForm() {
         {formError && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-md bg-destructive/15 border border-destructive/25 p-3 text-sm text-destructive"
+            className="flex items-start gap-2 rounded-md bg-destructive/15 border border-destructive/25 p-2.5 sm:p-3 text-xs sm:text-sm text-destructive"
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />
             <span>{formError}</span>
@@ -152,15 +152,16 @@ export function RegisterForm() {
           />
           <PasswordStrength value={v.password} />
         </div>
-        <Button type="submit" loading={loading} className="w-full">
+        <Button type="submit" loading={loading} className="w-full h-10 sm:h-11 rounded-lg sm:rounded-xl text-sm">
           Daftar
         </Button>
       </form>
-      <p className="mt-6 text-center text-sm text-text-2">
+      <p className="mt-4 sm:mt-6 text-center text-xs sm:text-sm text-text-2">
         Sudah punya akun?{" "}
         <Link
           href={rawRedirect ? `/login/?redirect=${encodeURIComponent(rawRedirect)}` : "/login/"}
-          className="inline-flex min-h-11 items-center font-semibold text-primary-text hover:underline cursor-pointer"
+          replace
+          className="inline-flex items-center py-1 font-semibold text-primary-text hover:underline cursor-pointer"
         >
           Masuk
         </Link>

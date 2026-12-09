@@ -8,17 +8,27 @@ const SEARCH_VARIANTS = {
   default: {
     icon: "text-text-3",
     input:
-      "rounded-xl bg-surface-2 pl-8 pr-7 text-xs placeholder:text-text-3 hover:border-secondary/40 focus:border-secondary focus:bg-surface focus:ring-1 focus:ring-secondary/40",
+      "rounded-xl border-border bg-surface-2 pl-8 pr-7 text-xs placeholder:text-text-3 hover:border-secondary/40 focus:border-secondary focus:bg-surface focus:ring-1 focus:ring-secondary/40",
   },
   surface: {
     icon: "text-text-2",
     input:
-      "rounded-full bg-surface pl-8.5 pr-8 text-xs shadow-xs placeholder:font-medium placeholder:text-text-2/75 hover:border-primary/50 focus:border-primary focus:ring-1 focus:ring-primary/35",
+      "rounded-full border-border/60 bg-surface pl-8.5 pr-8 text-xs placeholder:font-medium placeholder:text-text-2/75 hover:border-border-hover focus:border-primary/70",
+  },
+  surfaceBox: {
+    icon: "text-text-2",
+    input:
+      "rounded-[4px] border-border/60 bg-surface pl-8.5 pr-8 text-xs placeholder:font-medium placeholder:text-text-2/75 hover:border-border-hover focus:border-primary/70",
+  },
+  surfaceRounded: {
+    icon: "text-text-2",
+    input:
+      "rounded-md border-border/60 bg-surface pl-8.5 pr-8 text-xs placeholder:font-medium placeholder:text-text-2/75 hover:border-border-hover focus:border-primary/70",
   },
   navbar: {
     icon: "text-text-2",
     input:
-      "rounded-full bg-surface pl-8.5 pr-8 text-xs sm:text-sm shadow-xs placeholder:font-medium placeholder:text-text-2/75 hover:border-primary/50 focus:border-primary focus:ring-1 focus:ring-primary/35",
+      "rounded-full border-border bg-surface pl-8.5 pr-8 text-xs sm:text-sm shadow-xs placeholder:font-medium placeholder:text-text-2/75 hover:border-primary/50 focus:border-primary focus:ring-1 focus:ring-primary/35",
   },
 };
 
@@ -63,7 +73,7 @@ const SearchInput = React.forwardRef(function SearchInput(
         placeholder={placeholder}
         title={title}
         className={cn(
-          "h-full w-full border border-border text-text outline-none transition-colors focus:outline-none",
+          "h-full w-full border text-text outline-none transition-colors focus:outline-none",
           "disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-surface-2/40",
           variantStyles.input,
           inputClassName

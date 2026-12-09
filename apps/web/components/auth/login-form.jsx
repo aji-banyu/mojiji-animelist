@@ -85,7 +85,7 @@ export function LoginForm() {
         } catch { }
         const userData = result.data?.user || result.data;
         useAuthStore.getState().login(userData);
-        router.push(getSafeRedirect(rawRedirect));
+        router.replace(getSafeRedirect(rawRedirect));
       }
     } catch (err) {
       let errorMessage = "Email atau password salah. Coba lagi.";
@@ -115,11 +115,11 @@ export function LoginForm() {
 
   return (
     <>
-      <form onSubmit={onSubmit} noValidate className="space-y-4">
+      <form onSubmit={onSubmit} noValidate className="space-y-3.5 sm:space-y-4">
         {formError && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-md bg-destructive/15 border border-destructive/25 p-3 text-sm text-destructive"
+            className="flex items-start gap-2 rounded-md bg-destructive/15 border border-destructive/25 p-2.5 sm:p-3 text-xs sm:text-sm text-destructive"
           >
             <AlertCircle className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />
             <span>{formError}</span>
@@ -129,7 +129,7 @@ export function LoginForm() {
           <div
             role="status"
             aria-live="polite"
-            className="flex items-start justify-between gap-2 rounded-md bg-primary-soft border border-primary/30 p-3 text-sm text-text"
+            className="flex items-start justify-between gap-2 rounded-md bg-primary-soft border border-primary/30 p-2.5 sm:p-3 text-xs sm:text-sm text-text"
           >
             <div className="flex items-start gap-2">
               <Info className="mt-0.5 size-4 shrink-0 text-primary-text" strokeWidth={1.75} />
@@ -170,7 +170,7 @@ export function LoginForm() {
             }}
             error={errors.password}
           />
-          <div className="mt-0.5 flex items-center justify-between">
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
             <Checkbox
               label="Ingat saya"
               checked={remember}
@@ -184,21 +184,22 @@ export function LoginForm() {
                   "Fitur reset password belum tersedia saat ini. Silakan hubungi administrator atau buat akun baru."
                 );
               }}
-              className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-text hover:underline cursor-pointer"
+              className="inline-flex min-h-9 sm:min-h-11 items-center text-xs sm:text-sm font-semibold text-primary-text hover:underline cursor-pointer"
             >
               Lupa password?
             </button>
           </div>
         </div>
-        <Button type="submit" loading={loading} className="w-full">
+        <Button type="submit" loading={loading} className="w-full h-10 sm:h-11 rounded-lg sm:rounded-xl text-sm">
           Masuk
         </Button>
       </form>
-      <p className="mt-6 text-center text-sm text-text-2">
+      <p className="mt-4 sm:mt-6 text-center text-xs sm:text-sm text-text-2">
         Belum punya akun?{" "}
         <Link
           href={rawRedirect ? `/register/?redirect=${encodeURIComponent(rawRedirect)}` : "/register/"}
-          className="inline-flex min-h-11 items-center font-semibold text-primary-text hover:underline cursor-pointer"
+          replace
+          className="inline-flex items-center py-1 font-semibold text-primary-text hover:underline cursor-pointer"
         >
           Daftar
         </Link>

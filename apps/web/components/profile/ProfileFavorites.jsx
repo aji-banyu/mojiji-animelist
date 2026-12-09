@@ -60,7 +60,7 @@ export default function ProfileFavorites() {
             />
             {/* Overlay gelap di hover */}
             <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-            <span className="absolute inset-x-0 bottom-0 p-1.5 text-[10px] leading-tight font-medium text-white opacity-0 group-hover:opacity-100 transition-opacity truncate">
+            <span className="absolute inset-x-0 bottom-0 p-1.5 text-[10px] leading-tight font-medium text-[#e6f0f5] group-hover:text-[#2FA3D0] opacity-0 group-hover:opacity-100 transition-all truncate">
               {fav.title}
             </span>
           </Link>

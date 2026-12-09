@@ -10,7 +10,38 @@ import {
   Check,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import SearchInput from "@/components/ui/SearchInput";
 import { cn } from "@/lib/utils";
+
+function ActiveBadgeChip({
+  icon,
+  label,
+  value,
+  quoted = true,
+  onClear,
+  clearLabel,
+}) {
+  return (
+    <div className="inline-flex max-w-full items-center gap-1.5 sm:gap-2 rounded-md sm:rounded-lg bg-secondary px-2.5 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs font-medium text-secondary-foreground shadow-sm">
+      {icon}
+      <span className="truncate">
+        {label}:{" "}
+        <strong className="font-bold">
+          {quoted ? `"${value}"` : value}
+        </strong>
+      </span>
+      <button
+        type="button"
+        onClick={onClear}
+        aria-label={clearLabel}
+        title={clearLabel}
+        className="ml-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded bg-black/15 hover:bg-black/25 dark:bg-white/15 dark:hover:bg-white/25 transition-colors cursor-pointer"
+      >
+        <X size={11} strokeWidth={2.5} />
+      </button>
+    </div>
+  );
+}
 
 /**
  * Reusable search bar, mobile filter trigger, sort dropdown, and active search banner for Explore.
@@ -18,8 +49,17 @@ import { cn } from "@/lib/utils";
 export default function ExploreToolbar({
   headerContent = null,
   leftMeta = null,
-  searchQuery,
+  searchQuery = "",
+  onSearchChange,
+  onSearchSubmit,
   onClearSearch,
+  sourceFilter = "",
+  onClearSource,
+  selectedGenres = [],
+  onRemoveGenre,
+  selectedFormat = "Semua",
+  onClearFormat,
+  onResetFilters,
   sortBy,
   sortOptions = [],
   onSortChange,
@@ -54,15 +94,87 @@ export default function ExploreToolbar({
   const activeSortLabel =
     sortOptions.find((s) => s.value === sortBy)?.label || "Urutkan";
 
-  return (
-    <div className="space-y-4">
-      {/* Bar Atas: Judul di atas, lalu Mobile Filter + Sort Dropdown tepat di bawahnya */}
-      <div className="flex flex-col gap-3.5">
-        {headerContent}
+  const activeChips = [];
+  if (searchQuery.trim()) {
+    activeChips.push({
+      key: "search",
+      icon: isLoading ? (
+        <Loader2 size={13} className="shrink-0 animate-spin opacity-90" />
+      ) : (
+        <Search size={13} className="shrink-0 opacity-90" />
+      ),
+      label: "Hasil",
+      value: searchQuery,
+      quoted: true,
+      onClear: onClearSearch,
+      clearLabel: "Hapus pencarian",
+    });
+  }
+  if (sourceFilter.trim()) {
+    activeChips.push({
+      key: "source",
+      icon: null,
+      label: "Source",
+      value: sourceFilter,
+      quoted: true,
+      onClear: onClearSource,
+      clearLabel: "Hapus filter source",
+    });
+  }
+  if (selectedFormat && selectedFormat !== "Semua") {
+    activeChips.push({
+      key: "format",
+      icon: null,
+      label: "Format",
+      value: selectedFormat,
+      quoted: false,
+      onClear: onClearFormat,
+      clearLabel: "Hapus filter format",
+    });
+  }
+  selectedGenres.forEach((genre) => {
+    activeChips.push({
+      key: `genre-${genre}`,
+      icon: null,
+      label: "Genre",
+      value: genre,
+      quoted: false,
+      onClear: () => onRemoveGenre?.(genre),
+      clearLabel: `Hapus filter genre ${genre}`,
+    });
+  });
 
-        {/* Bar Kontrol di bawah Judul: Mobile Filter + Info Jumlah (kiri) & Sort Dropdown (pojok kanan) */}
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
+  return (
+    <div className="space-y-3 sm:space-y-4">
+      {/* Bar Atas: Judul -> Pencarian Mobile -> Filter + Jumlah Judul + Sort Dropdown */}
+      <div className="flex flex-col gap-2.5 sm:gap-3">
+        <header className="flex flex-col gap-2.5 lg:block">
+          {headerContent}
+
+          {/* Pencarian Mobile (di bawah judul pada < md) */}
+          <div className="md:hidden">
+            <SearchInput
+              value={searchQuery}
+              onChange={(e) => onSearchChange?.(e.target.value)}
+              onClear={onClearSearch}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  e.currentTarget.blur();
+                  onSearchSubmit?.();
+                }
+              }}
+              placeholder="Cari judul..."
+              aria-label="Cari judul anime atau manga"
+              variant="navbar"
+              className="h-9"
+            />
+          </div>
+        </header>
+
+        {/* Bar Kontrol: Mobile Filter + Info Jumlah (kiri) & Sort Dropdown (pojok kanan) */}
+        <div className="flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
             {/* Tombol Buka Filter Mobile */}
             <div className="relative lg:hidden shrink-0">
               <Button
@@ -70,12 +182,12 @@ export default function ExploreToolbar({
                 size="icon"
                 onClick={onOpenMobileSidebar}
                 aria-label="Buka Filter"
-                className="rounded-xl"
+                className="h-8 w-8 sm:h-9 sm:w-9 rounded-md"
               >
-                <SlidersHorizontal size={16} />
+                <SlidersHorizontal size={14} className="sm:h-4 sm:w-4" />
               </Button>
               {activeFilterCount > 0 && (
-                <span className="pointer-events-none absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-accent text-[9px] font-bold text-accent-foreground shadow-sm">
+                <span className="pointer-events-none absolute -top-1 -right-1 flex h-3.5 w-3.5 sm:h-4 sm:w-4 items-center justify-center rounded-full bg-accent text-[8px] sm:text-[9px] font-bold text-accent-foreground shadow-sm">
                   {activeFilterCount}
                 </span>
               )}
@@ -92,13 +204,13 @@ export default function ExploreToolbar({
               onClick={() => setSortOpen((prev) => !prev)}
               aria-expanded={sortOpen}
               aria-haspopup="listbox"
-              className="rounded-full px-3.5 text-xs font-semibold justify-between sm:justify-center"
+              className="h-8 sm:h-9 gap-1.5 sm:gap-2 rounded-md sm:rounded-lg px-2.5 sm:px-3 text-[11px] sm:text-xs font-semibold justify-between sm:justify-center"
             >
               <span>{activeSortLabel}</span>
               <ChevronDown
-                size={15}
+                size={13}
                 className={cn(
-                  "text-text-2 transition-transform duration-150",
+                  "sm:h-[15px] sm:w-[15px] text-text-2 transition-transform duration-150",
                   sortOpen && "rotate-180"
                 )}
               />
@@ -108,7 +220,7 @@ export default function ExploreToolbar({
               <div
                 role="listbox"
                 aria-label="Urutkan berdasarkan"
-                className="absolute right-0 top-full mt-2 z-30 w-44 overflow-hidden rounded-xl border border-border bg-surface shadow-lg animate-in fade-in zoom-in-95 duration-150"
+                className="absolute right-0 top-full mt-1.5 sm:mt-2 z-30 w-40 sm:w-44 overflow-hidden rounded-lg border border-border bg-surface shadow-lg animate-in fade-in zoom-in-95 duration-150"
               >
                 {sortOptions.map((opt) => {
                   const isSelected = sortBy === opt.value;
@@ -123,7 +235,7 @@ export default function ExploreToolbar({
                         setSortOpen(false);
                       }}
                       className={cn(
-                        "flex w-full items-center justify-between px-4 py-2.5 text-xs sm:text-sm transition-colors cursor-pointer",
+                        "flex w-full items-center justify-between px-3 py-2 sm:px-4 sm:py-2.5 text-xs sm:text-sm transition-colors cursor-pointer",
                         isSelected
                           ? "bg-accent-soft text-accent-text font-bold"
                           : "font-medium text-text-2 hover:text-text hover:bg-surface-2"
@@ -140,28 +252,30 @@ export default function ExploreToolbar({
         </div>
       </div>
 
-      {/* Banner Pencarian Aktif */}
-      {searchQuery.trim() && (
-        <div className="flex items-center justify-between flex-wrap gap-2 rounded-xl border border-accent/30 bg-accent-soft px-4 py-2.5 text-xs sm:text-sm shadow-sm">
-          <div className="flex items-center gap-2 text-text">
-            <Search size={14} className="text-accent-text shrink-0" />
-            <span>
-              Hasil untuk:{" "}
-              <strong className="text-text">&quot;{searchQuery}&quot;</strong>
-            </span>
-            {isLoading && (
-              <Loader2 size={13} className="animate-spin text-accent-text" />
-            )}
-          </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onClearSearch}
-            className="h-7 px-2.5 text-xs font-bold"
-          >
-            <X size={13} />
-            <span>Hapus</span>
-          </Button>
+      {/* Chip Pencarian / Filter Aktif (Ringkas dengan bg-secondary) */}
+      {activeChips.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {activeChips.map((chip) => (
+            <ActiveBadgeChip
+              key={chip.key}
+              icon={chip.icon}
+              label={chip.label}
+              value={chip.value}
+              quoted={chip.quoted}
+              onClear={chip.onClear}
+              clearLabel={chip.clearLabel}
+            />
+          ))}
+
+          {activeChips.length > 1 && onResetFilters && (
+            <button
+              type="button"
+              onClick={onResetFilters}
+              className="px-1.5 py-1 text-xs font-semibold text-accent-text hover:text-accent hover:underline underline-offset-4 transition-colors cursor-pointer"
+            >
+              Hapus semua
+            </button>
+          )}
         </div>
       )}
     </div>

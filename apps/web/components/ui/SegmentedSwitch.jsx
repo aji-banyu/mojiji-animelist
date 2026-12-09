@@ -3,6 +3,7 @@
 import { cn } from "@/lib/utils";
 
 const HEIGHT_CLASSES = {
+  xxs: "h-6",
   xs: "h-7",
   sm: "h-8",
   md: "h-9",
@@ -33,10 +34,11 @@ const VARIANT_STYLES = {
     hasPadding: true,
   },
   primary: {
-    container: "rounded-xl bg-surface border border-border shadow-sm",
-    pill: "rounded-xl bg-primary border-primary/80",
+    container: "rounded-full bg-surface border border-border p-1 shadow-none",
+    pill: "rounded-full bg-primary border-transparent shadow-none",
     textActive: "text-primary-foreground font-bold",
-    rounded: "rounded-xl",
+    rounded: "rounded-full",
+    hasPadding: true,
   },
   accent: {
     container: "rounded-xl bg-surface border border-border shadow-sm",
@@ -73,23 +75,36 @@ export default function SegmentedSwitch({
   const activeIndex = options.findIndex((opt) => getKey(opt) === value);
   const safeIdx = activeIndex >= 0 ? activeIndex : 0;
   const count = options.length;
+  const isCompactSize = size === "xxs";
   const heightClass = HEIGHT_CLASSES[size] || HEIGHT_CLASSES.sm;
   const currentVariant = VARIANT_STYLES[variant] || VARIANT_STYLES.secondary;
   const baseRounded = currentVariant.rounded || "rounded-xl";
   const outerRoundedClass =
-    rounded === "lg"
-      ? "rounded-lg"
-      : rounded === "xl"
-        ? "rounded-xl"
-        : rounded === "full"
-          ? "rounded-full"
-          : baseRounded;
+    rounded === "box"
+      ? "rounded-[4px]"
+      : rounded === "sm"
+        ? "rounded-sm"
+        : rounded === "md"
+          ? "rounded-md"
+          : rounded === "lg"
+            ? "rounded-lg"
+            : rounded === "xl"
+              ? "rounded-xl"
+              : rounded === "full"
+                ? "rounded-full"
+                : baseRounded;
   const innerRoundedClass =
-    rounded === "lg"
-      ? "rounded-md"
-      : rounded === "xl"
-        ? "rounded-lg"
-        : outerRoundedClass;
+    rounded === "box"
+      ? "rounded-[2px]"
+      : rounded === "sm"
+        ? "rounded-[4px]"
+        : rounded === "md"
+          ? "rounded-sm"
+          : rounded === "lg"
+            ? "rounded-md"
+            : rounded === "xl"
+              ? "rounded-lg"
+              : outerRoundedClass;
 
   return (
     <div
@@ -99,6 +114,7 @@ export default function SegmentedSwitch({
       className={cn(
         "relative grid font-sans select-none overflow-hidden transition-opacity",
         currentVariant.container || "border border-border bg-surface shadow-sm",
+        isCompactSize && currentVariant.hasPadding && "p-[3px]",
         outerRoundedClass,
         disabled && "opacity-60",
         className
@@ -111,14 +127,16 @@ export default function SegmentedSwitch({
         className={cn(
           "absolute border transition-transform duration-[250ms] ease-out pointer-events-none",
           currentVariant.hasPadding
-            ? "inset-y-1 left-1"
+            ? isCompactSize
+              ? "inset-y-[3px] left-[3px]"
+              : "inset-y-1 left-1"
             : "inset-y-0 left-0 shadow-sm",
           currentVariant.pill,
           innerRoundedClass
         )}
         style={{
           width: currentVariant.hasPadding
-            ? `calc(${100 / count}% - ${8 / count}px)`
+            ? `calc(${100 / count}% - ${(isCompactSize ? 6 : 8) / count}px)`
             : `${100 / count}%`,
           transform: `translateX(${safeIdx * 100}%)`,
         }}
@@ -138,8 +156,8 @@ export default function SegmentedSwitch({
               if (!disabled) onChange?.(key);
             }}
             className={cn(
-              "relative z-10 flex items-center justify-center font-medium transition-all duration-150 select-none",
-              size === "xs" ? "text-[11px]" : "text-xs",
+              "relative z-10 flex w-full min-w-0 items-center justify-center font-medium transition-all duration-150 select-none",
+              size === "xs" || size === "xxs" ? "text-[11px]" : "text-xs",
               innerRoundedClass,
               heightClass,
               disabled ? "cursor-not-allowed" : "cursor-pointer",

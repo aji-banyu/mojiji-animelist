@@ -4388,6 +4388,7 @@ export async function fetchHomeCategoryData(category, mediaType, page = 1, limit
               score,
               views,
               metaCount: count,
+              format: item.type || (mediaType === "anime" ? "TV" : "Manga"),
               statusBadge: badge,
               country: "🇯🇵",
               image: poster,
@@ -4454,6 +4455,43 @@ export async function fetchHomeCategoryData(category, mediaType, page = 1, limit
     },
   };
 }
+
+export const ALL_EXPLORE_GENRES = [
+  "Award Winning",
+  "Psychological",
+  "Slice of Life",
+  "Martial Arts",
+  "Supernatural",
+  "Super Power",
+  "Time Travel",
+  "Historical",
+  "Adventure",
+  "Iyashikei",
+  "Mythology",
+  "Military",
+  "Thriller",
+  "Fantasy",
+  "Gourmet",
+  "Mystery",
+  "Romance",
+  "Shounen",
+  "Vampire",
+  "Action",
+  "Comedy",
+  "Horror",
+  "Isekai",
+  "Parody",
+  "School",
+  "Sci-Fi",
+  "Seinen",
+  "Shoujo",
+  "Sports",
+  "Drama",
+  "Josei",
+  "Mecha",
+  "Music",
+  "Space",
+];
 
 const EXPLORE_GENRE_ID_MAP = {
   action: 1,
@@ -4537,9 +4575,22 @@ function matchesSelectedGenre(itemGenres, selectedGenre) {
   });
 }
 
+export function matchesSelectedSource(itemSource, selectedSource) {
+  const target = String(selectedSource || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, "");
+  if (!target) return true;
+  const val = String(itemSource || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, "");
+  return Boolean(val) && val === target;
+}
+
 /**
  * fetchExploreCatalog — Mengambil katalog lengkap dari Tenrai API untuk Halaman Explore.
- * Mendukung filter tipe (all, anime, manga), genre, format, sorting (popularity, best, newest, trending),
+ * Mendukung filter tipe (all, anime, manga), genre, format, source, sorting (popularity, best, newest, trending),
  * query pencarian langsung ke Tenrai API, paginasi dinamis, serta fallback kurasi Tenrai.
  */
 export async function fetchExploreCatalog({
@@ -4547,6 +4598,7 @@ export async function fetchExploreCatalog({
   query = "",
   genres = [],
   format = "Semua",
+  source = "",
   page = 1,
   limit = 30,
   sortBy = "popularity",
@@ -4571,8 +4623,10 @@ export async function fetchExploreCatalog({
     .join(",");
   const formatKey = String(format || "Semua").trim().toLowerCase();
   const isFormatAll = !formatKey || formatKey === "semua";
+  const trimmedSource = String(source || "").trim();
+  const sourceCacheKey = trimmedSource.toLowerCase();
 
-  const cacheKey = `explore_${type}_${trimmedQuery}_${genreCacheKey}_${formatKey}_${page}_${limit}_${normalizedSort}`;
+  const cacheKey = `explore_${type}_${trimmedQuery}_${genreCacheKey}_${formatKey}_${sourceCacheKey}_${page}_${limit}_${normalizedSort}`;
   if (homeCache.has(cacheKey)) {
     return homeCache.get(cacheKey);
   }
@@ -4630,6 +4684,18 @@ export async function fetchExploreCatalog({
     // Status
     const status = item.status || (mediaType === "anime" ? "Finished Airing" : "Publishing");
 
+    const ytId =
+      item.trailer?.youtube_id ||
+      (item.trailer?.embed_url?.match(/(?:embed\/)([\w-]{11})/)?.[1] ?? null);
+
+    const bannerImage =
+      (mediaType === "anime" ? HERO_TRAILER_BANNERS[item.mal_id || item.id] : null) ||
+      item.trailer?.images?.maximum_image_url ||
+      (ytId ? `https://img.youtube.com/vi/${ytId}/maxresdefault.jpg` : null) ||
+      item.trailer?.images?.large_image_url ||
+      item.trailer?.images?.medium_image_url ||
+      poster;
+
     return {
       id: item.mal_id || item.id,
       malId: item.mal_id || item.id,
@@ -4641,18 +4707,21 @@ export async function fetchExploreCatalog({
       genres: extractedGenres,
       status,
       format: itemFormat,
+      source: item.source || "",
       image: poster,
+      bannerImage,
+      synopsis: item.synopsis || item.background || "",
       year: item.year || (item.aired?.from ? String(new Date(item.aired.from).getFullYear()) : (item.published?.from ? String(new Date(item.published.from).getFullYear()) : "2024")),
     };
   };
 
   // Build URL Tenrai API — Selaras dengan endpoint Beranda saat tanpa filter, dan mendukung query/filter penuh
-  const buildUrl = (mediaType, count) => {
+  const buildUrl = (mediaType, count, targetPage = page) => {
     const safeLimit = Math.min(Math.max(1, Number(count) || 15), 25);
 
     if (!hasSearchOrFilter) {
       const topParams = new URLSearchParams();
-      topParams.set("page", String(page));
+      topParams.set("page", String(targetPage));
       topParams.set("limit", String(safeLimit));
       topParams.set("sfw", "true");
 
@@ -4703,7 +4772,7 @@ export async function fetchExploreCatalog({
       }
     }
 
-    params.set("page", String(page));
+    params.set("page", String(targetPage));
     params.set("limit", String(safeLimit));
     params.set("sfw", "true");
     return `${TENRAI_BASE_URL}/${mediaType}?${params.toString()}`;
@@ -4774,25 +4843,67 @@ export async function fetchExploreCatalog({
       hasNextPage = animeHasNext || mangaHasNext || page < totalPages;
     } else {
       const targetMediaType = shouldFetchAnime ? "anime" : "manga";
-      const res = await fetch(buildUrl(targetMediaType, limit), {
-        headers: { Accept: "application/json" },
-        signal: requestSignal,
-      });
+      if (trimmedSource) {
+        const firstApiPage = (page - 1) * 2 + 1;
+        const [res1, res2] = await Promise.allSettled([
+          fetch(buildUrl(targetMediaType, 25, firstApiPage), {
+            headers: { Accept: "application/json" },
+            signal: requestSignal,
+          }),
+          fetch(buildUrl(targetMediaType, 25, firstApiPage + 1), {
+            headers: { Accept: "application/json" },
+            signal: requestSignal,
+          }),
+        ]);
 
-      if (res.ok) {
-        hadUpstreamSuccess = true;
-        const json = await res.json();
-        if (json?.data && Array.isArray(json.data)) {
-          rawItems.push(...json.data.map((it) => normalizeItem(it, targetMediaType)));
+        let maxApiPages = 1;
+        let hasMoreApiPages = false;
+        for (const r of [res1, res2]) {
+          if (r.status === "fulfilled" && r.value.ok) {
+            hadUpstreamSuccess = true;
+            const json = await r.value.json();
+            if (json?.data && Array.isArray(json.data)) {
+              rawItems.push(
+                ...json.data
+                  .map((it) => normalizeItem(it, targetMediaType))
+                  .filter((it) => matchesSelectedSource(it.source, trimmedSource))
+              );
+            }
+            maxApiPages = Math.max(
+              maxApiPages,
+              Number(json?.pagination?.last_visible_page) || 1
+            );
+            if (json?.pagination?.has_next_page) {
+              hasMoreApiPages = true;
+            }
+          }
         }
-        totalPages = Math.max(1, Number(json?.pagination?.last_visible_page) || 1);
-        hasNextPage = Boolean(json?.pagination?.has_next_page || page < totalPages);
+        totalPages = Math.max(1, Math.ceil(maxApiPages / 2));
+        hasNextPage = Boolean(hasMoreApiPages || page < totalPages);
+      } else {
+        const res = await fetch(buildUrl(targetMediaType, limit), {
+          headers: { Accept: "application/json" },
+          signal: requestSignal,
+        });
+
+        if (res.ok) {
+          hadUpstreamSuccess = true;
+          const json = await res.json();
+          if (json?.data && Array.isArray(json.data)) {
+            rawItems.push(...json.data.map((it) => normalizeItem(it, targetMediaType)));
+          }
+          totalPages = Math.max(1, Number(json?.pagination?.last_visible_page) || 1);
+          hasNextPage = Boolean(json?.pagination?.has_next_page || page < totalPages);
+        }
       }
     }
 
     if (hadUpstreamSuccess) {
+      const filteredUpstream = trimmedSource
+        ? rawItems.filter((it) => matchesSelectedSource(it.source, trimmedSource))
+        : rawItems;
       const result = {
-        items: rawItems,
+        items: filteredUpstream,
         pagination: {
           currentPage: page,
           totalPages: Math.max(1, totalPages),

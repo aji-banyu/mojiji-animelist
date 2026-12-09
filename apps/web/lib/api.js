@@ -440,3 +440,193 @@ export async function deleteTrackerApi(id) {
 
   return await apiClient.delete(`/api/tracker/${id}`);
 }
+
+// ============================================================
+// 4. INTERACTION / COMMENTS (MJ-131 - US-005)
+// ============================================================
+
+function createClientValidationError(message) {
+  return {
+    success: false,
+    status: 400,
+    error: {
+      code: "VALIDATION_ERROR",
+      message,
+      details: [],
+    },
+  };
+}
+
+function normalizeMediaTarget(type, malId, label = "katalog") {
+  const mediaType = String(type || "anime").trim().toLowerCase();
+  const numericId = Number(malId);
+  if (mediaType !== "anime" && mediaType !== "manga") {
+    throw createClientValidationError(`Tipe media ${label} harus anime atau manga.`);
+  }
+  if (!Number.isInteger(numericId) || numericId <= 0) {
+    throw createClientValidationError(`ID ${label} tidak valid.`);
+  }
+  return { mediaType, numericId };
+}
+
+async function deleteResourceById(basePath, resourceId, emptyIdMessage) {
+  const id = String(resourceId || "").trim();
+  if (!id) {
+    throw createClientValidationError(emptyIdMessage);
+  }
+  const res = await apiClient.delete(`${basePath}/${encodeURIComponent(id)}`);
+  return res && typeof res === "object" ? res : { success: true };
+}
+
+/**
+ * Ambil daftar komentar publik per judul anime/manga
+ * GET /api/comments/:mediaType/:malId?page=1&limit=20
+ */
+export async function getCommentsApi(
+  { type = "anime", malId, page = 1, limit = 20 },
+  signal = null
+) {
+  const { mediaType, numericId } = normalizeMediaTarget(type, malId, "komentar");
+
+  return await apiClient.get(
+    `/api/comments/${encodeURIComponent(mediaType)}/${numericId}`,
+    {
+      params: { page, limit },
+      signal: signal || undefined,
+    }
+  );
+}
+
+/**
+ * Kirim komentar baru pada judul anime/manga (Wajib login)
+ * POST /api/comments/:mediaType/:malId
+ */
+export async function createCommentApi({ type = "anime", malId, content }) {
+  const { mediaType, numericId } = normalizeMediaTarget(type, malId, "komentar");
+  const trimmedContent = typeof content === "string" ? content.trim() : "";
+
+  return await apiClient.post(
+    `/api/comments/${encodeURIComponent(mediaType)}/${numericId}`,
+    { content: trimmedContent }
+  );
+}
+
+/**
+ * Hapus komentar milik pengguna sendiri (Wajib login)
+ * DELETE /api/comments/:id
+ */
+export async function deleteCommentApi(commentId) {
+  return await deleteResourceById(
+    "/api/comments",
+    commentId,
+    "ID komentar tidak valid."
+  );
+}
+
+// ============================================================
+// 5. NOTIFICATION / REMINDERS (MJ-132 / MJ-150 - US-006)
+// ============================================================
+
+/**
+ * Ambil daftar pengingat milik pengguna yang sedang login
+ * GET /api/notifications/reminders?status=pending|sent|cancelled|failed|all
+ */
+export async function getRemindersApi(status = "pending", signal = null) {
+  const normalizedStatus = String(status || "pending").trim().toLowerCase();
+  return await apiClient.get("/api/notifications/reminders", {
+    params: { status: normalizedStatus },
+    signal: signal || undefined,
+  });
+}
+
+/**
+ * Buat jadwal pengingat baru untuk judul anime/manga (Wajib login)
+ * POST /api/notifications/reminders
+ */
+export async function createReminderApi({
+  mediaType = "anime",
+  malId,
+  title,
+  remindAt,
+  message = null,
+}) {
+  const { mediaType: validType, numericId } = normalizeMediaTarget(
+    mediaType,
+    malId,
+    "pengingat"
+  );
+  const trimmedTitle = typeof title === "string" ? title.trim() : "";
+  if (!trimmedTitle) {
+    throw createClientValidationError("Judul pengingat wajib diisi.");
+  }
+
+  const trimmedMessage =
+    typeof message === "string" && message.trim().length > 0
+      ? message.trim()
+      : null;
+
+  return await apiClient.post("/api/notifications/reminders", {
+    mediaType: validType,
+    malId: numericId,
+    title: trimmedTitle,
+    remindAt,
+    message: trimmedMessage,
+  });
+}
+
+/**
+ * Hapus / batalkan pengingat milik pengguna sendiri (Wajib login)
+ * DELETE /api/notifications/reminders/:id
+ */
+export async function deleteReminderApi(reminderId) {
+  return await deleteResourceById(
+    "/api/notifications/reminders",
+    reminderId,
+    "ID pengingat tidak valid."
+  );
+}
+
+/**
+ * Ambil VAPID Public Key untuk langganan Web Push (MJ-133 / MJ-145).
+ * Prioritas build-time NEXT_PUBLIC_VAPID_PUBLIC_KEY, fallback ke GET /api/notifications/public-key.
+ */
+export async function getVapidPublicKeyApi() {
+  const envPublicKey = (process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || "").trim();
+  if (envPublicKey) {
+    return {
+      success: true,
+      data: { publicKey: envPublicKey },
+    };
+  }
+
+  return await apiClient.get("/api/notifications/public-key");
+}
+
+/**
+ * Daftarkan / perbarui Web Push Subscription perangkat browser ke server (MJ-133 / MJ-135)
+ * POST /api/notifications/subscriptions
+ */
+export async function subscribePushApi(subscription) {
+  const json =
+    subscription && typeof subscription.toJSON === "function"
+      ? subscription.toJSON()
+      : subscription;
+
+  const endpoint = String(json?.endpoint || "").trim();
+  const p256dh = String(json?.keys?.p256dh || json?.p256dh || "").trim();
+  const auth = String(json?.keys?.auth || json?.auth || "").trim();
+
+  if (!endpoint || !p256dh || !auth) {
+    throw createClientValidationError(
+      "Data langganan push (endpoint, p256dh, auth) tidak valid."
+    );
+  }
+
+  return await apiClient.post("/api/notifications/subscriptions", {
+    endpoint,
+    keys: {
+      p256dh,
+      auth,
+    },
+  });
+}

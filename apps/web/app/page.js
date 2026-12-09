@@ -1,9 +1,15 @@
 "use client";
 
 import { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import ContinueTrackerSection from "@/components/home/ContinueTrackerSection";
 import HeroBanner from "@/components/home/HeroBanner";
+import HomeGenreStrip from "@/components/home/HomeGenreStrip";
 import HomeSectionSlider from "@/components/home/HomeSectionSlider";
-import { fetchHomeCategoryData } from "@/lib/homeData";
+import HomeTopRatedLeaderboard from "@/components/home/HomeTopRatedLeaderboard";
+import ScrollToTopButton from "@/components/ui/ScrollToTopButton";
+import { fetchAniListBannerBatch } from "@/lib/catalogEnricher";
+import { fetchExploreCatalog, fetchHomeCategoryData } from "@/lib/homeData";
+import { clearHomeReturnState, readHomeReturnState } from "@/lib/homeScrollState";
 import useAuthStore from "@/store/authStore";
 import useFilterStore from "@/store/filterStore";
 import useTrackerStore from "@/store/trackerStore";
@@ -145,6 +151,12 @@ function hasFreshHomeCatalog(catalog) {
   return (
     Boolean(catalog?.fetchedAt) &&
     catalog?.isComplete !== false &&
+    catalog?.tvAnimeMode === "trending" &&
+    catalog?.popularMangaMode === "manga-portrait-24" &&
+    Array.isArray(catalog?.tvAnimeData) &&
+    catalog.tvAnimeData.length > 0 &&
+    Array.isArray(catalog?.popularMangaData) &&
+    catalog.popularMangaData.length > 0 &&
     Date.now() - catalog.fetchedAt < HOME_CACHE_TTL_MS
   );
 }
@@ -155,14 +167,14 @@ function mapHomeItems(items = [], defaultType = "anime") {
     .map((item) => ({
       id: item.id || item.malId,
       type: item.type || defaultType,
-      typeLabel: defaultType === "anime" ? "TV" : "Manga",
+      typeLabel: item.format || (defaultType === "anime" ? "TV" : "Manga"),
       title: item.title,
       score:
         typeof item.score === "number"
           ? item.score
           : parseFloat(item.score) || 8.5,
-      metaCount: item.metaCount || (defaultType === "anime" ? "24 Eps" : "Manga"),
-      episodes: item.metaCount || (defaultType === "anime" ? "24 Eps" : "Manga"),
+      metaCount: item.episodes || item.metaCount || (defaultType === "anime" ? "24 Eps" : "Manga"),
+      episodes: item.episodes || item.metaCount || (defaultType === "anime" ? "24 Eps" : "Manga"),
       views: item.views || "1.2m",
       year: item.year || "2024",
       image: item.image,
@@ -214,19 +226,22 @@ function getFilteredList(dataSet, activeTab, isSectionLoading = false) {
 }
 
 export default function RootHomePage() {
-  const homeTabs = useFilterStore((state) => state.homeTabs);
-  const hydrateHomeTabs = useFilterStore((state) => state.hydrateHomeTabs);
-  const setHomeTab = useFilterStore((state) => state.setHomeTab);
   const homeCatalog = useFilterStore((state) => state.homeCatalog);
   const setHomeCatalog = useFilterStore((state) => state.setHomeCatalog);
   const setHomeHeroIndex = useFilterStore((state) => state.setHomeHeroIndex);
 
-  const latestTab = homeTabs.latest;
-  const topRatedTab = homeTabs.topRated;
-  const trendingTab = homeTabs.trending;
-  const popularTab = homeTabs.popular;
-
   const heroItems = homeCatalog?.heroItems || FAMOUS_POPULAR_HERO;
+  const tvAnimeData = useMemo(
+    () => (Array.isArray(homeCatalog?.tvAnimeData) ? homeCatalog.tvAnimeData : []),
+    [homeCatalog?.tvAnimeData]
+  );
+  const popularMangaData = useMemo(
+    () =>
+      Array.isArray(homeCatalog?.popularMangaData)
+        ? homeCatalog.popularMangaData
+        : [],
+    [homeCatalog?.popularMangaData]
+  );
   const latestData = homeCatalog?.latestData || EMPTY_SECTION_DATA;
   const topRatedData = homeCatalog?.topRatedData || EMPTY_SECTION_DATA;
   const trendingData = homeCatalog?.trendingData || EMPTY_SECTION_DATA;
@@ -235,6 +250,8 @@ export default function RootHomePage() {
   const [loadingSections, setLoadingSections] = useState(() => {
     const isFresh = hasFreshHomeCatalog(useFilterStore.getState().homeCatalog);
     return {
+      tvAnime: !isFresh,
+      popularManga: !isFresh,
       latest: !isFresh,
       topRated: !isFresh,
       trending: !isFresh,
@@ -257,12 +274,65 @@ export default function RootHomePage() {
     };
   }, []);
 
-  // Muat preferensi tab, verifikasi sesi, & sinkronkan koleksi tracker user untuk status "+ Tracker / Di Tracker"
+  // Verifikasi sesi & sinkronkan koleksi tracker user untuk status "+ Tracker / Di Tracker"
   useEffect(() => {
-    hydrateHomeTabs();
     useAuthStore.getState().checkSession().catch(() => null);
-    useTrackerStore.getState().fetchTrackerList().catch(() => {});
-  }, [hydrateHomeTabs]);
+    useTrackerStore.getState().fetchTrackerList().catch(() => { });
+  }, []);
+
+  // Pulihkan posisi section Beranda saat kembali dari Jelajah/Tracker setelah klik Lihat semua
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    const saved = readHomeReturnState();
+    if (!saved) return undefined;
+
+    let cancelled = false;
+    let rafId = null;
+    let timer1 = null;
+    let timer2 = null;
+
+    const applyRestore = (clearAfter) => {
+      if (cancelled) return;
+      const headerOffset = window.innerWidth >= 640 ? 84 : 72;
+      let targetY = Math.max(0, Number(saved.scrollY) || 0);
+
+      if (saved.sectionId) {
+        const sectionEl = Array.from(
+          document.querySelectorAll("[data-home-section]")
+        ).find((el) => el.getAttribute("data-home-section") === saved.sectionId);
+
+        if (sectionEl) {
+          const sectionAbsTop = sectionEl.getBoundingClientRect().top + window.scrollY;
+          const expectedViewportTop = sectionAbsTop - targetY;
+          if (
+            expectedViewportTop < headerOffset - 48 ||
+            expectedViewportTop > window.innerHeight - 96
+          ) {
+            targetY = Math.max(0, sectionAbsTop - headerOffset);
+          }
+        }
+      }
+
+      if (targetY > 0) {
+        window.scrollTo({ top: targetY, behavior: "instant" });
+      }
+      if (clearAfter) {
+        clearHomeReturnState();
+      }
+    };
+
+    rafId = window.requestAnimationFrame(() => {
+      timer1 = setTimeout(() => applyRestore(false), 45);
+      timer2 = setTimeout(() => applyRestore(true), 190);
+    });
+
+    return () => {
+      cancelled = true;
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      if (timer1 !== null) clearTimeout(timer1);
+      if (timer2 !== null) clearTimeout(timer2);
+    };
+  }, []);
 
   // Muat data live anime & manga dari API backend (Tenrai) secara progresif dengan pembatalan & cache sesi
   useEffect(() => {
@@ -273,6 +343,29 @@ export default function RootHomePage() {
     }
 
     const controller = new AbortController();
+
+    async function enrichItemsWithAniListBanners(items, mediaType, onApply) {
+      const missingIds = (Array.isArray(items) ? items : [])
+        .filter((it) => !it.bannerImage || it.bannerImage === it.image)
+        .map((it) => it.id);
+
+      if (missingIds.length === 0) return;
+
+      const bannerMap = await fetchAniListBannerBatch(missingIds, mediaType, {
+        signal: controller.signal,
+      });
+
+      if (!isMounted || controller.signal.aborted) return;
+      if (!bannerMap || Object.keys(bannerMap).length === 0) return;
+
+      const applyBanner = (list) =>
+        list.map((it) => {
+          const enrichedBanner = bannerMap[Number(it.id)];
+          return enrichedBanner ? { ...it, bannerImage: enrichedBanner } : it;
+        });
+
+      setHomeCatalog((prev) => onApply(prev, applyBanner));
+    }
 
     async function loadSectionPair({
       catalogKey,
@@ -305,6 +398,8 @@ export default function RootHomePage() {
       setHomeCatalog((prev) => {
         const base = prev || {
           heroItems: FAMOUS_POPULAR_HERO,
+          tvAnimeData: [],
+          popularMangaData: [],
           latestData: EMPTY_SECTION_DATA,
           topRatedData: EMPTY_SECTION_DATA,
           trendingData: EMPTY_SECTION_DATA,
@@ -331,9 +426,141 @@ export default function RootHomePage() {
       setLoadingSections((prev) => ({ ...prev, [loadingKey]: false }));
     }
 
+    async function loadPopularMangaSection() {
+      try {
+        const res = await fetchExploreCatalog({
+          type: "manga",
+          format: "Manga",
+          sortBy: "popularity",
+          page: 1,
+          limit: 25,
+          signal: controller.signal,
+        });
+
+        if (!isMounted || controller.signal.aborted) return;
+
+        const rawItems = Array.isArray(res?.items) ? res.items : [];
+
+        // Pengecualian ketat terhadap Manhwa/Manhua/Novel — hanya format Manga saja
+        const mangaOnlyRaw = rawItems.filter(
+          (item) =>
+            String(item.format || "Manga").trim().toLowerCase() === "manga"
+        );
+        const mappedManga = mapHomeItems(mangaOnlyRaw, "manga");
+        const uniqueManga = Array.from(
+          new Map(mappedManga.map((it) => [it.id, it])).values()
+        ).slice(0, 24);
+
+        setHomeCatalog((prev) => {
+          const base = prev || {
+            heroItems: FAMOUS_POPULAR_HERO,
+            tvAnimeData: [],
+            popularMangaData: [],
+            popularMangaMode: "manga-portrait-24",
+            latestData: EMPTY_SECTION_DATA,
+            topRatedData: EMPTY_SECTION_DATA,
+            trendingData: EMPTY_SECTION_DATA,
+            popularData: EMPTY_SECTION_DATA,
+          };
+          return {
+            ...base,
+            popularMangaData:
+              uniqueManga.length > 0
+                ? uniqueManga
+                : Array.isArray(base.popularMangaData)
+                  ? base.popularMangaData
+                  : [],
+            popularMangaMode: "manga-portrait-24",
+            isComplete: false,
+          };
+        });
+      } catch (err) {
+        if (err?.name !== "AbortError" && !controller.signal.aborted) {
+          console.error("Gagal memuat Manga Populer:", err);
+        }
+      } finally {
+        if (isMounted && !controller.signal.aborted) {
+          setLoadingSections((prev) => ({ ...prev, popularManga: false }));
+        }
+      }
+    }
+
+    async function loadTvAnimeSection() {
+      try {
+        const res = await fetchExploreCatalog({
+          type: "anime",
+          format: "TV",
+          sortBy: "trending",
+          page: 1,
+          limit: 15,
+          signal: controller.signal,
+        });
+
+        if (!isMounted || controller.signal.aborted) return;
+
+        const tvOnlyRaw = (res?.items || []).filter(
+          (item) =>
+            String(item.format || "TV").trim().toUpperCase() === "TV"
+        );
+        const mappedTv = mapHomeItems(
+          tvOnlyRaw.length > 0 ? tvOnlyRaw : res?.items || [],
+          "anime"
+        );
+
+        setHomeCatalog((prev) => {
+          const base = prev || {
+            heroItems: FAMOUS_POPULAR_HERO,
+            tvAnimeData: [],
+            tvAnimeMode: "trending",
+            popularMangaData: [],
+            latestData: EMPTY_SECTION_DATA,
+            topRatedData: EMPTY_SECTION_DATA,
+            trendingData: EMPTY_SECTION_DATA,
+            popularData: EMPTY_SECTION_DATA,
+          };
+          return {
+            ...base,
+            tvAnimeData:
+              mappedTv.length > 0
+                ? mappedTv
+                : Array.isArray(base.tvAnimeData)
+                  ? base.tvAnimeData
+                  : [],
+            tvAnimeMode: "trending",
+            isComplete: false,
+          };
+        });
+
+        // Perkaya banner landscape 16:9 dari AniList dalam 1 batch ringan untuk anime TV yang baru punya poster
+        await enrichItemsWithAniListBanners(
+          mappedTv,
+          "anime",
+          (prev, applyBanner) => {
+            if (!prev || !Array.isArray(prev.tvAnimeData)) return prev;
+            return {
+              ...prev,
+              tvAnimeData: applyBanner(prev.tvAnimeData),
+            };
+          }
+        );
+      } catch (err) {
+        if (err?.name !== "AbortError" && !controller.signal.aborted) {
+          console.error("Gagal memuat Serial TV Anime:", err);
+        }
+      } finally {
+        if (isMounted && !controller.signal.aborted) {
+          setLoadingSections((prev) => ({ ...prev, tvAnime: false }));
+        }
+      }
+    }
+
     async function loadBackendData() {
       try {
-        await Promise.allSettled(HOME_SECTION_CONFIGS.map(loadSectionPair));
+        await Promise.allSettled([
+          loadTvAnimeSection(),
+          loadPopularMangaSection(),
+          ...HOME_SECTION_CONFIGS.map(loadSectionPair),
+        ]);
 
         if (!isMounted || controller.signal.aborted) return;
 
@@ -361,37 +588,52 @@ export default function RootHomePage() {
     };
   }, [setHomeCatalog, setHomeHeroIndex]);
 
+  const tvAnimeList = useMemo(() => {
+    if (tvAnimeData.length > 0) return tvAnimeData;
+    return loadingSections.tvAnime ? [] : FAMOUS_POPULAR_HERO;
+  }, [tvAnimeData, loadingSections.tvAnime]);
   const latestList = useMemo(
-    () => getFilteredList(latestData, latestTab, loadingSections.latest),
-    [latestData, latestTab, loadingSections.latest]
+    () => getFilteredList(latestData, "all", loadingSections.latest),
+    [latestData, loadingSections.latest]
   );
   const topRatedList = useMemo(
-    () => getFilteredList(topRatedData, topRatedTab, loadingSections.topRated),
-    [topRatedData, topRatedTab, loadingSections.topRated]
+    () => getFilteredList(topRatedData, "all", loadingSections.topRated),
+    [topRatedData, loadingSections.topRated]
   );
   const trendingList = useMemo(
-    () => getFilteredList(trendingData, trendingTab, loadingSections.trending),
-    [trendingData, trendingTab, loadingSections.trending]
+    () => getFilteredList(trendingData, "all", loadingSections.trending),
+    [trendingData, loadingSections.trending]
   );
   const popularList = useMemo(
-    () => getFilteredList(popularData, popularTab, loadingSections.popular),
-    [popularData, popularTab, loadingSections.popular]
+    () => getFilteredList(popularData, "all", loadingSections.popular),
+    [popularData, loadingSections.popular]
   );
+  const popularMangaList = useMemo(() => {
+    if (popularMangaData.length > 0) return popularMangaData;
+    return loadingSections.popularManga
+      ? []
+      : getFilteredList(popularData, "manga", false).filter(
+        (item) =>
+          String(item.typeLabel || item.format || "Manga")
+            .trim()
+            .toLowerCase() === "manga"
+      );
+  }, [popularMangaData, popularData, loadingSections.popularManga]);
 
   const toastDotClass =
     toast?.type === "error"
       ? "bg-destructive"
       : toast?.type === "info"
-      ? "bg-accent"
-      : "bg-status-active";
+        ? "bg-accent"
+        : "bg-status-active";
 
   return (
-    <div className="min-h-screen bg-bg text-text pb-24 selection:bg-accent/30 selection:text-text">
+    <div className="flex-1 min-h-[calc(100dvh-4rem)] overflow-x-clip bg-bg text-text pb-24 md:pb-16 selection:bg-accent/30 selection:text-text">
       {toast && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-xl border border-border/60 bg-surface px-4 py-3 text-xs font-semibold text-text shadow-sm backdrop-blur-md animate-in fade-in slide-in-from-bottom-3 duration-200"
+          className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 max-w-[calc(100vw-2rem)] flex items-center gap-2 rounded-xl border border-border/60 bg-surface px-4 py-3 text-xs font-semibold text-text shadow-sm backdrop-blur-md animate-in fade-in slide-in-from-bottom-3 duration-200"
         >
           <span className={`flex h-2 w-2 rounded-full ${toastDotClass}`} />
           <span>{toast.message}</span>
@@ -400,40 +642,49 @@ export default function RootHomePage() {
 
       <HeroBanner heroItems={heroItems} onNotify={showToast} />
 
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-12">
+      <div className="mx-auto max-w-7xl px-3 sm:px-6 lg:px-8 py-5 sm:py-12 space-y-7 sm:space-y-12">
+        <ContinueTrackerSection onNotify={showToast} />
         <HomeSectionSlider
-          title="Baru Diperbarui"
-          sortBy="newest"
-          currentTab={latestTab}
-          onTabChange={(tab) => setHomeTab("latest", tab)}
-          items={latestList}
-          isLoading={loadingSections.latest}
+          title="Sedang Tayang"
+          cardLayout="landscape"
+          exploreHref="/explore/?type=anime&format=TV&sort=trending"
+          items={tvAnimeList}
+          isLoading={loadingSections.tvAnime}
         />
         <HomeSectionSlider
+          title="Manga Populer"
+          cardLayout="portrait"
+          exploreHref="/explore/?type=manga&sort=popularity"
+          items={popularMangaList}
+          isLoading={loadingSections.popularManga}
+        />
+        <HomeGenreStrip />
+        <HomeTopRatedLeaderboard
           title="Top Rated"
-          sortBy="best"
-          currentTab={topRatedTab}
-          onTabChange={(tab) => setHomeTab("topRated", tab)}
           items={topRatedList}
           isLoading={loadingSections.topRated}
         />
         <HomeSectionSlider
+          title="Paling Populer"
+          sortBy="popularity"
+          items={popularList}
+          isLoading={loadingSections.popular}
+        />
+        <HomeSectionSlider
           title="Sedang Tren"
           sortBy="trending"
-          currentTab={trendingTab}
-          onTabChange={(tab) => setHomeTab("trending", tab)}
           items={trendingList}
           isLoading={loadingSections.trending}
         />
         <HomeSectionSlider
-          title="Paling Populer"
-          sortBy="popularity"
-          currentTab={popularTab}
-          onTabChange={(tab) => setHomeTab("popular", tab)}
-          items={popularList}
-          isLoading={loadingSections.popular}
+          title="Baru Diperbarui"
+          sortBy="newest"
+          items={latestList}
+          isLoading={loadingSections.latest}
         />
       </div>
+
+      <ScrollToTopButton />
     </div>
   );
 }

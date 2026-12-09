@@ -10,6 +10,7 @@ export function buildExploreCacheKey({
   query = "",
   genres = [],
   format = "Semua",
+  source = "",
   sortBy = "popularity",
   page = 1,
 } = {}) {
@@ -18,7 +19,7 @@ export function buildExploreCacheKey({
     .filter(Boolean)
     .sort()
     .join(",");
-  return `${type}::${String(query || "").trim().toLowerCase()}::${normalizedGenres}::${String(format || "Semua").toLowerCase()}::${sortBy}::${page}`;
+  return `${type}::${String(query || "").trim().toLowerCase()}::${normalizedGenres}::${String(format || "Semua").toLowerCase()}::${String(source || "").trim().toLowerCase()}::${sortBy}::${page}`;
 }
 
 const VALID_MEDIA_TYPES = new Set(["all", "anime", "manga"]);
@@ -29,6 +30,7 @@ const VALID_TRACKER_STATUSES = new Set([
   "reading",
   "on_hold",
   "completed",
+  "dropped",
 ]);
 const VALID_VIEW_MODES = new Set(["grid", "list"]);
 

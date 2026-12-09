@@ -14,47 +14,13 @@ import CatalogCard from "@/components/CatalogCard";
 import ExploreFilterSidebar from "@/components/ExploreFilterSidebar";
 import ExploreToolbar from "@/components/ExploreToolbar";
 import Pagination from "@/components/ui/Pagination";
-import SegmentedSwitch from "@/components/ui/SegmentedSwitch";
-import { fetchExploreCatalog, matchesSelectedFormat } from "@/lib/homeData";
+import {
+  ALL_EXPLORE_GENRES as ALL_GENRES,
+  fetchExploreCatalog,
+  matchesSelectedFormat,
+  matchesSelectedSource,
+} from "@/lib/homeData";
 import useFilterStore, { buildExploreCacheKey } from "@/store/filterStore";
-
-// Diurutkan dari label terpanjang ke terpendek agar susunan tag mengecil bertahap ke bawah
-const ALL_GENRES = [
-  "Award Winning",
-  "Psychological",
-  "Slice of Life",
-  "Martial Arts",
-  "Supernatural",
-  "Super Power",
-  "Time Travel",
-  "Historical",
-  "Adventure",
-  "Iyashikei",
-  "Mythology",
-  "Military",
-  "Thriller",
-  "Fantasy",
-  "Gourmet",
-  "Mystery",
-  "Romance",
-  "Shounen",
-  "Vampire",
-  "Action",
-  "Comedy",
-  "Horror",
-  "Isekai",
-  "Parody",
-  "School",
-  "Sci-Fi",
-  "Seinen",
-  "Shoujo",
-  "Sports",
-  "Drama",
-  "Josei",
-  "Mecha",
-  "Music",
-  "Space",
-];
 
 const ALL_GENRE_LOWER_MAP = new Map(
   ALL_GENRES.map((genre) => [genre.toLowerCase(), genre])
@@ -80,6 +46,7 @@ function buildExploreUrl({
   type = "all",
   genres = [],
   format = "Semua",
+  source = "",
   sort = "popularity",
   page = 1,
 } = {}) {
@@ -93,6 +60,10 @@ function buildExploreUrl({
   if (format && format !== "Semua") {
     params.set("format", format);
   }
+  const trimmedSource = String(source || "").trim();
+  if (trimmedSource) {
+    params.set("source", trimmedSource);
+  }
   if (sort && sort !== "popularity") {
     params.set("sort", sort);
   }
@@ -103,12 +74,6 @@ function buildExploreUrl({
   const qs = params.toString();
   return qs ? `/explore/?${qs}` : "/explore/";
 }
-
-const TYPE_OPTIONS = [
-  { id: "all", label: "Semua" },
-  { id: "anime", label: "Anime" },
-  { id: "manga", label: "Manga" },
-];
 
 const FORMAT_OPTIONS_ALL = [
   "TV",
@@ -148,13 +113,41 @@ function parseSortParam(rawSort) {
   return "popularity";
 }
 
+function parseFormatParam(rawFormat) {
+  return (
+    FORMAT_OPTIONS_ALL.find(
+      (f) => f.toLowerCase() === String(rawFormat || "").toLowerCase()
+    ) || "Semua"
+  );
+}
+
+function parsePageParam(rawPage) {
+  return Math.max(1, Number.parseInt(rawPage, 10) || 1);
+}
+
+function sameStringArray(a, b) {
+  return (
+    a.length === b.length && a.every((item, index) => item === b[index])
+  );
+}
+
+const PAGINATION_PAUSE_CLICK_MS = 180;
+const PAGINATION_PAUSE_BACK_MS = 260;
+const PAGINATION_SCROLL_DURATION_MS = 850;
+
+function easeInOutCubic(t) {
+  return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+}
+
 function ExploreContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const searchParamsKey = searchParams.toString();
   const qParam = searchParams.get("q") || "";
   const typeParam = searchParams.get("type") || "";
   const genreParam = searchParams.get("genre") || "";
   const formatParam = searchParams.get("format") || "";
+  const sourceParam = searchParams.get("source") || "";
   const sortParam = searchParams.get("sort") || "";
   const pageParam = searchParams.get("page") || "";
 
@@ -173,11 +166,11 @@ function ExploreContent() {
   const [selectedGenres, setSelectedGenres] = useState(() =>
     parseGenreParam(genreParam)
   );
-  const [selectedFormat, setSelectedFormat] = useState(
-    () =>
-      FORMAT_OPTIONS_ALL.find(
-        (f) => f.toLowerCase() === formatParam.toLowerCase()
-      ) || "Semua"
+  const [selectedFormat, setSelectedFormat] = useState(() =>
+    parseFormatParam(formatParam)
+  );
+  const [selectedSource, setSelectedSource] = useState(() =>
+    String(sourceParam || "").trim()
   );
 
   // State Pencarian & Sorting
@@ -188,86 +181,208 @@ function ExploreContent() {
   const [catalogItems, setCatalogItems] = useState([]);
   const [totalPages, setTotalPages] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadedCacheKey, setLoadedCacheKey] = useState("");
   const [currentPage, setCurrentPage] = useState(() =>
-    Math.max(1, Number.parseInt(pageParam, 10) || 1)
+    parsePageParam(pageParam)
   );
 
   // State Mobile Sidebar
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  // Sinkronisasi saat q parameter dari URL berubah (hanya saat berubah, tidak saat mount)
-  const prevQParamRef = useRef(qParam);
-  useEffect(() => {
-    if (prevQParamRef.current === qParam) return;
-    prevQParamRef.current = qParam;
-    setSearchQuery(qParam);
-    setCurrentPage(1);
-  }, [qParam]);
+  // Referensi area pagination bawah & pengendali animasi scroll perlahan ke atas
+  const paginationRef = useRef(null);
+  const pendingPopScrollRef = useRef(false);
+  const pendingBottomScrollPageRef = useRef(null);
+  const scrollTimerRef = useRef(null);
+  const scrollRafRef = useRef(null);
+  const cancelScrollCleanupRef = useRef(null);
 
-  // Sinkronisasi saat type parameter dari URL berubah (mis. navigasi Kembali / Navbar)
-  const prevTypeParamRef = useRef(typeParam);
-  useEffect(() => {
-    if (prevTypeParamRef.current === typeParam) return;
-    prevTypeParamRef.current = typeParam;
-    const nextType =
-      typeParam === "anime" || typeParam === "manga" ? typeParam : "all";
-    setSelectedType(nextType);
-    setCurrentPage(1);
-  }, [typeParam]);
+  const activeCacheKey = useMemo(
+    () =>
+      buildExploreCacheKey({
+        type: selectedType,
+        query: searchQuery.trim(),
+        genres: selectedGenres,
+        format: selectedFormat,
+        source: selectedSource,
+        sortBy,
+        page: currentPage,
+      }),
+    [selectedType, searchQuery, selectedGenres, selectedFormat, selectedSource, sortBy, currentPage]
+  );
 
-  // Sinkronisasi saat genre parameter dari URL berubah (mis. klik tag genre dari halaman Detail)
-  const prevGenreParamRef = useRef(genreParam);
-  useEffect(() => {
-    if (prevGenreParamRef.current === genreParam) return;
-    prevGenreParamRef.current = genreParam;
-    setSelectedGenres(parseGenreParam(genreParam));
-    setCurrentPage(1);
-  }, [genreParam]);
+  const cancelPaginationScroll = useCallback(() => {
+    if (scrollTimerRef.current !== null) {
+      window.clearTimeout(scrollTimerRef.current);
+      scrollTimerRef.current = null;
+    }
+    if (scrollRafRef.current !== null) {
+      window.cancelAnimationFrame(scrollRafRef.current);
+      scrollRafRef.current = null;
+    }
+    if (cancelScrollCleanupRef.current) {
+      cancelScrollCleanupRef.current();
+      cancelScrollCleanupRef.current = null;
+    }
+  }, []);
 
-  // Sinkronisasi saat format, sort, atau page parameter dari URL berubah
-  const prevFormatParamRef = useRef(formatParam);
-  useEffect(() => {
-    if (prevFormatParamRef.current === formatParam) return;
-    prevFormatParamRef.current = formatParam;
-    const matched =
-      FORMAT_OPTIONS_ALL.find(
-        (f) => f.toLowerCase() === formatParam.toLowerCase()
-      ) || "Semua";
-    setSelectedFormat(matched);
-  }, [formatParam]);
+  const startSlowScrollToTop = useCallback(() => {
+    if (typeof window === "undefined") return;
+    cancelPaginationScroll();
 
-  const prevSortParamRef = useRef(sortParam);
-  useEffect(() => {
-    if (prevSortParamRef.current === sortParam) return;
-    prevSortParamRef.current = sortParam;
-    setSortBy(parseSortParam(sortParam));
-    setCurrentPage(1);
-  }, [sortParam]);
+    const prefersReducedMotion = window.matchMedia?.(
+      "(prefers-reduced-motion: reduce)"
+    )?.matches;
+    const startY = window.scrollY;
+    if (prefersReducedMotion || startY <= 2) {
+      window.scrollTo(0, 0);
+      return;
+    }
 
-  const prevPageParamRef = useRef(pageParam);
+    const handleUserInterrupt = () => {
+      cancelPaginationScroll();
+    };
+    const handleKeyInterrupt = (e) => {
+      if (
+        ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(
+          e.key
+        )
+      ) {
+        cancelPaginationScroll();
+      }
+    };
+
+    window.addEventListener("wheel", handleUserInterrupt, { passive: true });
+    window.addEventListener("touchstart", handleUserInterrupt, { passive: true });
+    window.addEventListener("keydown", handleKeyInterrupt);
+    cancelScrollCleanupRef.current = () => {
+      window.removeEventListener("wheel", handleUserInterrupt);
+      window.removeEventListener("touchstart", handleUserInterrupt);
+      window.removeEventListener("keydown", handleKeyInterrupt);
+    };
+
+    const startTime = performance.now();
+    const step = (now) => {
+      const elapsed = now - startTime;
+      const progress = Math.min(1, elapsed / PAGINATION_SCROLL_DURATION_MS);
+      const nextY = startY * (1 - easeInOutCubic(progress));
+      window.scrollTo(0, Math.round(nextY));
+      if (progress < 1) {
+        scrollRafRef.current = window.requestAnimationFrame(step);
+      } else {
+        cancelPaginationScroll();
+      }
+    };
+    scrollRafRef.current = window.requestAnimationFrame(step);
+  }, [cancelPaginationScroll]);
+
   useEffect(() => {
-    if (prevPageParamRef.current === pageParam) return;
-    prevPageParamRef.current = pageParam;
-    setCurrentPage(Math.max(1, Number.parseInt(pageParam, 10) || 1));
-  }, [pageParam]);
+    return () => cancelPaginationScroll();
+  }, [cancelPaginationScroll]);
+
+  // Kendalikan scrollRestoration selama berada di Jelajah agar restorasi bawaan browser tidak bentrok saat Back
+  useEffect(() => {
+    if (typeof window === "undefined" || !("scrollRestoration" in window.history)) {
+      return undefined;
+    }
+    const previousRestoration = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
+    return () => {
+      window.history.scrollRestoration = previousRestoration;
+    };
+  }, []);
+
+  // Tandai navigasi browser Back/Forward agar pagination tetap di bawah sejenak lalu scroll perlahan ke atas
+  useEffect(() => {
+    const handlePopState = () => {
+      pendingPopScrollRef.current = true;
+    };
+    window.addEventListener("popstate", handlePopState, { capture: true });
+    return () =>
+      window.removeEventListener("popstate", handlePopState, { capture: true });
+  }, []);
+
+  // Sinkronisasi terpadu seluruh query URL (termasuk saat Back/Forward pagination)
+  const prevUrlParamsRef = useRef({
+    searchParamsKey,
+    qParam,
+    typeParam,
+    genreParam,
+    formatParam,
+    sourceParam,
+    sortParam,
+    pageParam,
+  });
+  useEffect(() => {
+    const prev = prevUrlParamsRef.current;
+    if (prev.searchParamsKey === searchParamsKey) return;
+    prevUrlParamsRef.current = {
+      searchParamsKey,
+      qParam,
+      typeParam,
+      genreParam,
+      formatParam,
+      sourceParam,
+      sortParam,
+      pageParam,
+    };
+
+    if (prev.qParam !== qParam) {
+      setSearchQuery(qParam);
+    }
+    if (prev.typeParam !== typeParam) {
+      setSelectedType(
+        typeParam === "anime" || typeParam === "manga" ? typeParam : "all"
+      );
+    }
+    if (prev.genreParam !== genreParam) {
+      const nextGenres = parseGenreParam(genreParam);
+      setSelectedGenres((curr) =>
+        sameStringArray(curr, nextGenres) ? curr : nextGenres
+      );
+    }
+    if (prev.formatParam !== formatParam) {
+      setSelectedFormat(parseFormatParam(formatParam));
+    }
+    if (prev.sourceParam !== sourceParam) {
+      setSelectedSource(String(sourceParam || "").trim());
+    }
+    if (prev.sortParam !== sortParam) {
+      setSortBy(parseSortParam(sortParam));
+    }
+
+    const prevPage = parsePageParam(prev.pageParam);
+    const nextPage = parsePageParam(pageParam);
+    setCurrentPage(nextPage);
+
+    if (pendingPopScrollRef.current) {
+      pendingPopScrollRef.current = false;
+      if (prevPage !== nextPage) {
+        pendingBottomScrollPageRef.current = nextPage;
+      }
+    }
+  }, [
+    searchParamsKey,
+    qParam,
+    typeParam,
+    genreParam,
+    formatParam,
+    sourceParam,
+    sortParam,
+    pageParam,
+  ]);
 
   // Ambil data katalog dengan cache store TTL 5 menit sebelum memanggil Tenrai API
   useEffect(() => {
     let isMounted = true;
     const trimmedQuery = searchQuery.trim();
-    const cacheKey = buildExploreCacheKey({
-      type: selectedType,
-      query: trimmedQuery,
-      genres: selectedGenres,
-      format: selectedFormat,
-      sortBy,
-      page: currentPage,
-    });
+    const cacheKey = activeCacheKey;
 
     const cached = getExploreCatalogCache(cacheKey);
     if (cached) {
       setCatalogItems(Array.isArray(cached.items) ? cached.items : []);
       setTotalPages(Math.max(1, Number(cached.pagination?.totalPages) || 1));
+      setLoadedCacheKey(cacheKey);
       setIsLoading(false);
       return;
     }
@@ -282,6 +397,7 @@ function ExploreContent() {
           query: trimmedQuery,
           genres: selectedGenres,
           format: selectedFormat,
+          source: selectedSource,
           sortBy,
           page: currentPage,
           limit: 30,
@@ -303,6 +419,7 @@ function ExploreContent() {
         if (isMounted) {
           setCatalogItems(nextItems);
           setTotalPages(Math.max(1, Number(nextPagination.totalPages) || 1));
+          setLoadedCacheKey(cacheKey);
         }
       } catch (err) {
         if (err?.name === "AbortError" || controller.signal.aborted) {
@@ -311,6 +428,7 @@ function ExploreContent() {
         if (isMounted) {
           setCatalogItems([]);
           setTotalPages(1);
+          setLoadedCacheKey(cacheKey);
         }
       } finally {
         if (isMounted && !controller.signal.aborted) {
@@ -330,46 +448,113 @@ function ExploreContent() {
       clearTimeout(timer);
     };
   }, [
+    activeCacheKey,
     searchQuery,
     qParam,
     selectedType,
     selectedGenres,
     selectedFormat,
+    selectedSource,
     sortBy,
     currentPage,
     getExploreCatalogCache,
     setExploreCatalogCache,
   ]);
 
+  // Saat Back/Forward berpindah halaman pagination, tunggu data halaman target siap di DOM,
+  // posisikan browser ke area pagination bawah, lalu perlahan scroll ke atas
+  useEffect(() => {
+    if (
+      pendingBottomScrollPageRef.current !== currentPage ||
+      isLoading ||
+      loadedCacheKey !== activeCacheKey
+    ) {
+      return undefined;
+    }
+
+    const rafId = window.requestAnimationFrame(() => {
+      if (pendingBottomScrollPageRef.current !== currentPage) return;
+      pendingBottomScrollPageRef.current = null;
+      cancelPaginationScroll();
+
+      const el = paginationRef.current;
+      const maxScrollY = Math.max(
+        0,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
+      if (el) {
+        const rect = el.getBoundingClientRect();
+        const targetY = Math.min(
+          maxScrollY,
+          Math.max(0, window.scrollY + rect.bottom - window.innerHeight + 80)
+        );
+        window.scrollTo(0, targetY);
+      } else {
+        window.scrollTo(0, maxScrollY);
+      }
+
+      scrollTimerRef.current = window.setTimeout(() => {
+        scrollTimerRef.current = null;
+        startSlowScrollToTop();
+      }, PAGINATION_PAUSE_BACK_MS);
+    });
+
+    return () => window.cancelAnimationFrame(rafId);
+  }, [
+    currentPage,
+    isLoading,
+    loadedCacheKey,
+    activeCacheKey,
+    cancelPaginationScroll,
+    startSlowScrollToTop,
+  ]);
+
   const handleClearSearch = useCallback(() => {
+    pendingPopScrollRef.current = false;
     setSearchQuery("");
     setCurrentPage(1);
-    prevQParamRef.current = "";
-    prevPageParamRef.current = "";
     router.push(
       buildExploreUrl({
         q: "",
         type: selectedType,
         genres: selectedGenres,
         format: selectedFormat,
+        source: selectedSource,
         sort: sortBy,
         page: 1,
       })
     );
-  }, [router, selectedType, selectedGenres, selectedFormat, sortBy]);
+  }, [router, selectedType, selectedGenres, selectedFormat, selectedSource, sortBy]);
+
+  const handleClearSource = useCallback(() => {
+    pendingPopScrollRef.current = false;
+    setSelectedSource("");
+    setCurrentPage(1);
+    router.push(
+      buildExploreUrl({
+        q: searchQuery.trim(),
+        type: selectedType,
+        genres: selectedGenres,
+        format: selectedFormat,
+        source: "",
+        sort: sortBy,
+        page: 1,
+      })
+    );
+  }, [router, searchQuery, selectedType, selectedGenres, selectedFormat, sortBy]);
 
   const handleSearchChange = (value) => {
     setSearchQuery(value);
     setCurrentPage(1);
-    prevPageParamRef.current = "";
     if (!value.trim() && qParam) {
-      prevQParamRef.current = "";
+      pendingPopScrollRef.current = false;
       router.push(
         buildExploreUrl({
           q: "",
           type: selectedType,
           genres: selectedGenres,
           format: selectedFormat,
+          source: selectedSource,
           sort: sortBy,
           page: 1,
         })
@@ -378,16 +563,16 @@ function ExploreContent() {
   };
 
   const handleSearchSubmit = () => {
+    pendingPopScrollRef.current = false;
     const trimmed = searchQuery.trim();
     setCurrentPage(1);
-    prevQParamRef.current = trimmed;
-    prevPageParamRef.current = "";
     router.push(
       buildExploreUrl({
         q: trimmed,
         type: selectedType,
         genres: selectedGenres,
         format: selectedFormat,
+        source: selectedSource,
         sort: sortBy,
         page: 1,
       })
@@ -395,20 +580,19 @@ function ExploreContent() {
   };
 
   const toggleGenre = (genre) => {
+    pendingPopScrollRef.current = false;
     const nextGenres = selectedGenres.includes(genre)
       ? selectedGenres.filter((g) => g !== genre)
       : [...selectedGenres, genre];
     setSelectedGenres(nextGenres);
     setCurrentPage(1);
-    const nextGenreQuery = nextGenres.join(",");
-    prevGenreParamRef.current = nextGenreQuery;
-    prevPageParamRef.current = "";
     router.replace(
       buildExploreUrl({
-        q: qParam,
+        q: searchQuery.trim(),
         type: selectedType,
         genres: nextGenres,
         format: selectedFormat,
+        source: selectedSource,
         sort: sortBy,
         page: 1,
       }),
@@ -425,6 +609,7 @@ function ExploreContent() {
 
   // Handler ganti Tipe dengan auto-reset format & sinkronisasi URL agar bertahan saat kembali
   const handleTypeChange = (newType) => {
+    pendingPopScrollRef.current = false;
     setSelectedType(newType);
     setCurrentPage(1);
     let nextFormat = selectedFormat;
@@ -433,22 +618,39 @@ function ExploreContent() {
         newType === "anime"
           ? FORMAT_OPTIONS_ANIME
           : newType === "manga"
-          ? FORMAT_OPTIONS_MANGA
-          : FORMAT_OPTIONS_ALL;
+            ? FORMAT_OPTIONS_MANGA
+            : FORMAT_OPTIONS_ALL;
       if (!allowed.includes(selectedFormat)) {
         nextFormat = "Semua";
         setSelectedFormat("Semua");
       }
     }
-    prevTypeParamRef.current = newType === "all" ? "" : newType;
-    prevFormatParamRef.current = nextFormat === "Semua" ? "" : nextFormat;
-    prevPageParamRef.current = "";
     router.replace(
       buildExploreUrl({
-        q: qParam,
+        q: searchQuery.trim(),
         type: newType,
         genres: selectedGenres,
         format: nextFormat,
+        source: selectedSource,
+        sort: sortBy,
+        page: 1,
+      }),
+      { scroll: false }
+    );
+  };
+
+  const handleSelectFormat = (fmt) => {
+    pendingPopScrollRef.current = false;
+    const nextFormat = selectedFormat === fmt ? "Semua" : fmt;
+    setSelectedFormat(nextFormat);
+    setCurrentPage(1);
+    router.replace(
+      buildExploreUrl({
+        q: searchQuery.trim(),
+        type: selectedType,
+        genres: selectedGenres,
+        format: nextFormat,
+        source: selectedSource,
         sort: sortBy,
         page: 1,
       }),
@@ -457,18 +659,14 @@ function ExploreContent() {
   };
 
   const resetAll = () => {
+    pendingPopScrollRef.current = false;
     setSelectedType("all");
     setSelectedGenres([]);
     setSelectedFormat("Semua");
+    setSelectedSource("");
     setSortBy("popularity");
     setSearchQuery("");
     setCurrentPage(1);
-    prevQParamRef.current = "";
-    prevTypeParamRef.current = "";
-    prevGenreParamRef.current = "";
-    prevFormatParamRef.current = "";
-    prevSortParamRef.current = "";
-    prevPageParamRef.current = "";
     router.push("/explore/");
   };
 
@@ -485,7 +683,8 @@ function ExploreContent() {
           )
         );
       const matchFormat = matchesSelectedFormat(item.format, selectedFormat);
-      return matchType && matchGenre && matchFormat;
+      const matchSource = matchesSelectedSource(item.source, selectedSource);
+      return matchType && matchGenre && matchFormat && matchSource;
     });
 
     return [...filtered].sort((a, b) => {
@@ -496,90 +695,71 @@ function ExploreContent() {
       }
       return 0;
     });
-  }, [catalogItems, selectedType, selectedGenres, selectedFormat, sortBy]);
+  }, [catalogItems, selectedType, selectedGenres, selectedFormat, selectedSource, sortBy]);
 
   const activeFilterCount =
     (selectedType !== "all" ? 1 : 0) +
     selectedGenres.length +
-    (selectedFormat !== "Semua" ? 1 : 0);
+    (selectedFormat !== "Semua" ? 1 : 0) +
+    (selectedSource ? 1 : 0);
 
   return (
-    <div className="min-h-[calc(100vh-65px)] bg-bg text-text selection:bg-accent/30 selection:text-text lg:flex">
-      {/* Sidebar Filter Kiri Docked (Desktop Sticky Full-Height + Mobile Drawer) */}
-      <ExploreFilterSidebar
-        selectedType={selectedType}
-        onTypeChange={handleTypeChange}
-        genres={ALL_GENRES}
-        selectedGenres={selectedGenres}
-        onToggleGenre={toggleGenre}
-        formats={availableFormats}
-        selectedFormat={selectedFormat}
-        onSelectFormat={(fmt) => {
-          const nextFormat = selectedFormat === fmt ? "Semua" : fmt;
-          setSelectedFormat(nextFormat);
-          setCurrentPage(1);
-          prevFormatParamRef.current = nextFormat === "Semua" ? "" : nextFormat;
-          prevPageParamRef.current = "";
-          router.replace(
-            buildExploreUrl({
-              q: qParam,
-              type: selectedType,
-              genres: selectedGenres,
-              format: nextFormat,
-              sort: sortBy,
-              page: 1,
-            }),
-            { scroll: false }
-          );
-        }}
-        activeFilterCount={activeFilterCount}
-        onReset={resetAll}
-        mobileOpen={sidebarOpen}
-        onCloseMobile={() => setSidebarOpen(false)}
-      />
+    <div className="flex-1 min-w-0 bg-bg text-text min-h-[calc(100dvh-4rem)] selection:bg-accent/30 selection:text-text pb-24 md:pb-80 lg:pb-96">
+      <div className="mx-auto w-full max-w-7xl px-3 py-5 sm:px-6 sm:py-8 lg:px-8 lg:flex lg:items-start lg:gap-7 xl:gap-8">
+        {/* Sidebar Filter Kiri (Card Sticky Sejajar max-w-7xl & Terpisah dari Footer) */}
+        <ExploreFilterSidebar
+          selectedType={selectedType}
+          onTypeChange={handleTypeChange}
+          genres={ALL_GENRES}
+          selectedGenres={selectedGenres}
+          onToggleGenre={toggleGenre}
+          formats={availableFormats}
+          selectedFormat={selectedFormat}
+          onSelectFormat={handleSelectFormat}
+          activeFilterCount={activeFilterCount}
+          onReset={resetAll}
+          mobileOpen={sidebarOpen}
+          onCloseMobile={() => setSidebarOpen(false)}
+        />
 
-      {/* Area Konten Utama */}
-      <main className="flex-1 min-w-0 pb-24">
-        <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8 space-y-5">
-          <div className="space-y-5">
+        {/* Area Konten Utama */}
+        <div className="flex-1 min-w-0">
+          <div className="space-y-3 sm:space-y-5">
             <ExploreToolbar
               headerContent={
-                <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between lg:block">
-                  <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-text tracking-tight leading-tight font-heading select-none">
-                    Jelajah Katalog
-                  </h1>
-
-                  {/* Switch Tipe Cepat untuk Mobile/Tablet (Desktop memakai Sidebar Kiri) */}
-                  <SegmentedSwitch
-                    options={TYPE_OPTIONS}
-                    value={selectedType}
-                    onChange={handleTypeChange}
-                    className="w-full sm:w-56 lg:hidden"
-                    ariaLabel="Filter Tipe Media Cepat"
-                  />
-                </header>
+                <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-text tracking-tight leading-tight font-heading select-none">
+                  Jelajah Katalog
+                </h1>
               }
               leftMeta={
-                <span className="text-xs font-semibold text-text truncate">
+                <span className="text-[11px] sm:text-xs font-semibold text-text truncate">
                   Menampilkan {sortedItems.length} judul
                 </span>
               }
               searchQuery={searchQuery}
+              onSearchChange={handleSearchChange}
+              onSearchSubmit={handleSearchSubmit}
               onClearSearch={handleClearSearch}
+              sourceFilter={selectedSource}
+              onClearSource={handleClearSource}
+              selectedGenres={selectedGenres}
+              onRemoveGenre={toggleGenre}
+              selectedFormat={selectedFormat}
+              onClearFormat={() => handleSelectFormat(selectedFormat)}
+              onResetFilters={resetAll}
               sortBy={sortBy}
               sortOptions={SORT_OPTIONS}
               onSortChange={(nextSort) => {
+                pendingPopScrollRef.current = false;
                 setSortBy(nextSort);
                 setCurrentPage(1);
-                prevSortParamRef.current =
-                  nextSort === "popularity" ? "" : nextSort;
-                prevPageParamRef.current = "";
                 router.replace(
                   buildExploreUrl({
-                    q: qParam,
+                    q: searchQuery.trim(),
                     type: selectedType,
                     genres: selectedGenres,
                     format: selectedFormat,
+                    source: selectedSource,
                     sort: nextSort,
                     page: 1,
                   }),
@@ -593,18 +773,18 @@ function ExploreContent() {
 
             {/* Grid Katalog */}
             {isLoading ? (
-              <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(165px,1fr))] gap-3 sm:gap-3.5">
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(156px,1fr))] sm:gap-3.5">
                 {Array.from({ length: 12 }).map((_, i) => (
                   <div
                     key={i}
-                    className="flex flex-col overflow-hidden rounded-xl bg-surface border border-border shadow-sm animate-pulse"
+                    className="flex flex-col overflow-hidden rounded-lg sm:rounded-xl bg-surface border border-border shadow-sm animate-pulse"
                   >
                     <div className="aspect-[3/4] w-full bg-surface-2" />
-                    <div className="p-2.5 sm:p-3 space-y-2 border-t border-border">
+                    <div className="p-1.5 sm:p-3 space-y-1.5 sm:space-y-2 border-t border-border">
                       <div className="h-3.5 bg-surface-2 rounded w-4/5" />
                       <div className="flex justify-between">
-                        <div className="h-3 bg-surface-2 rounded w-1/3" />
-                        <div className="h-3 bg-surface-2 rounded w-1/4" />
+                        <div className="h-2.5 sm:h-3 bg-surface-2 rounded w-1/3" />
+                        <div className="h-2.5 sm:h-3 bg-surface-2 rounded w-1/4" />
                       </div>
                     </div>
                   </div>
@@ -623,7 +803,7 @@ function ExploreContent() {
                 <button
                   type="button"
                   onClick={resetAll}
-                  className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline underline-offset-4 transition-colors cursor-pointer"
+                  className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:text-accent-hover hover:underline underline-offset-4 transition-colors cursor-pointer"
                 >
                   <RotateCcw size={13} />
                   <span>Reset Semua Filter</span>
@@ -631,33 +811,44 @@ function ExploreContent() {
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(165px,1fr))] gap-3 sm:gap-3.5">
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(156px,1fr))] sm:gap-3.5">
                   {sortedItems.map((item) => (
-                    <CatalogCard key={`${item.type}-${item.id}`} item={item} />
+                    <CatalogCard
+                      key={`${item.type}-${item.id}`}
+                      item={item}
+                      compactMobile
+                    />
                   ))}
                 </div>
 
-                <div className="pt-8 pb-4 space-y-4">
+                <div ref={paginationRef} className="pt-6 pb-2 sm:pt-8 sm:pb-4 space-y-3 sm:space-y-4">
                   <Pagination
                     currentPage={currentPage}
                     totalPages={totalPages}
                     activeColor="primary"
                     onPageChange={(newPage) => {
-                      setCurrentPage(newPage);
-                      prevPageParamRef.current =
-                        newPage > 1 ? String(newPage) : "";
-                      router.replace(
+                      const safeNextPage = Math.max(1, Number(newPage) || 1);
+                      if (safeNextPage === currentPage) return;
+                      pendingPopScrollRef.current = false;
+                      pendingBottomScrollPageRef.current = null;
+                      cancelPaginationScroll();
+                      setCurrentPage(safeNextPage);
+                      router.push(
                         buildExploreUrl({
-                          q: qParam,
+                          q: searchQuery.trim(),
                           type: selectedType,
                           genres: selectedGenres,
                           format: selectedFormat,
+                          source: selectedSource,
                           sort: sortBy,
-                          page: newPage,
+                          page: safeNextPage,
                         }),
                         { scroll: false }
                       );
-                      window.scrollTo({ top: 0, behavior: "smooth" });
+                      scrollTimerRef.current = window.setTimeout(() => {
+                        scrollTimerRef.current = null;
+                        startSlowScrollToTop();
+                      }, PAGINATION_PAUSE_CLICK_MS);
                     }}
                     className="pt-0 pb-0"
                   />
@@ -671,7 +862,7 @@ function ExploreContent() {
             )}
           </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 }
@@ -680,8 +871,8 @@ export default function ExplorePage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-bg flex items-center justify-center">
-          <Loader2 size={28} className="animate-spin text-accent" />
+        <div className="flex-1 min-h-[calc(100dvh-4rem)] bg-bg flex items-center justify-center">
+          <Loader2 size={28} className="animate-spin text-primary" />
         </div>
       }
     >
