@@ -25,7 +25,7 @@ flowchart TD
     B --> B1["0 Secret Aktif di Repo (Lulus)"]
     C --> C1["HttpOnly + Secure + Same-Origin (Lulus)"]
     D --> D1["Hardening -Server, HSTS Staging, Permissions-Policy (Diperbaiki)"]
-    E --> E1[".env chmod 600 & Port 22/80/443 (Lulus) + Hardening SSH & Hapus UFW 20125"]
+    E --> E1[".env chmod 600 & Port 22/80/443 + UFW 20125 Dihapus & PermitRootLogin no (Terverifikasi)"]
     F --> F1["6/6 Backend: 0 Vuln | Web: 17 -> 2 Build-Time Only (0 Critical)"]
 ```
 
@@ -38,7 +38,7 @@ flowchart TD
 | **HTTPS & Header Caddy (`Caddyfile`)** | Perlu Hardening | Ditambahkan `-Server`, `Permissions-Policy`, dan `Strict-Transport-Security` di Staging & Production | **Diperbaiki** |
 | **Izin Berkas `.env` di VPS** | Aman | `/home/aji/mojiji-staging/.env` & `/home/aji/mojiji-production/.env` keduanya `-rw-------` (`chmod 600`) | **Lulus** |
 | **Port Listening Host VPS (`ss -tulpn`)** | Aman | Hanya port `22`, `80`, `443` yang terbuka ke publik (0 port DB/Redis/microservice terekspos) | **Lulus** |
-| **Firewall UFW & SSH Daemon VPS** | Temuan VPS | Ditemukan aturan UFW lama `20125/tcp` serta `PermitRootLogin yes` & `PasswordAuthentication yes`; disiapkan SOP & eksekusi hardening VPS | **Tindak Lanjut VPS** |
+| **Firewall UFW & SSH Daemon VPS** | Temuan VPS | Aturan UFW `20125/tcp` dihapus (`22/80/443` saja), SSH key `aji-mojiji-vps` dipasang + `PermitRootLogin no` & `MaxAuthTries 3` via `00-0-mojiji-hardening.conf` (`PasswordAuthentication yes` sementara hingga kunci perangkat pribadi terdaftar) | **Diperbaiki & Terverifikasi** |
 | **Audit Dependensi (`npm audit`)** | 24 Kerentanan (2 Critical) | Dijalankan `npm audit fix` + patch `next@15.5.29`: seluruh 6 backend **0 vuln**, `apps/web` turun dari 17 → **2 build-time only (0 Critical)** | **Diperbaiki** |
 
 ---
@@ -92,19 +92,14 @@ Ditemukan 3 peluang peningkatan keamanan header respons yang telah langsung dipe
    * `/home/aji/mojiji-production/.env` → `-rw-------` (**`chmod 600` — Lulus**)
 2. **Port Terbuka (`ss -tulpn | grep LISTEN`):**
    * Hanya `0.0.0.0:22` (SSH internal penerima NAT `21185`), `0.0.0.0:80`, dan `0.0.0.0:443` yang terbuka ke jaringan luar. Tidak ada port internal microservice (`4000–4005`, `5000–5005`) atau database yang terekspos.
-3. **Temuan Hardening Host VPS & Remediasi:**
-   * **Temuan UFW:** Masih terdapat aturan lama `20125/tcp ALLOW IN` (sisa port NAT sebelum migrasi IP ke `31.59.119.246:21185`).
-     * *Remediasi:* `sudo ufw delete allow 20125/tcp` sehingga aturan aktif bersih hanya `22/tcp`, `80/tcp`, dan `443/tcp`.
-   * **Temuan SSH Daemon (`sshd -T`):** Masih terdeteksi `permitrootlogin yes` dan `passwordauthentication yes`.
-     * *Remediasi:* Setelah memastikan public key SSH aktif pada `~/.ssh/authorized_keys`, terapkan konfigurasi `/etc/ssh/sshd_config.d/99-mojiji-hardening.conf`:
-       ```ini
-       PermitRootLogin no
-       PasswordAuthentication no
-       PubkeyAuthentication yes
-       MaxAuthTries 3
-       X11Forwarding no
-       ```
-       Lalu validasi dengan `sudo sshd -t && sudo systemctl reload ssh` dan uji koneksi di tab terminal terpisah sebelum menutup sesi aktif.
+3. **Hardening Host VPS & Verifikasi Terakhir (9 Desember 2026):**
+   * **Pembersihan UFW (Terverifikasi):** Aturan port lama `20125/tcp` telah dihapus. Output `sudo ufw status numbered` kini bersih hanya mengizinkan **`22/tcp`**, **`80/tcp`**, dan **`443/tcp`** (IPv4 & IPv6).
+   * **Penambahan SSH Key Klien & Hardening SSH Daemon (Terverifikasi):** Kunci publik baru `aji-mojiji-vps` (`Ed25519`) telah ditambahkan berdampingan dengan kunci GitHub Actions di `~/.ssh/authorized_keys` (`chmod 600`) dan teruji login tanpa password VPS. Konfigurasi `/etc/ssh/sshd_config.d/00-0-mojiji-hardening.conf` (mendahului `00-vpsmurah.conf` dari provider) telah dimuat dan diverifikasi melalui `sudo sshd -T`:
+     * `permitrootlogin no` (login langsung `root` via SSH dimatikan)
+     * `pubkeyauthentication yes`
+     * `maxauthtries 3`
+     * `x11forwarding no`
+   * **Catatan Bertahap (`PasswordAuthentication yes`):** Otentikasi password untuk user non-root `aji` dipertahankan sementara agar akses administratif dari perangkat lain tetap memungkinkan hingga kunci SSH dari perangkat pribadi Aji didaftarkan dan `PasswordAuthentication no` dapat dikunci penuh.
 
 ---
 
