@@ -1,12 +1,12 @@
 ---
-title: "Handoff Konfigurasi Produksi Backend (MJ-099)"
+title: "Handoff Konfigurasi Produksi Backend (MJ-099 & MJ-171)"
 sidebar_position: 9
-tags: [infrastruktur, backend, devops, production, handoff, config]
+tags: [infrastruktur, backend, devops, production, handoff, config, sprint-2]
 ---
 
-# Handoff Konfigurasi Produksi Backend & Kesiapan Rilis (MJ-099)
+# Handoff Konfigurasi Produksi Backend & Kesiapan Rilis (MJ-099 & MJ-171)
 
-Dokumen ini merupakan serah terima teknis (*Engineering Handoff*) konfigurasi lingkungan produksi (**Production Environment**) untuk seluruh microservices backend Mojiji AnimeList (`api-gateway`, `user-service`, `catalog-service`, dan `tracker-service`) dari Backend Developer ke DevOps Engineer guna persiapan rilis Milestone UTS / Sprint 2 (**MJ-106**).
+Dokumen ini merupakan serah terima teknis (*Engineering Handoff*) konfigurasi lingkungan produksi (**Production Environment**) untuk seluruh **6 microservices backend** Mojiji AnimeList (`api-gateway`, `user-service`, `catalog-service`, `tracker-service`, **`interaction-service`**, dan **`notification-service`**) dari Backend Developer ke DevOps Engineer guna rilis Sprint 1 (`MJ-099` / `MJ-106`) dan rilis lengkap Sprint 2 (`MJ-171` / `MJ-180`).
 
 ---
 
@@ -15,12 +15,12 @@ Dokumen ini merupakan serah terima teknis (*Engineering Handoff*) konfigurasi li
 | Parameter | Keterangan |
 | :--- | :--- |
 | **Nama Proyek** | Mojiji AnimeList |
-| **ID Tiket** | **MJ-099** — Konfigurasi produksi backend |
-| **Pengirim (*Sender*)** | Syafii (Backend Lead) |
-| **Penerima (*Receiver*)** | Aji (DevOps Engineer) — Dependensi ke tiket **MJ-106** & **MJ-107** |
-| **Tembusan (*CC*)** | Ryan (Database Administrator) — Dependensi ke tiket **MJ-101** |
-| **Status Handoff** | **Diserahkan / Siap Deploy Production (Menuju UTS Minggu 8)** |
-| **Tanggal Efektif** | 3 November 2026 |
+| **ID Tiket** | **MJ-099** (Sprint 1: 4 service MVP) & **MJ-171** (Sprint 2: `interaction-service` & `notification-service`) |
+| **Pengirim (*Sender*)** | Syafii (Backend) |
+| **Penerima (*Receiver*)** | Aji (DevOps Engineer) — Dependensi ke tiket **`MJ-180`** (Deploy versi lengkap ke production) |
+| **Tembusan (*CC*)** | Ryan (DBA — `MJ-174`), Nadia (QA — `MJ-159`/`MJ-177`) |
+| **Status Handoff** | **Siap Deploy Production (Sprint 2 Complete — 6 Microservices)** |
+| **Pembaruan Terakhir** | 9 Desember 2026 |
 
 ---
 
@@ -33,60 +33,55 @@ sequenceDiagram
     actor DBA as Ryan (DBA)
     actor DevOps as Aji (DevOps)
     participant VPS as Peladen VPS (/home/aji/mojiji-production)
-    participant GH as GitHub CI/CD
+    participant GH as GitHub Actions (production.yml)
 
-    BE->>DevOps: Serahkan Dokumentasi & Template Variabel Produksi (MJ-099)
-    DBA->>DevOps: Siapkan Database Supabase Prod & Connection String (MJ-101)
-    
+    BE->>DevOps: Serahkan konfigurasi produksi 6 service + VAPID + logging dasar (MJ-099 & MJ-171)
+    DBA->>DevOps: Verifikasi migrasi 001-007 siap dijalankan otomatis oleh pipeline (MJ-156 & MJ-174)
+
     activate DevOps
-    DevOps->>VPS: Buat direktori /home/aji/mojiji-production/ (MJ-106)
-    DevOps->>VPS: Generate JWT_SECRET & INTERNAL_KEY (openssl rand -hex 32)
-    DevOps->>VPS: Tulis file .env produksi & amankan dengan chmod 600
-    DevOps->>VPS: Siapkan docker-compose.prod.yml untuk microservices production (Port 5000)
-    DevOps->>GH: Siapkan Pipeline production.yml (MJ-107)
+    DevOps->>GH: Pastikan GitHub Secrets PROD_* (DB, Redis, JWT, INTERNAL_KEY, VAPID_*) terisi (MJ-145)
+    GH->>VPS: Build 6 image GHCR + transfer infra/, database/, frontend-build-prod/
+    GH->>VPS: Tulis /home/aji/mojiji-production/.env (chmod 600)
+    GH->>VPS: Pre-migration pg_dump + dbmate up (001-007)
+    GH->>VPS: docker compose -p mojiji-prod up -d (port internal 5000-5005)
     deactivate DevOps
 
-    Note over DevOps,GH: Kesiapan Rilis MVP Live ke mojiji.web.id (MJ-108)
+    Note over DevOps,GH: Rilis Lengkap Sprint 2 Live di https://mojiji.web.id (MJ-180)
 ```
 
 ---
 
-## 3. Matriks Perbedaan Konfigurasi Staging vs Production
+## 3. Matriks Perbedaan Konfigurasi Staging vs Production (6 Service)
 
-Untuk memastikan isolasi total antara lingkungan staging dan produksi yang berbagi satu server host VPS, seluruh nilai rahasia dan konfigurasi di bawah ini **wajib terpisah 100%**:
+Seluruh nilai rahasia dan prefix antara Staging dan Production **wajib terpisah 100%** (sesuai `.github/workflows/production.yml` dan `docs/deployment/secrets.md`):
 
-| Variabel Lingkungan | Staging (`develop`) | Production (`main`) | Alasan & Keterangan Teknis |
+| Variabel Lingkungan | Staging (`develop`) | Production (`main`) | Dipakai Oleh |
 | :--- | :--- | :--- | :--- |
-| `APP_ENV` | `staging` | `production` | Penanda identitas lingkungan aplikasi |
-| `NODE_ENV` | `production` | `production` | Optimasi performa engine runtime Node.js |
-| `DATABASE_URL` | Supabase Project 1 (`mojiji-staging`) | Supabase Project 2 (`mojiji-production`) | Database terpisah 100%, mencegah pencemaran data transaksi nyata |
-| `REDIS_KEY_PREFIX`| `stg:` | `prod:` | Menghindari bentrokan kunci cache pada instance Upstash yang sama |
-| `COOKIE_NAME` | `mj_stg_session` | `mj_session` | Mencegah tumpang tindih cookie login pada browser pengguna |
-| `JWT_SECRET` | Kunci rahasia staging | Kunci rahasia production baru | Dibuat unik menggunakan `openssl rand -hex 32` |
-| `INTERNAL_KEY` | Kunci internal staging | Kunci internal production baru | Dibuat unik menggunakan `openssl rand -hex 32` |
-| `TENRAI_BASE_URL` | `https://api.tenrai.org/v1` | `https://api.tenrai.org/v1` | Provider katalog anime/manga pihak ketiga |
-| Hostname / Domain | `staging.mojiji.web.id` | `mojiji.web.id` | Pengalihan trafik & SSL otomatis dikelola oleh Caddy |
-| Path Static Web | `/srv` (staging web mount) | `/srv` (production web mount) | File statis Next.js ekspor produksi |
+| `APP_ENV` | `staging` | `production` | Semua 6 service |
+| `NODE_ENV` | `production` | `production` | Semua 6 service |
+| `DATABASE_URL` | `STAGING_DATABASE_URL` (Supabase #1) | `PROD_DATABASE_URL` (Supabase #2) | `user`, `tracker`, **`interaction`**, **`notification`**, `migrate` |
+| `REDIS_URL` | `STAGING_REDIS_URL` (Upstash) | `PROD_REDIS_URL` (Upstash) | `catalog` (dan env bersama compose) |
+| `REDIS_KEY_PREFIX` | `mojiji_staging:` | `mojiji_prod:` | Isolasi key cache di Redis |
+| `COOKIE_NAME` | `mojiji_session` | `mj_session` | `api-gateway`, `user-service` |
+| `JWT_SECRET` | `STAGING_JWT_SECRET` | `PROD_JWT_SECRET` | `api-gateway`, `user-service` |
+| `INTERNAL_KEY` | `INTERNAL_KEY` | `PROD_INTERNAL_KEY` | Semua 6 service (anti-bypass internal) |
+| `TENRAI_BASE_URL` | `https://api.tenrai.org/v1` | `https://api.tenrai.org/v1` | `catalog-service` |
+| `PORT_GATEWAY` | `4000` | `5000` | `api-gateway` |
+| `PORT_USER` | `4001` | `5001` | `user-service` |
+| `PORT_CATALOG` | `4002` | `5002` | `catalog-service` |
+| `PORT_TRACKER` | `4003` | `5003` | `tracker-service` |
+| **`PORT_INTERACTION`** | `4004` | **`5004`** | **`interaction-service` (`MJ-171`)** |
+| **`PORT_NOTIFICATION`** | `4005` | **`5005`** | **`notification-service` (`MJ-171`)** |
+| **`VAPID_PUBLIC_KEY`** | `STAGING_VAPID_PUBLIC_KEY` | **`PROD_VAPID_PUBLIC_KEY`** | **`notification-service` & Frontend build (`NEXT_PUBLIC_VAPID_PUBLIC_KEY`)** |
+| **`VAPID_PRIVATE_KEY`** | `STAGING_VAPID_PRIVATE_KEY` | **`PROD_VAPID_PRIVATE_KEY`** | **`notification-service` (rahasia, tidak pernah ke Frontend/log)** |
+| **`VAPID_SUBJECT`** | `STAGING_VAPID_SUBJECT` | **`PROD_VAPID_SUBJECT`** (`mailto:admin@mojiji.web.id`) | **`notification-service`** |
 
 ---
 
-## 4. Format Lengkap `/home/aji/mojiji-production/.env` di VPS
+## 4. Template Konfigurasi `/home/aji/mojiji-production/.env` (Disuntikkan oleh `production.yml`)
 
-DevOps dapat membuat berkas rahasia ini di peladen VPS menggunakan akun `deploy`:
+Nilai rahasia asli disuntikkan otomatis oleh GitHub Actions Secrets saat deploy ke `main` dengan izin berkas **`chmod 600 .env`** (selaras dengan `.env.server.example` & `infra/compose/docker-compose.prod.yml`):
 
-```bash
-# 1. Buat direktori kerja production
-sudo mkdir -p /home/aji/mojiji-production
-
-# 2. Tulis berkas konfigurasi rahasia
-sudo nano /home/aji/mojiji-production/.env
-
-# 3. Kunci hak akses keamanan ketat (hanya deploy yang dapat membaca)
-sudo chown deploy:deploy /home/aji/mojiji-production/.env
-sudo chmod 600 /home/aji/mojiji-production/.env
-```
-
-### Isi File Konfigurasi Produksi (`/home/aji/mojiji-production/.env`):
 ```ini
 # ==========================================
 # PRODUCTION ENVIRONMENT - MOJIJI ANIMELIST
@@ -95,96 +90,84 @@ APP_ENV=production
 NODE_ENV=production
 
 # Database Supabase Production (Session Pooler IPv4)
-# Diperoleh dari DBA Ryan (Tiket MJ-101)
-DATABASE_URL=postgres://postgres.<project-ref-prod>:<PASSWORD_PROD>@aws-0-<region>.pooler.supabase.com:5432/postgres—sslmode=require
+DATABASE_URL=postgres://postgres.<project-ref-prod>:<PASSWORD_PROD>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=require
 
-# Upstash Redis Cache Production (Isolasi Prefix prod:)
+# Upstash Redis Cache Production (Isolasi Prefix mojiji_prod:)
 REDIS_URL=rediss://default:<UPSTASH_PASSWORD_PROD>@<UPSTASH_ENDPOINT_PROD>.upstash.io:6379
-REDIS_KEY_PREFIX=prod:
+REDIS_KEY_PREFIX=mojiji_prod:
 
 # Provider Katalog Tenrai API v1
 TENRAI_BASE_URL=https://api.tenrai.org/v1
 
-# Keamanan Sesi & JWT Production (Generate: openssl rand -hex 32)
-JWT_SECRET=b7c2e0f49832d19a4e76c1f885e3d74a2b910c5e3f48a1b2c3d4e5f6a7b8c9d0
+# Keamanan Sesi & Komunikasi Internal (Generate: openssl rand -hex 32)
+JWT_SECRET=<PROD_JWT_SECRET_DARI_GITHUB_SECRETS>
+INTERNAL_KEY=<PROD_INTERNAL_KEY_DARI_GITHUB_SECRETS>
 COOKIE_NAME=mj_session
 
-# Kunci Komunikasi Internal Antar-Service (Generate: openssl rand -hex 32)
-INTERNAL_KEY=f5e4d3c2b1a09876543210fedcba9876543210fedcba9876543210fedcba9876
-
-# Port Microservices Internal (Jaringan Docker internal)
+# Port Microservices Internal Production (jaringan docker compose_default)
 PORT_GATEWAY=5000
 PORT_USER=5001
 PORT_CATALOG=5002
 PORT_TRACKER=5003
+PORT_INTERACTION=5004
+PORT_NOTIFICATION=5005
 
-# Internal Service Routing URLs
-USER_SERVICE_URL=http://user-service:5001
-CATALOG_SERVICE_URL=http://catalog-service:5002
-TRACKER_SERVICE_URL=http://tracker-service:5003
-
-# Batasan Memori Node.js Heap
-NODE_OPTIONS=--max-old-space-size=64
+# Web Push Notifications VAPID Production (Pasangan kunci terpisah dari Staging - MJ-145/MJ-171)
+VAPID_PUBLIC_KEY=<PROD_VAPID_PUBLIC_KEY_DARI_GITHUB_SECRETS>
+VAPID_PRIVATE_KEY=<PROD_VAPID_PRIVATE_KEY_DARI_GITHUB_SECRETS>
+VAPID_SUBJECT=mailto:admin@mojiji.web.id
 ```
 
-> [!CAUTION] Keamanan Kunci Rahasia:
-> Nilai `JWT_SECRET` dan `INTERNAL_KEY` di atas hanyalah contoh representasi. Pada peladen nyata, DevOps **WAJIB** mengeksekusi perintah `openssl rand -hex 32` langsung di terminal VPS untuk menghasilkan nilai acak berkekuatan kriptografis tinggi.
+> [!CAUTION]
+> **Keamanan Rahasia:** Jangan pernah menaruh nilai asli `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`, `INTERNAL_KEY`, maupun `VAPID_PRIVATE_KEY` ke dalam repositori Git. Seluruh pasangan kunci VAPID Production wajib berbeda dari pasangan kunci VAPID Staging.
 
 ---
 
-## 5. Verifikasi Pembatasan Resource (Resource Limits)
+## 5. Verifikasi Batas Memori, Pool Koneksi, & Hardening Sprint 2 (`MJ-171`)
 
-Sesuai ketentuan **PRD Bagian 19 (Resource RAM)** dan dokumen hasil pengukuran empiris **MJ-089**:
+Hasil verifikasi terhadap `infra/compose/docker-compose.prod.yml`, `services/interaction-service`, dan `services/notification-service`:
+
 1. **Container Memory Limit (`mem_limit: 96m`):**
-   * Setiap service pada `docker-compose.server.yml` dibatasi maksimal **96 MB RAM**.
-2. **Node.js Heap Limit (`NODE_OPTIONS`):**
-   * Setiap Dockerfile dan container environment menetapkan `ENV NODE_OPTIONS="--max-old-space-size=64"`, membatasi pemakaian alokasi memori heap V8 maksimal 64 MB.
-3. **Database Connection Pool (`max: 3`):**
-   * `services/user-service/src/config/db.js` dan `services/tracker-service/src/config/db.js` telah terkonfigurasi dengan `max: 3` koneksi per service (total maksimal 6 koneksi ke Supabase production).
-4. **Isolasi Port Jaringan:**
-   * Seluruh port internal microservices (`4000`, `4001`, `4002`, `4003`) tidak dipublikasikan ke internet; hanya Caddy yang mendengarkan port `80` dan `443`.
+   * Seluruh 6 service backend pada `docker-compose.prod.yml` (termasuk `interaction-service` dan `notification-service`) dibatasi maksimal **96 MiB RAM** per kontainer (`6 x 96 MiB = 576 MiB` batas teoritis maksimum, aman untuk VPS 2 GB bersama stack Staging).
+2. **Node.js V8 Heap Limit (`NODE_OPTIONS`):**
+   * Kedua Dockerfile (`services/interaction-service/Dockerfile` & `services/notification-service/Dockerfile`) serta `docker-compose.prod.yml` menetapkan `NODE_OPTIONS="--max-old-space-size=64"`, memakai `node:20-alpine`, `npm ci --omit=dev`, dan berjalan sebagai non-root `USER node`.
+3. **Database Connection Pool (`max: 3` per service DB):**
+   * Keempat service ber-database (`user-service`, `tracker-service`, `interaction-service`, `notification-service`) mengunci `max: 3` koneksi pada `src/config/db.js`.
+   * Total maksimal koneksi aktif dari seluruh stack produksi adalah **`4 x 3 = 12` koneksi** — aman di bawah plafon 15 koneksi Session Pooler Supabase.
+4. **Hardening Produksi `interaction-service` & `notification-service` (`MJ-171`):**
+   * **Nonaktifkan In-Memory Fallback di Staging/Production:** `services/interaction-service/src/controllers/commentController.js` kini membatasi fallback `inMemoryComments` hanya pada lingkungan lokal/dev (`APP_ENV !== "production" && APP_ENV !== "staging"`), sehingga gangguan database di produksi tidak pernah diam-diam menulis data ke RAM sementara.
+   * **Logging Dasar Aman (*Basic Request & Startup Logging*):** Kedua service kini mencatat ringkasan konfigurasi startup (`env`, `port`, `poolMax=3`, `internalKey`, `vapidConfigured`) dan log permintaan HTTP dasar (`METHOD PATH -> STATUS (DURATIONms)`) tanpa mencatat noise `/health`, cookie, header rahasia, kunci VAPID, maupun request body.
+   * **Healthcheck Docker & Gateway:** Kedua service mengekspos `/health` (port `5004` & `5005` internal) dan dapat diuji publik melalui Gateway pada `/api/comments/health` & `/api/notifications/health`.
+   * **Isolasi Port Jaringan:** Tidak ada port microservice (`5000`–`5005`) yang dipublikasikan ke internet; seluruh trafik publik masuk melalui Caddy (`:80`/`:443`).
 
 ---
 
-## 6. Prosedur Uji Kesehatan (Healthcheck Verifikasi)
+## 6. Prosedur Verifikasi `/health` Setelah Deploy Production (`MJ-180`)
 
-Setelah DevOps menjalankan container production via Docker Compose:
+Setelah DevOps menjalankan workflow `production.yml` (`MJ-180`), verifikasi kesehatan seluruh 6 service:
+
 ```bash
-docker compose -p mojiji-production --env-file /home/aji/mojiji-production/.env -f /home/aji/mojiji-production/docker-compose.prod.yml up -d
+# Verifikasi internal di dalam host VPS (kontainer mojiji-prod)
+docker compose -p mojiji-prod ps
+
+# Verifikasi publik melalui Caddy -> API Gateway Production (https://mojiji.web.id)
+curl -fsS https://mojiji.web.id/api/health
+curl -fsS https://mojiji.web.id/api/comments/health
+curl -fsS https://mojiji.web.id/api/notifications/health
+curl -fsS https://mojiji.web.id/api/notifications/public-key
 ```
 
-Lakukan verifikasi kesehatan seluruh service:
-```bash
-# 1. API Gateway Health
-curl -s http://localhost:5000/health | jq .
-# Expected: {"status":"ok","service":"api-gateway","message":"API Gateway is running"}
-
-# 2. User Service Health
-curl -s http://localhost:4001/health | jq .
-# Expected: {"status":"ok","service":"user-service","message":"User Service is running"}
-
-# 3. Catalog Service Health
-curl -s http://localhost:4002/health | jq .
-# Expected: {"status":"ok","service":"catalog-service","message":"Catalog Service is running"}
-
-# 4. Tracker Service Health
-curl -s http://localhost:4003/health | jq .
-# Expected: {"status":"ok","service":"tracker-service","message":"Tracker Service is running"}
-
-# 5. Public Domain Caddy Health (Production)
-curl -s https://mojiji.web.id/api/health | jq .
-# Expected: {"status":"ok","service":"api-gateway","message":"API Gateway is running"}
-```
+Respons yang diharapkan:
+* `/api/health` $\rightarrow$ `{"status":"ok","service":"api-gateway","message":"API Gateway is running"}`
+* `/api/comments/health` $\rightarrow$ `{"status":"ok","service":"interaction-service","message":"Interaction Service is running"}`
+* `/api/notifications/health` $\rightarrow$ `{"status":"ok","service":"notification-service","message":"Notification Service is running"}`
+* `/api/notifications/public-key` $\rightarrow$ `{"success":true,"data":{"publicKey":"..."}}` (berbeda dari Staging)
 
 ---
 
-## 7. Status Sign-Off & Kesiapan Handoff
+## 7. Checklist Handoff ke DevOps (Aji — `MJ-180`)
 
-- [x] Seluruh variabel produksi bebas dari pencemaran kredensial staging.
-- [x] Pool koneksi database terverifikasi maksimal 3 koneksi per service.
-- [x] Batas memori Node heap 64 MB aktif di Dockerfile & Compose.
-- [x] Template `.env.production.example` tersedia di repositori.
-- [x] Handoff diterima oleh Aji (DevOps) untuk eksekusi tiket **MJ-106** & **MJ-107**.
-
----
-*Dokumen ini merupakan artefak resmi serah terima teknis tiket **MJ-099** sebagai syarat kelulusan pengerjaan Sprint 1 menuju evaluasi UTS Minggu 8.*
+- [x] Daftar variabel environment produksi untuk `interaction-service` & `notification-service` (`DATABASE_URL`, `REDIS_KEY_PREFIX=mojiji_prod:`, `INTERNAL_KEY`, `PORT_INTERACTION=5004`, `PORT_NOTIFICATION=5005`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`) selaras 100% dengan `.github/workflows/production.yml` dan `infra/compose/docker-compose.prod.yml`.
+- [x] Batas memori (`mem_limit: 96m`, `NODE_OPTIONS=--max-old-space-size=64`) dan batas pool DB (`max: 3`, total 12 koneksi) terverifikasi.
+- [x] Logging dasar aman dan nonaktifnya dev in-memory fallback di lingkungan produksi sudah diterapkan & teruji.
+- [ ] **Langkah DevOps (`MJ-180`):** Pastikan seluruh GitHub Secrets `PROD_*` (termasuk `PROD_VAPID_PUBLIC_KEY` & `PROD_VAPID_PRIVATE_KEY` yang terpisah dari Staging) sudah terisi, lalu jalankan deploy `main` setelah QA meluluskan RC (`MJ-159` & `MJ-163`).

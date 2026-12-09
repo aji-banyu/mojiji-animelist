@@ -15,6 +15,21 @@ app.disable("x-powered-by");
 // Middleware parsing JSON
 app.use(express.json());
 
+// Logging permintaan dasar (tanpa mencetak cookie, header rahasia, atau request body - MJ-171)
+app.use((req, res, next) => {
+  if (req.path === "/health" || req.path.endsWith("/health")) {
+    return next();
+  }
+  const startedAt = Date.now();
+  res.on("finish", () => {
+    const durationMs = Date.now() - startedAt;
+    console.log(
+      `[Interaction Service] ${req.method} ${req.originalUrl} -> ${res.statusCode} (${durationMs}ms)`
+    );
+  });
+  next();
+});
+
 // Endpoint health check (sesuai arsitektur microservices)
 const healthHandler = (req, res) => {
   res.status(200).json({
@@ -74,7 +89,10 @@ app.use((err, req, res, next) => {
 let server;
 if (require.main === module) {
   server = app.listen(PORT, () => {
-    console.log(`Interaction Service running on port ${PORT}`);
+    const appEnv = process.env.APP_ENV || process.env.NODE_ENV || "local";
+    console.log(
+      `[Interaction Service] berjalan pada port ${PORT} (env=${appEnv}, poolMax=3, internalKey=${Boolean(process.env.INTERNAL_KEY)})`
+    );
   });
 
   // Penutupan rapi saat SIGTERM / SIGINT (Graceful Shutdown)

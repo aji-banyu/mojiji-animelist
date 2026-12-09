@@ -17,6 +17,21 @@ app.disable("x-powered-by");
 // Middleware parsing JSON
 app.use(express.json());
 
+// Logging permintaan dasar (tanpa mencetak kunci VAPID, cookie, header rahasia, atau body - MJ-171)
+app.use((req, res, next) => {
+  if (req.path === "/health" || req.path.endsWith("/health")) {
+    return next();
+  }
+  const startedAt = Date.now();
+  res.on("finish", () => {
+    const durationMs = Date.now() - startedAt;
+    console.log(
+      `[Notification Service] ${req.method} ${req.originalUrl} -> ${res.statusCode} (${durationMs}ms)`
+    );
+  });
+  next();
+});
+
 // Endpoint health check (sesuai arsitektur microservices)
 const healthHandler = (req, res) => {
   res.status(200).json({
@@ -76,7 +91,14 @@ let server;
 let reminderScheduler;
 if (require.main === module) {
   server = app.listen(PORT, () => {
-    console.log(`[Notification Service] berjalan di http://localhost:${PORT}`);
+    const appEnv = process.env.APP_ENV || process.env.NODE_ENV || "local";
+    const vapidReady = Boolean(
+      (process.env.VAPID_PUBLIC_KEY || "").trim() &&
+        (process.env.VAPID_PRIVATE_KEY || "").trim()
+    );
+    console.log(
+      `[Notification Service] berjalan di http://localhost:${PORT} (env=${appEnv}, poolMax=3, vapidConfigured=${vapidReady}, internalKey=${Boolean(process.env.INTERNAL_KEY)})`
+    );
     reminderScheduler = startReminderScheduler();
   });
 

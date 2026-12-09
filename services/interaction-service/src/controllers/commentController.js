@@ -3,9 +3,16 @@ const pool = require("../config/db");
 const { validateCreateComment, validateGetComments, validateCommentId } = require("../validators/commentValidator");
 
 /**
- * Penyimpanan in-memory cadangan jika PostgreSQL lokal sedang offline (Dev Fallback)
+ * Penyimpanan in-memory cadangan HANYA untuk dev lokal tanpa PostgreSQL.
+ * Dinonaktifkan di staging/production agar gangguan DB tidak diam-diam menulis ke RAM.
  */
 const inMemoryComments = [];
+
+function isLocalDevFallbackAllowed() {
+  const appEnv = (process.env.APP_ENV || "local").toLowerCase();
+  const nodeEnv = (process.env.NODE_ENV || "").toLowerCase();
+  return appEnv !== "production" && appEnv !== "staging" && nodeEnv !== "production";
+}
 
 /**
  * Sanitasi string sederhana untuk mencegah XSS (Cross-Site Scripting)
@@ -89,8 +96,8 @@ async function getComments(req, res) {
         (dbError.errors && dbError.errors.some((e) => e.code === "ECONNREFUSED")) ||
         String(dbError.message).includes("ECONNREFUSED");
 
-      if (isConnectionError) {
-        // Fallback in-memory
+      if (isConnectionError && isLocalDevFallbackAllowed()) {
+        // Fallback in-memory khusus dev lokal
         const filtered = inMemoryComments
           .filter((c) => c.mediaType === mediaType && c.malId === malId)
           .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
@@ -188,7 +195,7 @@ async function createComment(req, res) {
         (dbError.errors && dbError.errors.some((e) => e.code === "ECONNREFUSED")) ||
         String(dbError.message).includes("ECONNREFUSED");
 
-      if (isConnectionError) {
+      if (isConnectionError && isLocalDevFallbackAllowed()) {
         const fallbackComment = {
           id: crypto.randomUUID(),
           userId: userId,
@@ -274,7 +281,7 @@ async function deleteComment(req, res) {
         (dbError.errors && dbError.errors.some((e) => e.code === "ECONNREFUSED")) ||
         String(dbError.message).includes("ECONNREFUSED");
 
-      if (isConnectionError) {
+      if (isConnectionError && isLocalDevFallbackAllowed()) {
         const idx = inMemoryComments.findIndex(
           (c) => c.id === commentId && c.userId === userId
         );
