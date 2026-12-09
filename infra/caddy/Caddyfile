@@ -8,11 +8,14 @@
 staging.mojiji.web.id {
     encode gzip zstd
 
-    # Header Keamanan
+    # Header Keamanan (Hardening MJ-162)
     header {
+        -Server
         X-Content-Type-Options "nosniff"
         X-Frame-Options "DENY"
         Referrer-Policy "strict-origin-when-cross-origin"
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
     }
 
     # 1. Penerusan request API ke Staging API Gateway (Port 4000)
@@ -32,12 +35,14 @@ staging.mojiji.web.id {
 mojiji.web.id {
     encode gzip zstd
 
-    # Header Keamanan
+    # Header Keamanan (Hardening MJ-162)
     header {
+        -Server
         X-Content-Type-Options "nosniff"
         X-Frame-Options "DENY"
         Referrer-Policy "strict-origin-when-cross-origin"
         Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
     }
 
     # 1. Penerusan request API ke Production API Gateway (Port 5000)
