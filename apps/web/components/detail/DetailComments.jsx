@@ -21,6 +21,10 @@ import {
   createCommentApi,
   deleteCommentApi,
 } from "@/lib/api";
+import {
+  extractApiErrorMessage,
+  isCanceledRequest,
+} from "@/lib/apiError";
 import { cn } from "@/lib/utils";
 
 const MAX_COMMENT_LENGTH = 500;
@@ -68,37 +72,11 @@ function normalizeComment(raw) {
   };
 }
 
-function isCanceledRequest(err) {
-  return Boolean(
-    err?.isCanceled ||
-      err?.name === "AbortError" ||
-      err?.name === "CanceledError" ||
-      err?.code === "ERR_CANCELED"
-  );
-}
-
 function extractErrorMessage(err, fallback) {
-  if (err?.status === 401) {
-    return "Sesi Anda telah berakhir. Silakan masuk kembali untuk melanjutkan.";
-  }
-  if (err?.status === 429) {
-    return (
-      err?.error?.message ||
-      "Terlalu banyak komentar dalam waktu singkat. Silakan tunggu 1 menit."
-    );
-  }
-  const details = err?.error?.details;
-  if (Array.isArray(details) && details.length > 0) {
-    const first = details[0];
-    if (typeof first === "string" && first.trim()) return first;
-    if (typeof first?.message === "string" && first.message.trim()) {
-      return first.message;
-    }
-  }
-  if (typeof err?.error?.message === "string" && err.error.message.trim()) {
-    return err.error.message;
-  }
-  return fallback;
+  return extractApiErrorMessage(err, fallback, {
+    rateLimitFallback:
+      "Terlalu banyak komentar dalam waktu singkat. Silakan tunggu 1 menit.",
+  });
 }
 
 function formatRelativeTime(isoString, nowMs) {

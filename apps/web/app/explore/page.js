@@ -20,6 +20,7 @@ import {
   matchesSelectedFormat,
   matchesSelectedSource,
 } from "@/lib/homeData";
+import { isCanceledRequest } from "@/lib/apiError";
 import useFilterStore, { buildExploreCacheKey } from "@/store/filterStore";
 
 const ALL_GENRE_LOWER_MAP = new Map(
@@ -422,7 +423,7 @@ function ExploreContent() {
           setLoadedCacheKey(cacheKey);
         }
       } catch (err) {
-        if (err?.name === "AbortError" || controller.signal.aborted) {
+        if (isCanceledRequest(err, controller.signal)) {
           return;
         }
         if (isMounted) {

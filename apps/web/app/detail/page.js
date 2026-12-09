@@ -19,6 +19,7 @@ import {
   Home,
   Bookmark,
   BookMarked,
+  Bell,
 } from "lucide-react";
 import useAuthStore from "@/store/authStore";
 import DetailInfoSidebar from "@/components/detail/DetailInfoSidebar";
@@ -35,6 +36,7 @@ import ScrollToTopButton from "@/components/ui/ScrollToTopButton";
 import Tag from "@/components/ui/Tag";
 import TrackerAuthModal from "@/components/ui/TrackerAuthModal";
 import { getCatalogDetailApi } from "@/lib/api";
+import { isCanceledRequest } from "@/lib/apiError";
 import {
   enrichCatalogDetail,
   HERO_TRAILER_BANNERS,
@@ -435,13 +437,7 @@ function DetailContent({ type = "anime", id = null }) {
           setIsNotFound(true);
         }
       } catch (err) {
-        if (
-          controller.signal.aborted ||
-          err?.isCanceled ||
-          err?.name === "AbortError" ||
-          err?.name === "CanceledError" ||
-          err?.code === "ERR_CANCELED"
-        ) {
+        if (isCanceledRequest(err, controller.signal)) {
           return;
         }
         if (isMounted) {
@@ -898,6 +894,16 @@ function DetailContent({ type = "anime", id = null }) {
                       </>
                     )}
                   </Button>
+
+                  {user && malId && (
+                    <Link
+                      href={`/reminder/?type=${encodeURIComponent(type)}&id=${encodeURIComponent(malId)}&title=${encodeURIComponent(data?.title || "")}`}
+                      className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-border bg-surface hover:bg-surface-2 hover:border-border-hover px-3.5 text-xs sm:text-[13px] font-semibold text-text shadow-xs transition-colors whitespace-nowrap select-none"
+                    >
+                      <Bell size={15} className="text-primary-text dark:text-primary shrink-0" />
+                      <span>Atur Pengingat</span>
+                    </Link>
+                  )}
                 </div>
 
                 {/* Statistik Ringkas Score & Members (Tanpa Box) */}

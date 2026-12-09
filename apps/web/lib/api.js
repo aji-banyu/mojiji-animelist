@@ -130,37 +130,6 @@ apiClient.interceptors.response.use(
   }
 );
 
-/**
- * Helper internal untuk fetch riil fallback
- */
-async function realFetch(endpoint, options = {}) {
-  const url = `${API_BASE_URL}${endpoint}`;
-  const defaultHeaders = {
-    "Content-Type": "application/json",
-  };
-
-  const response = await fetch(url, {
-    ...options,
-    headers: {
-      ...defaultHeaders,
-      ...options.headers,
-    },
-    credentials: "include",
-  });
-
-  const data = await response.json().catch(() => null);
-
-  if (!response.ok) {
-    const errorObj = data?.error || {
-      code: "HTTP_ERROR",
-      message: `Permintaan gagal dengan status ${response.status}`,
-    };
-    throw { success: false, error: errorObj, status: response.status };
-  }
-
-  return data;
-}
-
 // ============================================================
 // 1. AUTHENTICATION & USER PROFILE (AXIOS TERINTEGRASI - MJ-058)
 // ============================================================

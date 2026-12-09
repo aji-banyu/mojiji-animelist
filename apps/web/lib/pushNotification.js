@@ -53,6 +53,14 @@ export function urlBase64ToUint8Array(base64UrlString) {
   return outputArray;
 }
 
+function uint8ArraysEqual(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
 /**
  * Mendaftarkan Service Worker /sw.js dan menunggu sampai siap/aktif.
  */
@@ -162,6 +170,56 @@ export async function syncPushSubscription({ requestPermissionIfDefault = false 
     };
   }
 
+  let publicKey = "";
+  try {
+    const keyRes = await getVapidPublicKeyApi();
+    publicKey = String(keyRes?.data?.publicKey || "").trim();
+  } catch (err) {
+    if (err?.status === 503) {
+      return {
+        ok: false,
+        status: "vapid_unavailable",
+        permission,
+        subscribed: false,
+        message:
+          "Izin notifikasi & Service Worker aktif, namun kunci VAPID belum dikonfigurasi pada server ini.",
+      };
+    }
+    return {
+      ok: false,
+      status: "error",
+      permission,
+      subscribed: false,
+      message:
+        err?.error?.message ||
+        "Gagal mengambil kunci publik notifikasi dari server.",
+    };
+  }
+
+  if (!publicKey) {
+    return {
+      ok: false,
+      status: "vapid_unavailable",
+      permission,
+      subscribed: false,
+      message:
+        "Kunci publik VAPID server kosong. Langganan notifikasi belum dapat didaftarkan.",
+    };
+  }
+
+  let applicationServerKey;
+  try {
+    applicationServerKey = urlBase64ToUint8Array(publicKey);
+  } catch (err) {
+    return {
+      ok: false,
+      status: "error",
+      permission,
+      subscribed: false,
+      message: err?.message || "Format kunci publik VAPID tidak valid.",
+    };
+  }
+
   let subscription = null;
   try {
     subscription = await registration.pushManager.getSubscription();
@@ -169,46 +227,23 @@ export async function syncPushSubscription({ requestPermissionIfDefault = false 
     subscription = null;
   }
 
-  if (!subscription) {
-    let publicKey = "";
-    try {
-      const keyRes = await getVapidPublicKeyApi();
-      publicKey = String(keyRes?.data?.publicKey || "").trim();
-    } catch (err) {
-      if (err?.status === 503) {
-        return {
-          ok: false,
-          status: "vapid_unavailable",
-          permission,
-          subscribed: false,
-          message:
-            "Izin notifikasi & Service Worker aktif, namun kunci VAPID belum dikonfigurasi pada server ini.",
-        };
+  // Jika kunci VAPID server berubah/dirotasi, hapus langganan lama lalu buat langganan baru
+  if (subscription?.options?.applicationServerKey) {
+    const currentKeyBytes = new Uint8Array(
+      subscription.options.applicationServerKey
+    );
+    if (!uint8ArraysEqual(currentKeyBytes, applicationServerKey)) {
+      try {
+        await subscription.unsubscribe();
+      } catch {
+        // Abaikan kegagalan unsubscribe lokal sebelum subscribe ulang
       }
-      return {
-        ok: false,
-        status: "error",
-        permission,
-        subscribed: false,
-        message:
-          err?.error?.message ||
-          "Gagal mengambil kunci publik notifikasi dari server.",
-      };
+      subscription = null;
     }
+  }
 
-    if (!publicKey) {
-      return {
-        ok: false,
-        status: "vapid_unavailable",
-        permission,
-        subscribed: false,
-        message:
-          "Kunci publik VAPID server kosong. Langganan notifikasi belum dapat didaftarkan.",
-      };
-    }
-
+  if (!subscription) {
     try {
-      const applicationServerKey = urlBase64ToUint8Array(publicKey);
       subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey,
