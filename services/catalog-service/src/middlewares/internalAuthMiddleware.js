@@ -13,6 +13,7 @@ function verifyInternalKey(req, res, next) {
       error: {
         code: "FORBIDDEN",
         message: "Akses internal ditolak. Kunci internal tidak valid atau tidak disertakan.",
+        details: [],
       },
     });
   }

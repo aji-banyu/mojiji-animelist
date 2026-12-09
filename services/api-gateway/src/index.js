@@ -125,10 +125,12 @@ const createServiceProxyOptions = (serviceName, targetUrl) => ({
 });
 
 // Proteksi endpoint terlindungi di level API Gateway (Tiket MJ-064 & MJ-134)
-// Endpoint /api/users/me serta endpoint privat notifikasi wajib login
+// Endpoint /api/users/me serta endpoint privat notifikasi (plural & alias singular) wajib login
 app.use("/api/users/me", requireAuth);
 app.use("/api/notifications/subscriptions", requireAuth);
 app.use("/api/notifications/reminders", requireAuth);
+app.use("/api/notification/subscriptions", requireAuth);
+app.use("/api/notification/reminders", requireAuth);
 
 // Daftarkan rute proxy ke User Service
 app.use(
@@ -201,13 +203,32 @@ app.use((err, req, res, next) => {
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`API Gateway running on http://localhost:${PORT}`);
-  console.log(`Routing /api/auth and /api/users to ${userServiceUrl}`);
-  console.log(`Routing /api/catalog to ${catalogServiceUrl}`);
-  console.log(`Routing /api/tracker to ${trackerServiceUrl}`);
-  console.log(`Routing /api/interaction and /api/comments to ${interactionServiceUrl}`);
-  console.log(`Routing /api/notifications to ${notificationServiceUrl}`);
-});
+let server;
+if (require.main === module) {
+  server = app.listen(PORT, () => {
+    console.log(`API Gateway running on http://localhost:${PORT}`);
+    console.log(`Routing /api/auth and /api/users to ${userServiceUrl}`);
+    console.log(`Routing /api/catalog to ${catalogServiceUrl}`);
+    console.log(`Routing /api/tracker to ${trackerServiceUrl}`);
+    console.log(`Routing /api/interaction and /api/comments to ${interactionServiceUrl}`);
+    console.log(`Routing /api/notifications to ${notificationServiceUrl}`);
+  });
+
+  // Penanganan Graceful Shutdown saat menerima sinyal terminasi (Tiket MJ-153)
+  const gracefulShutdown = (signal) => {
+    console.log(`Menerima sinyal ${signal}. Menutup API Gateway dengan rapi...`);
+    if (server) {
+      server.close(() => {
+        console.log("API Gateway berhasil ditutup.");
+        process.exit(0);
+      });
+    } else {
+      process.exit(0);
+    }
+  };
+
+  process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
+  process.on("SIGINT", () => gracefulShutdown("SIGINT"));
+}
 
 module.exports = app;
