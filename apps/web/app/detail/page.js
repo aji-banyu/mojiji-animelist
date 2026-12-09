@@ -106,6 +106,14 @@ function formatStatNumber(val) {
  */
 function DetailContent({ type = "anime", id = null }) {
   const router = useRouter();
+  const user = useAuthStore((state) => state.user);
+  const [hasMounted, setHasMounted] = useState(false);
+
+  useEffect(() => {
+    setHasMounted(true);
+  }, []);
+
+  const activeUser = hasMounted ? user : null;
 
   const initialCached = id ? getCachedDetail(type, id) : null;
   const [data, setData] = useState(initialCached);
@@ -477,8 +485,8 @@ function DetailContent({ type = "anime", id = null }) {
 
   // Handler tambah judul ke tracker terpusat via store
   const handleToggleTracker = async () => {
-    const user = useAuthStore.getState().user;
-    if (!user) {
+    const currentUser = useAuthStore.getState().user;
+    if (!currentUser) {
       setShowAuthModal(true);
       return;
     }
@@ -895,7 +903,7 @@ function DetailContent({ type = "anime", id = null }) {
                     )}
                   </Button>
 
-                  {user && malId && (
+                  {activeUser && malId && (
                     <Link
                       href={`/reminder/?type=${encodeURIComponent(type)}&id=${encodeURIComponent(malId)}&title=${encodeURIComponent(data?.title || "")}`}
                       className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-border bg-surface hover:bg-surface-2 hover:border-border-hover px-3.5 text-xs sm:text-[13px] font-semibold text-text shadow-xs transition-colors whitespace-nowrap select-none"
