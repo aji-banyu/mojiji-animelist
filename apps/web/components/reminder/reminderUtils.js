@@ -1,3 +1,5 @@
+import { extractApiErrorMessage } from "@/lib/apiError";
+
 export const MIN_REMINDER_LEAD_MS = 60 * 1000;
 export const MAX_REMINDER_MESSAGE_LENGTH = 250;
 
@@ -135,27 +137,10 @@ export function formatReminderCountdown(isoString, status, nowMs) {
 }
 
 export function extractReminderApiError(err, fallbackMessage) {
-  if (err?.status === 401) {
-    return "Sesi Anda telah berakhir. Silakan masuk kembali untuk mengelola pengingat.";
-  }
-  if (err?.status === 429) {
-    return (
-      err?.error?.message ||
-      "Terlalu banyak permintaan. Harap tunggu beberapa saat sebelum mencoba lagi."
-    );
-  }
-  const details = err?.error?.details;
-  if (Array.isArray(details) && details.length > 0) {
-    const first = details[0];
-    if (typeof first === "string" && first.trim()) return first;
-    if (typeof first?.message === "string" && first.message.trim()) {
-      return first.message;
-    }
-  }
-  if (typeof err?.error?.message === "string" && err.error.message.trim()) {
-    return err.error.message;
-  }
-  return fallbackMessage;
+  return extractApiErrorMessage(err, fallbackMessage, {
+    unauthorizedMessage:
+      "Sesi Anda telah berakhir. Silakan masuk kembali untuk mengelola pengingat.",
+  });
 }
 
 export function getStatusBadgeMeta(status) {
