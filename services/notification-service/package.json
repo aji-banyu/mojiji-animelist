@@ -5,7 +5,8 @@
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
-    "test": "node tests/notification.test.js"
+    "test": "node tests/notification.test.js && node tests/reminder-e2e.test.js",
+    "test:e2e": "node tests/reminder-e2e.test.js"
   },
   "type": "commonjs",
   "dependencies": {
