@@ -1,81 +1,66 @@
 ---
-title: "Kontrak API Notification Service & AC Reminder (MJ-116)"
+title: "Dokumentasi API Notification Service & AC Reminder (Sprint 2)"
 sidebar_position: 6
 tags: [backend, api, notification, reminder, web-push, sprint-2, docusaurus]
 ---
 
-# Kontrak API Notification Service & AC Reminder
+# Dokumentasi API Notification Service & AC Reminder
 
-* **Tiket Terkait:** MJ-116 (AC US-006 & Kontrak API Sprint 2) & MJ-124 (Sinkronisasi Review QA)
-* **Fitur / Lingkup:** US-006 (Pengingat Manual / Manual Reminder & Web Push Notification)
-* **Status Dokumen:** Tersinkronisasi dengan Review QA (`MJ-124`), AC Frontend, & Migrasi DBA `007` (`MJ-138`)
+* **Tiket Terkait:** `MJ-116` (AC US-006), `MJ-124` (Review QA), `MJ-134`–`MJ-137` (Implementasi & Worker), & **`MJ-155` (Dokumentasi API Final Sprint 2)**
+* **Fitur / Lingkup:** `US-006` — Pengingat Manual (*Manual Reminder*) & Web Push Notification
+* **Status Dokumen:** **Final Sprint 2** — 100% dicocokkan dengan kode aktual `services/notification-service` & `services/api-gateway` (9 Desember 2026)
 * **Pemilik Dokumen:** Syafii (Backend)
 * **Reviewer:** Dika (Frontend), Nadia (QA), Ryan (DBA), Aji (DevOps)
-* **Port Layanan (Lokal):** `services/notification-service` (Port `4005`), diakses publik via API Gateway pada rute `/api/notifications/*`
+* **Port Layanan (Lokal):** `services/notification-service` (Port `4005`), diakses publik via API Gateway pada rute kanonikal `/api/notifications/*` (mendukung alias singular `/api/notification/*`)
 
 ---
 
-## 1. Kriteria Penerimaan (Acceptance Criteria) US-006 — Manual Reminder
+## 1. Ringkasan Endpoint & Status Code
+
+| Method | Endpoint Kanonikal | Alias Kompatibilitas | Akses | Status Sukses | Status Error |
+| :---: | :--- | :--- | :---: | :---: | :--- |
+| `GET` | `/api/notifications/health` | `/api/notification/health`, `/health`, `/api/health` | Publik | `200 OK` | `500` |
+| `GET` | `/api/notifications/public-key` | `/api/notification/public-key` | Publik | `200 OK` | `503`, `500` |
+| `POST` | `/api/notifications/subscriptions` | `/api/notification/subscriptions` | Login (Gateway) + Internal Key | `201 Created` | `400`, `401`, `403`, `500` |
+| `GET` | `/api/notifications/reminders` | `/api/notification/reminders` | Login (Gateway) + Internal Key | `200 OK` | `400`, `401`, `403`, `500` |
+| `POST` | `/api/notifications/reminders` | `/api/notification/reminders` | Login (Gateway) + Internal Key | `201 Created` | `400`, `401`, `403`, `500` |
+| `DELETE` | `/api/notifications/reminders/:id` | `/api/notification/reminders/:id` | Login (Gateway) + Internal Key + Owner | `204 No Content` | `400`, `401`, `403`, `404`, `500` |
+
+---
+
+## 2. Kriteria Penerimaan (Acceptance Criteria) US-006 — Manual Reminder
 
 > **Formulasi User Story:**  
 > *"Sebagai pengguna, saya ingin mengatur pengingat manual, sehingga saya tidak lupa jadwal menonton anime atau membaca komik manga."*
 
-Berikut adalah kriteria penerimaan terukur yang disepakati untuk memverifikasi fitur pengingat (Reminder):
-
-### 1.1 Kasus Positif (Positive Scenarios)
+### 2.1 Kasus Positif (Positive Scenarios)
 
 * **AC-006-01 (Permintaan Izin Notifikasi Browser):**  
-  * **Given:** Pengguna yang telah login membuka modal/dialog *"Atur Pengingat"* pada halaman detail anime/manga.
+  * **Given:** Pengguna yang telah login membuka modal *"Atur Pengingat"* pada halaman detail anime/manga.
   * **When:** Pengguna mengklik tombol *"Aktifkan Notifikasi"*.
-  * **Then:** Browser menampilkan dialog sistem perizinan notifikasi (`Notification.requestPermission()`).
-  * **And:** Jika pengguna memilih *"Allow / Izinkan"*, Frontend memperoleh objek `PushSubscription` dan mengirimkannya ke `POST /api/notifications/subscriptions`. Server merespons `201 Created` dan menyimpan token endpoint tersebut.
+  * **Then:** Browser menampilkan dialog perizinan notifikasi (`Notification.requestPermission()`). Jika diizinkan, Frontend mengambil VAPID key dari `GET /api/notifications/public-key`, memperoleh `PushSubscription`, lalu mengirimkannya ke `POST /api/notifications/subscriptions` (`201 Created`).
 
-* **AC-006-02 (Penjadwalan Pengingat Sukses — Diselaraskan `Q-124-07`):**  
+* **AC-006-02 (Penjadwalan Pengingat Sukses — `Q-124-07`):**  
   * **Given:** Izin notifikasi browser telah aktif (`Notification.permission === 'granted'`).
-  * **When:** Pengguna memilih tanggal dan jam minimal 1 menit di masa depan (`remindAt >= NOW() + 1 minute`) serta mengisi catatan opsional (`message`, boleh dikosongkan), lalu mengklik tombol *"Simpan Pengingat"*.
-  * **Then:** Permintaan dikirim ke `POST /api/notifications/reminders` dan server mengembalikan HTTP `201 Created` dengan objek data pengingat berstatus `'pending'`.
+  * **When:** Pengguna memilih `remindAt >= NOW() + 1 minute` serta catatan opsional (`message`, boleh kosong/`null`) lalu klik *"Simpan Pengingat"*.
+  * **Then:** `POST /api/notifications/reminders` mengembalikan `201 Created` dengan `status: "pending"` dan `sentAt: null`.
 
 * **AC-006-03 (Trigger Notifikasi Tepat Waktu):**  
-  * **Given:** Pengingat telah dijadwalkan dengan waktu `remindAt` dan berstatus `'pending'`.
-  * **When:** Waktu server mencapai `remindAt` (toleransi pengecekan cron 1 menit).
-  * **Then:** Notification Service mendeteksi pengingat jatuh tempo (`WHERE status = 'pending' AND remind_at <= NOW()`), mengirim payload Web Push menggunakan kunci VAPID ke seluruh endpoint browser pengguna, dan mengubah `status` menjadi `'sent'` serta mengisi `sentAt`.
-  * **And:** Notifikasi visual muncul di sistem operasi / browser pengguna menampilkan judul anime/manga dan catatan pengingat (jika ada).
-  * **And:** Saat notifikasi diklik oleh pengguna, Service Worker memfokuskan tab MOJIJI jika sudah terbuka pada URL tersebut atau membuka tab baru mengarah ke halaman detail judul terkait.
+  * **Given:** Pengingat berstatus `'pending'` dengan waktu `remindAt`.
+  * **When:** Waktu server mencapai `remindAt` (interval polling worker tiap **60 detik**).
+  * **Then:** Worker memilih batch jatuh tempo (`WHERE status = 'pending' AND remind_at <= now() LIMIT 50`), mengirim Web Push ke seluruh perangkat terdaftar pengguna, lalu memperbarui `status = 'sent'` dan `sent_at = now()`. Klik notifikasi pada Service Worker membuka/memfokuskan URL detail judul (`/detail?type=...&id=...`).
+
+### 2.2 Kasus Negatif & Keamanan (Negative & Security Scenarios)
+
+* **AC-006-04 (Izin Notifikasi Ditolak / Diblokir):** Menampilkan pesan peringatan ramah dan menonaktifkan tombol simpan pengingat tanpa crash.
+* **AC-006-05 (Waktu Pengingat Lampau atau `< +1 Menit` — `Q-124-08`):** Ditolak dengan `400 VALIDATION_ERROR` (*"Waktu pengingat harus berada di masa depan (minimal 1 menit dari sekarang)"*).
+* **AC-006-06 (Akses Tanpa Autentikasi — `Q-124-06`):** API Gateway menolak akses tanpa sesi `mojiji_session` (atau Bearer JWT) dengan `401 UNAUTHORIZED`.
+* **AC-006-07 (Pembatalan Pengingat & Isolasi Kepemilikan — `Q-124-09`):** `DELETE /api/notifications/reminders/:id` menegakkan `WHERE id = $1 AND user_id = $2` (`404 NOT_FOUND` bila bukan pemilik; `204 No Content` bila pemilik sah).
+* **AC-006-08 (Peramban Tidak Mendukung Web Push / Service Worker — `Q-124-09`):** UI menampilkan pesan ramah dan menonaktifkan tombol aktivasi notifikasi secara aman.
 
 ---
 
-### 1.2 Kasus Negatif & Keamanan (Negative & Security Scenarios)
-
-* **AC-006-04 (Izin Notifikasi Ditolak / Diblokir):**  
-  * **Given:** Pengguna memilih *"Block / Tolak"* pada dialog izin peramban (`Notification.permission === 'denied'`).
-  * **When:** Pengguna mencoba mengatur pengingat.
-  * **Then:** Antarmuka menampilkan pesan peringatan ramah: *"Izin notifikasi diblokir oleh browser. Silakan aktifkan izin notifikasi pada setelan situs browser Anda untuk menerima pengingat."* Tombol simpan pengingat dinonaktifkan secara aman.
-
-* **AC-006-05 (Waktu Pengingat di Masa Lalu atau Kurang dari +1 Menit — Diselaraskan `Q-124-08`):**  
-  * **Given:** Pengguna memasukkan waktu `remindAt` yang lebih lampau atau kurang dari 1 menit dari waktu server saat ini (`remindAt < NOW() + 1 minute`, termasuk kasus batas seperti `NOW() + 30 detik`).
-  * **When:** Form dikirim ke server.
-  * **Then:** Server menolak permintaan dengan HTTP `400 Bad Request` dan kode error `VALIDATION_ERROR`, disertai pesan: *"Waktu pengingat harus berada di masa depan (minimal 1 menit dari sekarang)"*. Data tidak disimpan ke database.
-
-* **AC-006-06 (Akses Tanpa Autentikasi — Diseragamkan `Q-124-06`):**  
-  * **Given:** Pengunjung belum melakukan login (tidak memiliki cookie sesi `mojiji_session`).
-  * **When:** Mencoba mengakses endpoint pengingat privat (`/api/notifications/subscriptions` atau `/api/notifications/reminders*`).
-  * **Then:** API Gateway langsung menolak permintaan dengan HTTP `401 Unauthorized` dengan kode error `UNAUTHORIZED`.
-
-* **AC-006-07 (Pembatalan Pengingat & Isolasi Kepemilikan — Tambahan `Q-124-09`):**  
-  * **Given:** Pengguna A memiliki pengingat dengan `id` tertentu, dan Pengguna B sedang login dengan akun berbeda.
-  * **When:** Pengguna B mengirim `DELETE /api/notifications/reminders/:id` milik Pengguna A.
-  * **Then:** Server menolak penghapusan dengan HTTP `404 Not Found` (`NOT_FOUND`) dan data Pengguna A tetap utuh.
-  * **When:** Pengguna A menghapus pengingat miliknya sendiri.
-  * **Then:** Server menghapus data tersebut dan mengembalikan HTTP `204 No Content`.
-
-* **AC-006-08 (Peramban Tidak Mendukung Web Push / Service Worker — Tambahan `Q-124-09`):**  
-  * **Given:** Pengguna membuka aplikasi pada peramban atau mode yang tidak mendukung `Notification` atau `serviceWorker`.
-  * **When:** Pengguna membuka modal *"Atur Pengingat"*.
-  * **Then:** Antarmuka menampilkan pesan informasi ramah bahwa peramban tidak mendukung notifikasi Web Push dan menonaktifkan tombol aktivasi notifikasi tanpa crash.
-
----
-
-## 2. Arsitektur Web Push & Alur Notifikasi
+## 3. Arsitektur Web Push & Format Payload Service Worker
 
 ```mermaid
 sequenceDiagram
@@ -86,39 +71,58 @@ sequenceDiagram
     participant DB as PostgreSQL (notification_service)
     participant PushSvc as Web Push Service (FCM / Mozilla)
 
-    Note over User,Gateway: 1. Registrasi Web Push Subscription
-    User->>Gateway: POST /api/notifications/subscriptions
-    Gateway->>NotifSvc: Forward + Header x-user-id
-    NotifSvc->>DB: UPSERT push_subscriptions (user_id, endpoint, keys)
+    Note over User,Gateway: 1. Ambil VAPID Public Key & Daftar Subscription
+    User->>Gateway: GET /api/notifications/public-key
+    Gateway->>NotifSvc: Forward GET
+    NotifSvc-->>User: HTTP 200 OK (publicKey)
+    User->>Gateway: POST /api/notifications/subscriptions (Cookie mojiji_session)
+    Gateway->>NotifSvc: Forward + x-user-id + x-internal-key
+    NotifSvc->>DB: UPSERT notification_service.push_subscriptions
     NotifSvc-->>User: HTTP 201 Created
 
     Note over User,Gateway: 2. Buat Pengingat Terjadwal
-    User->>Gateway: POST /api/notifications/reminders (remindAt: T+5 min)
-    Gateway->>NotifSvc: Forward + Header x-user-id & x-internal-key
-    NotifSvc->>DB: INSERT INTO reminders (remind_at, status: 'pending')
-    NotifSvc-->>User: HTTP 201 Created (Reminder Object)
+    User->>Gateway: POST /api/notifications/reminders (remindAt >= T+1m)
+    Gateway->>NotifSvc: Forward + x-user-id + x-internal-key
+    NotifSvc->>DB: INSERT INTO notification_service.reminders (status='pending')
+    NotifSvc-->>User: HTTP 201 Created
 
-    Note over NotifSvc,PushSvc: 3. Cron Worker Memeriksa Jadwal Tiap 1 Menit
-    loop Background Cron Trigger
-        NotifSvc->>DB: SELECT * FROM reminders WHERE status = 'pending' AND remind_at <= NOW()
+    Note over NotifSvc,PushSvc: 3. Background Worker Polling (setInterval 60s + Overlap Lock)
+    loop Setiap 60 detik
+        NotifSvc->>DB: SELECT ... WHERE status='pending' AND remind_at <= now() LIMIT 50
         DB-->>NotifSvc: Daftar Reminder Jatuh Tempo
-        NotifSvc->>PushSvc: webpush.sendNotification(sub, payload, vapidKeys)
-        PushSvc-->>User: Pop-up Notifikasi Tampil di Desktop/HP
-        NotifSvc->>DB: UPDATE reminders SET status = 'sent', sent_at = NOW()
+        NotifSvc->>PushSvc: webpush.sendNotification(sub, JSON.stringify(payload))
+        PushSvc-->>User: Pop-up Notifikasi Browser
+        NotifSvc->>DB: UPDATE status='sent', sent_at=now() (atau 'failed' / auto-cleanup 404/410)
     end
 ```
 
+### Format JSON Payload yang Diterima Service Worker (`push` Event)
+Frontend (`apps/web/public/sw.js`) dapat mem-parsing `event.data.json()` dengan struktur baku berikut (dibentuk oleh `buildReminderPayload` di `services/notification-service/src/workers/reminderWorker.js`):
+
+```json
+{
+  "title": "Pengingat MOJIJI: Naruto",
+  "body": "Nonton bareng episode 25",
+  "url": "/detail?type=anime&id=20",
+  "mediaType": "anime",
+  "malId": 20,
+  "reminderId": "4a1e9b8a-7b8e-4a1e-8b5a-3f2d1e0c9b8a"
+}
+```
+
+> **Catatan `body` default:** Jika `message` bernilai `null` atau kosong, server otomatis mengisi `body` menjadi `"Waktunya menonton <title>!"` (untuk `anime`) atau `"Waktunya membaca <title>!"` (untuk `manga`).
+
 ---
 
-## 3. Rincian Endpoint API
+## 4. Rincian Endpoint API
 
-### 3.1 GET `/api/notifications/public-key`
-Mengambil VAPID Public Key yang dibutuhkan oleh peramban klien untuk mengonversi ke `Uint8Array` saat memanggil `serviceWorkerRegistration.pushManager.subscribe()`.
+### 4.1 `GET /api/notifications/public-key`
+Mengambil VAPID Public Key yang dibutuhkan klien browser untuk `pushManager.subscribe({ applicationServerKey })`.
 
 * **Metode HTTP:** `GET`
 * **Autentikasi:** Publik
 
-#### Respons Berhasil (HTTP 200 OK)
+#### Respons Berhasil (`200 OK`)
 ```json
 {
   "success": true,
@@ -128,14 +132,26 @@ Mengambil VAPID Public Key yang dibutuhkan oleh peramban klien untuk mengonversi
 }
 ```
 
+#### Respons Konfigurasi VAPID Belum Tersedia (`503 Service Unavailable`)
+```json
+{
+  "success": false,
+  "error": {
+    "code": "SERVICE_UNAVAILABLE",
+    "message": "Konfigurasi VAPID Public Key belum tersedia pada server.",
+    "details": []
+  }
+}
+```
+
 ---
 
-### 3.2 POST `/api/notifications/subscriptions`
-Mendaftarkan atau memperbarui token langganan Web Push perangkat peramban pengguna.
+### 4.2 `POST /api/notifications/subscriptions`
+Mendaftarkan atau memperbarui (*UPSERT* berdasarkan `endpoint`) token langganan Web Push perangkat pengguna.
 
 * **Metode HTTP:** `POST`
-* **Autentikasi:** Wajib Login (Cookie `mojiji_session`)
-* **Request Body (Standar W3C PushSubscription JSON):**
+* **Autentikasi:** Wajib Login (Gateway `requireAuth`) + verifikasi `x-internal-key`
+* **Request Body (Standar W3C `PushSubscription.toJSON()`):**
 ```json
 {
   "endpoint": "https://fcm.googleapis.com/fcm/send/dK10a...",
@@ -146,28 +162,81 @@ Mendaftarkan atau memperbarui token langganan Web Push perangkat peramban penggu
   }
 }
 ```
+*(Catatan: server juga mendukung fallback payload datar `{ "endpoint", "p256dh", "auth" }`.)*
 
-#### Respons Berhasil (HTTP 201 Created)
+#### Aturan Validasi Input
+* `endpoint` *(string URL, wajib)*: harus valid dan menggunakan protokol `https://` atau `http://`
+* `keys.p256dh` *(string, wajib)*: tidak boleh kosong setelah di-*trim*
+* `keys.auth` *(string, wajib)*: tidak boleh kosong setelah di-*trim*
+
+#### Respons Berhasil (`201 Created`)
 ```json
 {
   "success": true,
   "data": {
+    "id": "9f3d1c2e-5b6a-4c8d-9e0f-1a2b3c4d5e6f",
+    "endpoint": "https://fcm.googleapis.com/fcm/send/dK10a...",
+    "createdAt": "2026-12-09T07:30:00.000Z",
     "message": "Langganan notifikasi berhasil didaftarkan"
+  }
+}
+```
+
+#### Respons Error Validasi (`400 Bad Request`)
+```json
+{
+  "success": false,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Data langganan notifikasi tidak valid",
+    "details": [
+      "Format URL 'endpoint' tidak valid",
+      "Kunci 'p256dh' wajib diisi"
+    ]
+  }
+}
+```
+
+#### Respons Belum Login (`401 Unauthorized`) / Kunci Internal Tidak Sah (`403 Forbidden`)
+```json
+{
+  "success": false,
+  "error": {
+    "code": "UNAUTHORIZED",
+    "message": "Sesi tidak ditemukan atau telah berakhir. Silakan login kembali.",
+    "details": []
+  }
+}
+```
+```json
+{
+  "success": false,
+  "error": {
+    "code": "FORBIDDEN",
+    "message": "Akses internal ditolak. Kunci internal tidak valid atau tidak disertakan.",
+    "details": []
   }
 }
 ```
 
 ---
 
-### 3.3 GET `/api/notifications/reminders`
-Mengambil daftar pengingat yang telah dijadwalkan oleh pengguna yang sedang login.
+### 4.3 `GET /api/notifications/reminders`
+Mengambil daftar pengingat milik pengguna yang sedang login, diurutkan berdasarkan `remind_at ASC, created_at DESC`.
 
 * **Metode HTTP:** `GET`
-* **Autentikasi:** Wajib Login (`UNAUTHORIZED` jika belum login) + `x-internal-key`
-* **Parameter Query (`Q-124-07`):**
-  * `status` *(string, opsional, default: `'pending'`)*: Pilihan: `'pending'`, `'sent'`, `'cancelled'`, `'failed'`, atau `'all'`.
+* **Autentikasi:** Wajib Login (Gateway `requireAuth`) + verifikasi `x-internal-key`
+* **Parameter Query:**
+  * `status` *(string, opsional, default: `'pending'`)*: menerima `'pending'`, `'sent'`, `'cancelled'`, `'failed'`, `'all'`, serta alias `'active'` (otomatis dinormalisasi menjadi `'pending'`).
 
-#### Respons Berhasil (HTTP 200 OK)
+#### Contoh Request
+```http
+GET /api/notifications/reminders?status=pending HTTP/1.1
+Host: staging.mojiji.web.id
+Cookie: mojiji_session=<jwt_token>
+```
+
+#### Respons Berhasil (`200 OK`)
 ```json
 {
   "success": true,
@@ -179,42 +248,56 @@ Mengambil daftar pengingat yang telah dijadwalkan oleh pengguna yang sedang logi
       "malId": 20,
       "title": "Naruto",
       "message": "Nonton bareng episode 25",
-      "remindAt": "2026-11-18T18:00:00.000Z",
+      "remindAt": "2026-12-10T18:00:00.000Z",
       "status": "pending",
       "sentAt": null,
-      "createdAt": "2026-11-18T12:00:00.000Z",
-      "updatedAt": "2026-11-18T12:00:00.000Z"
+      "createdAt": "2026-12-09T12:00:00.000Z",
+      "updatedAt": "2026-12-09T12:00:00.000Z"
     }
   ]
 }
 ```
 
+#### Respons Filter Status Tidak Valid (`400 Bad Request`)
+```json
+{
+  "success": false,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Parameter filter pengingat tidak valid",
+    "details": [
+      "Filter status tidak valid. Pilihan: pending, sent, cancelled, failed, atau all"
+    ]
+  }
+}
+```
+
 ---
 
-### 3.4 POST `/api/notifications/reminders`
+### 4.4 `POST /api/notifications/reminders`
 Menjadwalkan pengingat baru untuk suatu judul anime atau manga.
 
 * **Metode HTTP:** `POST`
-* **Autentikasi:** Wajib Login + `x-internal-key`
+* **Autentikasi:** Wajib Login (Gateway `requireAuth`) + verifikasi `x-internal-key`
 * **Request Body (JSON):**
 ```json
 {
   "mediaType": "anime",
   "malId": 20,
   "title": "Naruto",
-  "remindAt": "2026-11-18T18:00:00.000Z",
+  "remindAt": "2026-12-10T18:00:00.000Z",
   "message": "Nonton bareng episode 25"
 }
 ```
 
-#### Aturan Validasi Input (`Q-124-07` & `Q-124-08`):
-* `mediaType` *(string, wajib)*: `'anime'` atau `'manga'`.
-* `malId` *(integer, wajib)*: ID MyAnimeList numerik positif (`> 0`).
-* `title` *(string, wajib)*: Judul anime/manga (tidak boleh kosong/spasi saja, maksimal 200 karakter).
-* `remindAt` *(ISO 8601 string, wajib; menerima alias `scheduledAt`)*: Waktu harus **minimal +1 menit** di masa depan dari waktu saat request diterima server (`remindAt >= NOW() + 1 minute`).
-* `message` *(string, opsional/nullable; menerima alias `note`)*: Catatan khusus pengingat (maksimal 250 karakter, boleh `null` atau tidak dikirim).
+#### Aturan Validasi Input & Alias Kompatibilitas
+* `mediaType` *(string, wajib; alias: `type`)*: `'anime'` atau `'manga'`
+* `malId` *(integer, wajib; alias: `mal_id`)*: bilangan bulat positif (`> 0`)
+* `title` *(string, wajib)*: minimal 1 karakter (non-spasi), maksimal **200 karakter**
+* `remindAt` *(ISO 8601 string, wajib; alias: `scheduledAt`, `remind_at`)*: minimal **+1 menit** dari waktu server (`Date.now() + 60000 ms`)
+* `message` *(string, opsional/nullable; alias: `note`)*: maksimal **250 karakter**, boleh `null` atau tidak dikirim (string kosong setelah *trim* disimpan sebagai `null`)
 
-#### Respons Berhasil (HTTP 201 Created)
+#### Respons Berhasil (`201 Created`)
 ```json
 {
   "success": true,
@@ -225,16 +308,16 @@ Menjadwalkan pengingat baru untuk suatu judul anime atau manga.
     "malId": 20,
     "title": "Naruto",
     "message": "Nonton bareng episode 25",
-    "remindAt": "2026-11-18T18:00:00.000Z",
+    "remindAt": "2026-12-10T18:00:00.000Z",
     "status": "pending",
     "sentAt": null,
-    "createdAt": "2026-11-18T12:00:00.000Z",
-    "updatedAt": "2026-11-18T12:00:00.000Z"
+    "createdAt": "2026-12-09T12:00:00.000Z",
+    "updatedAt": "2026-12-09T12:00:00.000Z"
   }
 }
 ```
 
-#### Respons Waktu Tidak Valid (HTTP 400 Bad Request)
+#### Respons Waktu Kurang dari +1 Menit / Lampau (`400 Bad Request`)
 ```json
 {
   "success": false,
@@ -248,70 +331,70 @@ Menjadwalkan pengingat baru untuk suatu judul anime atau manga.
 }
 ```
 
----
-
-### 3.5 DELETE `/api/notifications/reminders/:id`
-Menghapus atau membatalkan pengingat yang telah dijadwalkan.
-
-* **Metode HTTP:** `DELETE`
-* **Autentikasi:** Wajib Login
-* **Parameter Path:** `id` *(UUID string, wajib)*
-* **Logika Keamanan:** Hanya pengguna pemilik pengingat (`WHERE id = $1 AND user_id = $2`) yang dapat menghapus.
-
-#### Respons Berhasil (HTTP 204 No Content)
-* Status: `204 No Content`
-* Response Body: *Kosong (0 bytes)*
-
----
-
-## 4. Skema Basis Data PostgreSQL (Tersinkronisasi dengan Migrasi DBA `007` — `Q-124-07`)
-
-Skema dikelola sepenuhnya oleh DBA melalui `database/migrations/007_create_notification_schema.sql`:
-
-```sql
-CREATE SCHEMA IF NOT EXISTS notification_service;
-
--- Tabel data pengingat terjadwal
-CREATE TABLE IF NOT EXISTS notification_service.reminders (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID NOT NULL,
-    media_type TEXT NOT NULL CHECK (media_type IN ('anime', 'manga')),
-    mal_id INT NOT NULL CHECK (mal_id > 0),
-    title TEXT NOT NULL CHECK (char_length(btrim(title)) > 0),
-    message TEXT,
-    remind_at TIMESTAMPTZ NOT NULL,
-    status TEXT NOT NULL DEFAULT 'pending' CHECK (
-        status IN ('pending', 'sent', 'cancelled', 'failed')
-    ),
-    sent_at TIMESTAMPTZ,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
--- Tabel token langganan Web Push peramban
-CREATE TABLE IF NOT EXISTS notification_service.push_subscriptions (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID NOT NULL,
-    endpoint TEXT NOT NULL UNIQUE CHECK (char_length(btrim(endpoint)) > 0),
-    p256dh TEXT NOT NULL CHECK (char_length(btrim(p256dh)) > 0),
-    auth TEXT NOT NULL CHECK (char_length(btrim(auth)) > 0),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
--- Indeks performa untuk kueri polling worker pengingat jatuh tempo
-CREATE INDEX IF NOT EXISTS idx_reminders_status_remind_at
-ON notification_service.reminders (status, remind_at);
-
--- Indeks daftar pengingat dan subscription milik user
-CREATE INDEX IF NOT EXISTS idx_reminders_user_id
-ON notification_service.reminders (user_id);
-
-CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user_id
-ON notification_service.push_subscriptions (user_id);
+#### Respons Field Lain Tidak Valid (`400 Bad Request`)
+```json
+{
+  "success": false,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Validasi pengingat gagal",
+    "details": [
+      "mediaType harus bernilai 'anime' atau 'manga'",
+      "Judul 'title' tidak boleh kosong"
+    ]
+  }
+}
 ```
 
 ---
 
-## 5. Pertimbangan Beban Memori VPS 2 GB
-* Pustaka pengiriman Web Push (`web-push`) dijalankan secara *lightweight* tanpa daemon tambahan berat.
-* Pengecekan jatuh tempo menggunakan scheduler interval 60 detik (`node-cron`) dengan batching query kecil (`LIMIT 50`) agar alokasi memori heap tetap berada di bawah 64 MB.
+### 4.5 `DELETE /api/notifications/reminders/:id`
+Menghapus/membatalkan pengingat milik pengguna sendiri (*Strict Ownership Deletion*).
+
+* **Metode HTTP:** `DELETE`
+* **Autentikasi:** Wajib Login (Gateway `requireAuth`) + verifikasi `x-internal-key`
+* **Parameter Path:** `id` *(UUID string, wajib)*
+* **Aturan Kepemilikan:** `DELETE FROM notification_service.reminders WHERE id = $1 AND user_id = $2 RETURNING id`.
+
+#### Respons Berhasil (`204 No Content`)
+* Status: `204 No Content`
+* Body: *Kosong (0 bytes)*
+
+#### Respons ID Tidak Valid (`400 Bad Request`)
+```json
+{
+  "success": false,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Parameter ID pengingat tidak valid",
+    "details": [
+      "Format ID pengingat tidak valid (harus berupa UUID)"
+    ]
+  }
+}
+```
+
+#### Respons Tidak Ditemukan / Bukan Milik Pengguna (`404 Not Found`)
+```json
+{
+  "success": false,
+  "error": {
+    "code": "NOT_FOUND",
+    "message": "Pengingat tidak ditemukan",
+    "details": []
+  }
+}
+```
+
+---
+
+## 5. Skema Basis Data & Operasional Worker (VPS 2 GB)
+
+* **Migrasi DBA:** `database/migrations/007_create_notification_schema.sql` (`notification_service.reminders` dengan `updated_at` trigger + `notification_service.push_subscriptions` + 3 indeks). Lihat [skema-sprint2.md](../database/skema-sprint2.md).
+* **Connection Pool:** `max: 3` koneksi PostgreSQL.
+* **Scheduler & Pengiriman Web Push (`reminderWorker.js`):**
+  * Menggunakan `setInterval` native Node.js tiap **60 detik** (`REMINDER_POLL_INTERVAL_MS`, default `60000`) dengan *overlap lock* (`isRunning`) dan `.unref()` agar hemat RAM (`mem_limit: 96m`) serta berhenti bersih saat `SIGTERM`/`SIGINT`.
+  * Memproses maksimal **50 reminder per siklus** (`LIMIT 50`).
+  * Jika endpoint browser mengembalikan `404` atau `410 Gone`, baris pada `push_subscriptions` dihapus otomatis (*auto-cleanup*).
+  * Jika pengguna belum memiliki subscription aktif atau seluruh pengiriman gagal, status pengingat ditandai `'failed'`.
+  * Jika `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` belum terkonfigurasi, worker melewati siklus polling dengan peringatan aman tanpa membuat container crash.

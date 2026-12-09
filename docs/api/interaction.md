@@ -1,21 +1,32 @@
 ---
-title: "Kontrak API Interaction Service — Komentar (MJ-116)"
+title: "Dokumentasi API Interaction Service — Komentar (Sprint 2)"
 sidebar_position: 5
 tags: [backend, api, interaction, comments, sprint-2, docusaurus]
 ---
 
-# Kontrak API Interaction Service — Komentar
+# Dokumentasi API Interaction Service — Komentar
 
-* **Tiket Terkait:** MJ-116 (Kontrak API Sprint 2) & MJ-124 (Sinkronisasi Review QA)
-* **Fitur / Lingkup:** US-005 (Komentar & Ulasan Judul Anime/Manga)
-* **Status Dokumen:** Tersinkronisasi dengan Audit DevOps, Review QA (`MJ-124`), & Migrasi DBA (`004` / `006`)
+* **Tiket Terkait:** `MJ-116` (Kontrak Awal), `MJ-118` (Implementasi), `MJ-124` (Review QA), & **`MJ-155` (Dokumentasi API Final Sprint 2)**
+* **Fitur / Lingkup:** `US-005` — Komentar & Ulasan Judul Anime/Manga
+* **Status Dokumen:** **Final Sprint 2** — 100% dicocokkan dengan kode aktual `services/interaction-service` & `services/api-gateway` (9 Desember 2026)
 * **Pemilik Dokumen:** Syafii (Backend)
 * **Reviewer:** Dika (Frontend), Nadia (QA), Ryan (DBA)
-* **Port Layanan (Lokal):** `services/interaction-service` (Port `4004`), diakses publik via API Gateway pada rute kanonikal `/api/comments/*` (mendukung alias kompatibilitas `/api/interaction/comments/*`)
+* **Port Layanan (Lokal):** `services/interaction-service` (Port `4004`), diakses publik via API Gateway pada rute kanonikal `/api/comments/*` (mendukung alias kompatibilitas `/api/interaction/*`)
 
 ---
 
-## 1. Latar Belakang & Ruang Lingkup
+## 1. Ringkasan Endpoint & Status Code
+
+| Method | Endpoint Kanonikal | Alias Kompatibilitas | Akses | Status Sukses | Status Error |
+| :---: | :--- | :--- | :---: | :---: | :--- |
+| `GET` | `/api/comments/health` | `/api/interaction/health`, `/health`, `/api/health` | Publik | `200 OK` | `500` |
+| `GET` | `/api/comments/:mediaType/:malId` | `/api/comments?type=&malId=`, `/api/interaction/comments` | Publik | `200 OK` | `400`, `500` |
+| `POST` | `/api/comments/:mediaType/:malId` | `/api/interaction/comments` (body `mediaType`, `malId`, `content`) | Login + Internal Key | `201 Created` | `400`, `401`, `403`, `429`, `500` |
+| `DELETE` | `/api/comments/:id` | `/api/interaction/comments/:id` | Login + Internal Key + Owner | `204 No Content` | `400`, `401`, `403`, `404`, `500` |
+
+---
+
+## 2. Arsitektur & Alur Permintaan
 
 ```mermaid
 sequenceDiagram
@@ -27,59 +38,71 @@ sequenceDiagram
     participant DB as PostgreSQL (interaction_service)
 
     Note over User,Caddy: 1. Baca Komentar (Publik)
-    User->>Caddy: GET /api/comments/anime/20
+    User->>Caddy: GET /api/comments/anime/20?page=1&limit=20
     Caddy->>Gateway: Proxy /api/comments/*
     Gateway->>InteractSvc: Forward GET /api/comments/anime/20
-    InteractSvc->>DB: SELECT * FROM comments WHERE ...
-    DB-->>InteractSvc: List Data Komentar
-    InteractSvc-->>User: HTTP 200 OK (JSON Data + Pagination)
+    InteractSvc->>DB: SELECT ... FROM interaction_service.comments
+    DB-->>InteractSvc: Daftar Komentar + Total
+    InteractSvc-->>User: HTTP 200 OK (comments + pagination)
 
     Note over User,Caddy: 2. Tulis Komentar (Wajib Login)
-    User->>Caddy: POST /api/comments/anime/20 (Body: content)
-    Caddy->>Gateway: Proxy dengan Cookie mojiji_session
-    Note over Gateway: Verifikasi JWT Sesi & Inject x-user-id
-    Gateway->>InteractSvc: Forward + Header x-user-id & x-user-name
-    InteractSvc->>DB: INSERT INTO comments ...
-    DB-->>InteractSvc: Record Baru Tersimpan
-    InteractSvc-->>User: HTTP 201 Created (Comment Object)
-```
+    User->>Caddy: POST /api/comments/anime/20 (Cookie mojiji_session)
+    Caddy->>Gateway: Proxy /api/comments/*
+    Note over Gateway: Verifikasi JWT & Inject x-user-id, x-user-name, x-internal-key
+    Gateway->>InteractSvc: Forward POST + Header Terverifikasi
+    InteractSvc->>DB: INSERT INTO interaction_service.comments
+    DB-->>InteractSvc: Record Komentar Baru
+    InteractSvc-->>User: HTTP 201 Created
 
-Dokumen ini mendefinisikan kontrak antarmuka pemrograman aplikasi (API Contract) untuk **Interaction Service** pada Sprint 2 (Minggu 9 s.d. 11). Layanan ini menangani fitur diskusi dan ulasan komunitas pada halaman detail anime dan manga (User Story **US-005**).
+    Note over User,Caddy: 3. Hapus Komentar Sendiri (Strict Ownership)
+    User->>Caddy: DELETE /api/comments/:id (Cookie mojiji_session)
+    Caddy->>Gateway: Proxy /api/comments/*
+    Gateway->>InteractSvc: Forward DELETE + x-user-id + x-internal-key
+    InteractSvc->>DB: DELETE FROM interaction_service.comments WHERE id=$1 AND user_id=$2
+    DB-->>InteractSvc: rowCount = 1 (atau 0 -> 404)
+    InteractSvc-->>User: HTTP 204 No Content
+```
 
 > [!NOTE]
 > **Prinsip Hak Akses:**
-> - **Membaca Komentar:** Bersifat **Publik**. Pengunjung yang belum login tetap dapat melihat diskusi dan komentar pengguna lain pada halaman detail judul.
-> - **Menulis & Menghapus Komentar:** Bersifat **Terlindungi (Privat)**. Wajib memiliki sesi login aktif (`mojiji_session` / `mj_session`).
+> - **Membaca Komentar (`GET`):** Bersifat **Publik** — dapat diakses tanpa sesi login.
+> - **Menulis (`POST`) & Menghapus (`DELETE`):** Wajib sesi login aktif melalui cookie HttpOnly `mojiji_session` (atau header `Authorization: Bearer <token>` untuk Postman/API Client). API Gateway menyuntikkan `x-user-id`, `x-user-name`, dan `x-internal-key` setelah memverifikasi JWT.
 
 ---
 
-## 2. Standar Respons Bersama
+## 3. Standar Format Respons
 
-Semua respons mengikuti konvensi seragam Mojiji AnimeList:
-* **Respons Sukses:** `{ "success": true, "data": ... }`
-* **Respons Error:** `{ "success": false, "error": { "code": "...", "message": "...", "details": [] } }`
-* **Respons Tanpa Isi:** HTTP `204 No Content` (untuk operasi DELETE sukses tanpa body).
+Seluruh endpoint mengembalikan struktur respons seragam:
+* **Sukses (dengan data):** `{ "success": true, "data": ... }`
+* **Sukses tanpa body:** `HTTP 204 No Content` (`DELETE` berhasil)
+* **Error:** `{ "success": false, "error": { "code": "...", "message": "...", "details": [] } }`
 
 ---
 
-## 3. Rincian Endpoint API
+## 4. Rincian Endpoint API
 
-### 3.1 GET `/api/comments/:mediaType/:malId`
-Mengambil daftar komentar publik pada suatu judul anime atau manga, diurutkan dari yang terbaru (*descending*).
+### 4.1 `GET /api/comments/:mediaType/:malId`
+Mengambil daftar komentar publik untuk suatu judul anime atau manga, diurutkan dari komentar terbaru (`created_at DESC`).
 
 * **Metode HTTP:** `GET`
-* **Rute Kanonikal & Alias (`Q-124-01`):**
+* **Rute Kanonikal & Alias:**
   * Kanonikal: `GET /api/comments/:mediaType/:malId`
-  * Alias kompatibilitas Frontend/QA: `GET /api/comments?type=anime&malId=20` atau `GET /api/interaction/comments?mediaType=anime&malId=20`
-* **Autentikasi:** Publik (Tanpa Sesi)
+  * Alias query string: `GET /api/comments?type=anime&malId=20` atau `GET /api/interaction/comments?mediaType=anime&malId=20` (menerima `type`/`mediaType` dan `malId`/`mal_id`)
+* **Autentikasi:** Publik (tanpa sesi)
 * **Parameter Path:**
-  * `mediaType` *(string, wajib)*: Jenis media, hanya menerima `'anime'` atau `'manga'`.
-  * `malId` *(integer, wajib)*: ID MyAnimeList numerik positif (contoh: `20` untuk Naruto).
+  * `mediaType` *(string, wajib)*: `'anime'` atau `'manga'`
+  * `malId` *(integer, wajib)*: bilangan bulat positif (`> 0`)
 * **Parameter Query:**
-  * `page` *(integer, opsional, default: `1`)*: Nomor halaman.
-  * `limit` *(integer, opsional, default: `20`, maksimum: `50`)*: Jumlah komentar per halaman.
+  * `page` *(integer, opsional, default: `1`, minimal: `1`)*
+  * `limit` *(integer, opsional, default: `20`, minimal: `1`, maksimal: `50`)*
 
-#### Respons Berhasil (HTTP 200 OK)
+#### Contoh Request
+```http
+GET /api/comments/anime/20?page=1&limit=20 HTTP/1.1
+Host: staging.mojiji.web.id
+```
+
+#### Respons Berhasil (`200 OK`)
 ```json
 {
   "success": true,
@@ -106,7 +129,7 @@ Mengambil daftar komentar publik pada suatu judul anime atau manga, diurutkan da
 }
 ```
 
-#### Respons Jika Belum Ada Komentar (HTTP 200 OK)
+#### Respons Daftar Kosong (`200 OK`)
 ```json
 {
   "success": true,
@@ -122,7 +145,7 @@ Mengambil daftar komentar publik pada suatu judul anime atau manga, diurutkan da
 }
 ```
 
-#### Respons Error Validasi Parameter (HTTP 400 Bad Request)
+#### Respons Error Validasi Parameter (`400 Bad Request`)
 ```json
 {
   "success": false,
@@ -139,34 +162,37 @@ Mengambil daftar komentar publik pada suatu judul anime atau manga, diurutkan da
 
 ---
 
-### 3.2 POST `/api/comments/:mediaType/:malId`
+### 4.2 `POST /api/comments/:mediaType/:malId`
 Menambahkan komentar baru pada judul anime atau manga.
 
 * **Metode HTTP:** `POST`
-* **Rute Kanonikal & Alias (`Q-124-01`):**
-  * Kanonikal: `POST /api/comments/:mediaType/:malId` (body: `{ "content": "..." }`)
-  * Alias kompatibilitas Frontend/QA: `POST /api/interaction/comments` (body: `{ "mediaType": "anime", "malId": 20, "content": "..." }`)
-* **Autentikasi:** Wajib Login (Cookie `mojiji_session` aktif) + verifikasi `x-internal-key` dari API Gateway (`403 FORBIDDEN` jika tidak valid)
-* **Header yang Diteruskan Gateway:** `x-user-id`, `x-user-name`, `x-internal-key`
-* **Parameter Path:**
-  * `mediaType` *(string, wajib)*: `'anime'` atau `'manga'`
-  * `malId` *(integer, wajib)*: ID MyAnimeList judul terkait
-* **Request Body (JSON):**
-```json
+* **Rute Kanonikal & Alias:**
+  * Kanonikal: `POST /api/comments/:mediaType/:malId` — body: `{ "content": "..." }`
+  * Alias kompatibilitas Frontend/QA: `POST /api/interaction/comments` — body: `{ "mediaType": "anime", "malId": 20, "content": "..." }` (juga menerima alias field `type` dan `mal_id`)
+* **Autentikasi:** Wajib Login (Cookie `mojiji_session` / Bearer JWT) + verifikasi `x-internal-key` dari API Gateway
+* **Rate Limiting:** Maksimal **5 komentar per menit per pengguna** (*in-memory sliding window*)
+
+#### Aturan Validasi Input
+* `mediaType` *(string, wajib)*: `'anime'` atau `'manga'`
+* `malId` *(integer, wajib)*: bilangan bulat positif (`> 0`)
+* `content` *(string, wajib)*:
+  * Minimal **1 karakter** dan maksimal **500 karakter** setelah di-*trim*
+  * Dilarang hanya berisi spasi kosong (*whitespace only*)
+  * Karakter HTML khusus (`&`, `<`, `>`, `"`, `'`) disanitasi (HTML entity escape) untuk mencegah XSS
+
+#### Contoh Request (Kanonikal)
+```http
+POST /api/comments/anime/20 HTTP/1.1
+Host: staging.mojiji.web.id
+Content-Type: application/json
+Cookie: mojiji_session=<jwt_token>
+
 {
   "content": "Arc Chunin Exam adalah salah satu arc turnamen terbaik sepanjang masa."
 }
 ```
 
-#### Aturan Validasi Input (`Q-124-02`):
-* `content` *(string, wajib)*:
-  * Minimal panjang: **1 karakter** (setelah di-*trim* spasi — selaras dengan check constraint DB migrasi `004`/`006`).
-  * Maksimal panjang: **500 karakter**.
-  * Dilarang hanya berisi karakter spasi kosong (*whitespace only*).
-  * Karakter berbahaya disanitasi untuk mencegah injeksi XSS.
-* **Rate Limiting:** Maksimal **5 komentar per menit per pengguna** guna mencegah spamming bot.
-
-#### Respons Berhasil Dibuat (HTTP 201 Created)
+#### Respons Berhasil Dibuat (`201 Created`)
 ```json
 {
   "success": true,
@@ -183,19 +209,7 @@ Menambahkan komentar baru pada judul anime atau manga.
 }
 ```
 
-#### Respons Belum Login (HTTP 401 Unauthorized — Diseragamkan `Q-124-06`)
-```json
-{
-  "success": false,
-  "error": {
-    "code": "UNAUTHORIZED",
-    "message": "Anda harus login terlebih dahulu untuk menulis komentar",
-    "details": []
-  }
-}
-```
-
-#### Respons Konten Kosong / Melampaui Batas (HTTP 400 Bad Request)
+#### Respons Error Validasi (`400 Bad Request`)
 ```json
 {
   "success": false,
@@ -209,7 +223,31 @@ Menambahkan komentar baru pada judul anime atau manga.
 }
 ```
 
-#### Respons Melebihi Batas Laju / Spam (HTTP 429 Too Many Requests)
+#### Respons Belum Login (`401 Unauthorized`)
+```json
+{
+  "success": false,
+  "error": {
+    "code": "UNAUTHORIZED",
+    "message": "Anda harus login terlebih dahulu untuk menulis komentar",
+    "details": []
+  }
+}
+```
+
+#### Respons Akses Internal Tidak Sah (`403 Forbidden`)
+```json
+{
+  "success": false,
+  "error": {
+    "code": "FORBIDDEN",
+    "message": "Akses internal ditolak. Kunci internal tidak valid atau tidak disertakan.",
+    "details": []
+  }
+}
+```
+
+#### Respons Anti-Spam / Rate Limited (`429 Too Many Requests`)
 ```json
 {
   "success": false,
@@ -223,23 +261,63 @@ Menambahkan komentar baru pada judul anime atau manga.
 
 ---
 
-### 3.3 DELETE `/api/comments/:id`
+### 4.3 `DELETE /api/comments/:id`
 Menghapus komentar milik pengguna sendiri (*Strict Ownership Deletion*).
 
 * **Metode HTTP:** `DELETE`
-* **Rute Kanonikal & Alias:** `DELETE /api/comments/:id` (alias: `DELETE /api/interaction/comments/:id`)
+* **Rute Kanonikal & Alias:**
+  * Kanonikal: `DELETE /api/comments/:id`
+  * Alias: `DELETE /api/interaction/comments/:id`
 * **Autentikasi:** Wajib Login + verifikasi `x-internal-key` dari API Gateway
 * **Parameter Path:**
-  * `id` *(UUID string, wajib)*: ID komentar yang akan dihapus.
-* **Logika Keamanan Kepemilikan:**
-  * Kueri SQL: `DELETE FROM interaction_service.comments WHERE id = $1 AND user_id = $2`
-  * Jika komentar bukan milik user yang sedang login atau tidak ditemukan, server merespons `HTTP 404 NOT_FOUND` guna mencegah enumerasi ID komentar.
+  * `id` *(UUID string, wajib)*: ID komentar yang akan dihapus
+* **Aturan Kepemilikan:**
+  * Mengeksekusi `DELETE FROM interaction_service.comments WHERE id = $1 AND user_id = $2 RETURNING id`.
+  * Jika komentar tidak ada atau milik pengguna lain, server mengembalikan `404 NOT_FOUND` untuk mencegah enumerasi ID komentar pengguna lain.
 
-#### Respons Berhasil Dihapus (HTTP 204 No Content)
+#### Respons Berhasil Dihapus (`204 No Content`)
 * Status: `204 No Content`
-* Response Body: *Kosong (0 bytes)*
+* Body: *Kosong (0 bytes)*
 
-#### Respons Komentar Tidak Ditemukan / Bukan Milik Pengguna (HTTP 404 Not Found)
+#### Respons ID Tidak Valid (`400 Bad Request`)
+```json
+{
+  "success": false,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Parameter ID komentar tidak valid",
+    "details": [
+      "Format ID komentar tidak valid (harus berupa UUID)"
+    ]
+  }
+}
+```
+
+#### Respons Belum Login (`401 Unauthorized`)
+```json
+{
+  "success": false,
+  "error": {
+    "code": "UNAUTHORIZED",
+    "message": "Anda harus login terlebih dahulu untuk menulis komentar",
+    "details": []
+  }
+}
+```
+
+#### Respons Akses Internal Tidak Sah (`403 Forbidden`)
+```json
+{
+  "success": false,
+  "error": {
+    "code": "FORBIDDEN",
+    "message": "Akses internal ditolak. Kunci internal tidak valid atau tidak disertakan.",
+    "details": []
+  }
+}
+```
+
+#### Respons Tidak Ditemukan / Bukan Milik Pengguna (`404 Not Found`)
 ```json
 {
   "success": false,
@@ -253,42 +331,10 @@ Menghapus komentar milik pengguna sendiri (*Strict Ownership Deletion*).
 
 ---
 
-## 4. Skema Basis Data (Koordinasi DBA — Ryan, `Q-124-10`)
+## 5. Skema Basis Data & Batasan Operasional
 
-Layanan `interaction-service` menggunakan skema PostgreSQL terisolasi `interaction_service.comments` yang dikelola **sepenuhnya oleh DBA via `dbmate`** (tanpa runtime DDL di kode aplikasi):
-* **Migrasi `004_schema_interaction_dan_tabel_komen.sql`:** Membuat skema awal `interaction_svc.comments`.
-* **Migrasi `006_update_interaction_schema_and_comments.sql`:** Menyeragamkan skema `interaction_svc` $\rightarrow$ `interaction_service`, menambahkan kolom `updated_at TIMESTAMPTZ NOT NULL DEFAULT now()` beserta trigger otomatis, dan menambahkan index `idx_comments_user_id`.
-
-```sql
-CREATE SCHEMA IF NOT EXISTS interaction_service;
-
-CREATE TABLE IF NOT EXISTS interaction_service.comments (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID NOT NULL,
-    username TEXT NOT NULL CHECK (char_length(btrim(username)) > 0),
-    media_type TEXT NOT NULL CHECK (media_type IN ('anime', 'manga')),
-    mal_id INT NOT NULL CHECK (mal_id > 0),
-    content TEXT NOT NULL CHECK (
-        char_length(btrim(content)) >= 1
-        AND char_length(content) <= 500
-    ),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
--- Indeks performa untuk kueri daftar komentar per judul
-CREATE INDEX IF NOT EXISTS idx_comments_media_mal_created 
-ON interaction_service.comments (media_type, mal_id, created_at DESC);
-
--- Indeks kepemilikan untuk operasi delete dan riwayat pengguna
-CREATE INDEX IF NOT EXISTS idx_comments_user_id 
-ON interaction_service.comments (user_id);
-```
-
----
-
-## 5. Pertimbangan Performa & Batasan VPS 2 GB
-
-1. **Connection Pooling:** Pool database dibatasi maksimal `max: 3` koneksi aktif.
-2. **Memory Footprint:** Heap Node.js dibatasi `NODE_OPTIONS='--max-old-space-size=64'`, dan container dibatasi `mem_limit: 96m`.
-3. **Paginasi Wajib:** Endpoint GET dibatasi maksimal `limit: 50` untuk mencegah lonjakan alokasi buffer memori JSON.
+Skema dikelola penuh oleh DBA melalui `dbmate` (`004_schema_interaction_dan_tabel_komen.sql` & `006_update_interaction_schema_and_comments.sql`):
+* **Tabel:** `interaction_service.comments` (`id`, `user_id`, `username`, `media_type`, `mal_id`, `content`, `created_at`, `updated_at` + trigger `trg_comments_set_updated_at`).
+* **Index:** `idx_comments_media_mal_created (media_type, mal_id, created_at DESC)` & `idx_comments_user_id (user_id)`.
+* **Connection Pool:** `max: 3` koneksi PostgreSQL.
+* **Referensi Skema Lengkap:** Lihat [skema-sprint2.md](../database/skema-sprint2.md).
