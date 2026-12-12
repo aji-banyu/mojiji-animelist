@@ -1,0 +1,9 @@
+{
+  "label": "Test Evidence MVP",
+  "position": 10,
+  "collapsed": true,
+  "link": {
+    "type": "generated-index",
+    "description": "Kumpulan bukti uji resmi (Test Evidence) per User Story MVP: indeks keterlacakan AC, log respons API Staging tersensor, rujukan laporan Postman, dan folder tangkapan layar UI."
+  }
+}
