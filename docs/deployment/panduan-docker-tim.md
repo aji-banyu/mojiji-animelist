@@ -21,14 +21,16 @@ flowchart TD
         Postman["Postman API Client (http://localhost:4000)"]
     end
 
-    subgraph DOCKER_DEV ["Docker Network: mojiji_dev_net"]
+    subgraph DOCKER_DEV ["Docker Network: compose_default"]
         Web["apps/web (Next.js Dev :3000)"]
         Gateway["api-gateway (:4000)"]
         UserSvc["user-service (:4001)"]
         CatalogSvc["catalog-service (:4002)"]
         TrackerSvc["tracker-service (:4003)"]
-        DB[("PostgreSQL 16 (:5432)\nDatabase: mojiji_dev")]
-        Redis[("Redis 7 (:6379)\nCache & Session")]
+        InteractionSvc["interaction-service (:4004)"]
+        NotificationSvc["notification-service (:4005)"]
+        DB[("PostgreSQL 15 (:5432)\nDatabase: mojiji")]
+        Redis[("Redis 7 (:6379)\nCache & Rate Limit")]
     end
 
     Browser --> Web
@@ -38,12 +40,13 @@ flowchart TD
     Gateway --> UserSvc
     Gateway --> CatalogSvc
     Gateway --> TrackerSvc
+    Gateway --> InteractionSvc
+    Gateway --> NotificationSvc
     UserSvc --> DB
-    CatalogSvc --> DB
     TrackerSvc --> DB
-    Gateway --> Redis
+    InteractionSvc --> DB
+    NotificationSvc --> DB
     CatalogSvc --> Redis
-    TrackerSvc --> Redis
 ```
 
 ---
@@ -67,22 +70,22 @@ Nilai variabel `DATABASE_URL` dan `REDIS_URL` pada file `.env` lokal Anda harus 
 
 | Metode Kerja Pengembang | Hostname Database | Hostname Redis | Kapan Digunakan |
 | :--- | :--- | :--- | :--- |
-| **A. Full Docker (DevOps / Testing)** | `postgres://postgres:postgres@db:5432/mojiji_dev` | `redis://redis:6379` | Saat seluruh service Node.js dijalankan di dalam container Docker. |
-| **B. Hybrid / Native Node (Backend Dev)** | `postgres://postgres:postgres@localhost:5432/mojiji_dev` | `redis://localhost:6379` | Saat container hanya menyalakan DB & Redis, sedangkan Express/Next.js dijalankan via `npm run dev` di laptop. |
+| **A. Full Docker (DevOps / Testing)** | `postgres://postgres:postgres@db:5432/mojiji?sslmode=disable` | `redis://redis:6379` | Saat seluruh 6 service Node.js dijalankan di dalam container Docker. |
+| **B. Hybrid / Native Node (Backend Dev)** | `postgres://postgres:postgres@localhost:5432/mojiji?sslmode=disable` | `redis://localhost:6379` | Saat container hanya menyalakan DB & Redis, sedangkan Express/Next.js dijalankan via `npm run dev` di laptop. |
 
 ---
 
 ## 4. Panduan Eksekusi Sesuai Peran Anggota Tim
 
-### 🎨 A. UI/UX Designer (Ichsan) & 🕵️‍♀️ QA Tester (Nadia)
-* **Kebutuhan Docker:** **TIDAK PERLU** menginstal atau menjalankan Docker di laptop.
+### A. UI/UX Designer (Ichsan) & QA Tester (Nadia)
+* **Kebutuhan Docker:** Tidak perlu menginstal atau menjalankan Docker di laptop.
 * **Fokus Kerja:**
-  * **UI/UX:** Merancang antarmuka di Figma dan meninjau konsistensi komponen visual.
-  * **QA Tester:** Melakukan pengujian fungsional langsung pada URL Staging (`https://staging.mojiji.web.id`) dan menjalankan koleksi Postman API ke endpoint staging.
+  * **UI/UX:** Merancang antarmuka di Figma dan meninjau konsistensi komponen visual pada Staging.
+  * **QA Tester:** Melakukan pengujian fungsional langsung pada URL Staging (`https://staging.mojiji.web.id`) dan menjalankan koleksi Postman API terhadap endpoint Staging.
 
 ---
 
-### 💻 B. Frontend Developer (Andika)
+### B. Frontend Developer (Andika)
 Frontend developer dapat memanfaatkan URL API Staging (`https://staging.mojiji.web.id`) sehingga tidak wajib menyalakan backend lokal. Namun jika membutuhkan backend lokal penuh:
 * **Menyalakan Semua Layanan Lokal:**
   ```bash
@@ -96,9 +99,9 @@ Frontend developer dapat memanfaatkan URL API Staging (`https://staging.mojiji.w
 
 ---
 
-### ⚙️ C. Backend Developer (Syafii)
-Backend developer wajib menggunakan Docker untuk database PostgreSQL dan Redis agar tidak perlu menginstal database service di Windows/macOS:
-* **Menyalakan HANYA Database & Redis:**
+### C. Backend Developer (Syafii)
+Backend developer menggunakan Docker untuk database PostgreSQL dan Redis agar tidak perlu menginstal database service secara manual:
+* **Menyalakan Hanya Database & Redis:**
   ```bash
   docker compose --env-file .env -f infra/compose/docker-compose.dev.yml up -d db redis
   ```
@@ -106,11 +109,11 @@ Backend developer wajib menggunakan Docker untuk database PostgreSQL dan Redis a
   ```bash
   docker compose --env-file .env -f infra/compose/docker-compose.dev.yml logs --tail 50 -f db
   ```
-* **Jalankan Service via Terminal:** Jalankan `npm run dev` pada masing-masing folder microservices yang sedang dikembangkan untuk mendapatkan fitur *hot-reload*.
+* **Jalankan Service via Terminal:** Jalankan `npm run dev` pada masing-masing folder microservice yang sedang dikembangkan untuk mendapatkan fitur *hot-reload*.
 
 ---
 
-### 🗄️ D. Database Administrator / DBA (Ryan)
+### D. Database Administrator / DBA (Ryan)
 DBA menggunakan container `db` dan container alat migrasi `dbmate`:
 * **Menyalakan Database:**
   ```bash
@@ -118,23 +121,23 @@ DBA menggunakan container `db` dan container alat migrasi `dbmate`:
   ```
 * **Menjalankan Migrasi Lokal:**
   ```bash
-  docker compose --env-file .env -f infra/compose/docker-compose.dev.yml run --rm migrate up
+  docker compose --env-file .env -f infra/compose/docker-compose.dev.yml run --rm migrate --no-dump-schema up
   ```
 * **Memeriksa Status Migrasi:**
   ```bash
-  docker compose --env-file .env -f infra/compose/docker-compose.dev.yml run --rm migrate status
+  docker compose --env-file .env -f infra/compose/docker-compose.dev.yml run --rm migrate --no-dump-schema status
   ```
 
 ---
 
-### 🚀 E. DevOps Engineer & Admin (Aji)
-* **Menyalakan & Rebuild Seluruh Service Lokal:**
+### E. DevOps Engineer & Admin (Aji)
+* **Menyalakan & Rebuild Seluruh 6 Service Lokal:**
   ```bash
   docker compose --env-file .env -f infra/compose/docker-compose.dev.yml up -d --build
   ```
 * **Memantau Konsumsi Resource Kontainer:**
   ```bash
-  docker stats
+  docker stats --no-stream
   ```
 
 ---
@@ -144,35 +147,36 @@ DBA menggunakan container `db` dan container alat migrasi `dbmate`:
 ```mermaid
 flowchart LR
     A["Selesai Bekerja"] --> B{"Pilihan Pembersihan"}
-    B -->|Jeda Cepat| C["docker compose stop\n(Data & Container Tetap Ada)"]
-    B -->|Selesai Shift Harian| D["docker compose down\n(Container Hapus, Data DB Aman di Volume)"]
-    B -->|Reset Total / Corrupt| E["docker compose down -v\n(PERINGATAN: Seluruh Data DB Lenyap)"]
+    B -->|"Jeda Cepat"| C["docker compose stop\n(Data & Container Tetap Ada)"]
+    B -->|"Selesai Sesi Harian"| D["docker compose down\n(Container Hapus, Data DB Aman di Volume)"]
+    B -->|"Reset Total / Corrupt"| E["docker compose down -v\n(Seluruh Data DB Lokal Dihapus)"]
 ```
 
-### ⏸️ A. Jeda Sementara (*Stop*)
+### A. Jeda Sementara (*Stop*)
 Hanya menghentikan eksekusi kontainer tanpa menghapus alokasi jaringan dan kontainer. Boot selanjutnya berlangsung instan:
 ```bash
 docker compose --env-file .env -f infra/compose/docker-compose.dev.yml stop
 ```
 
-### 🛑 B. Matikan Standar (*Down*) — Paling Direkomendasikan
-Menghapus kontainer dan jaringan bridge, **tetapi volume database tetap aman tersimpan**. Gunakan ini setelah selesai sesi bekerja untuk mengembalikan RAM laptop:
+### B. Matikan Standar (*Down*) — Direkomendasikan
+Menghapus kontainer dan jaringan bridge, **tetapi volume database lokal tetap aman tersimpan**. Gunakan perintah ini setelah selesai bekerja untuk membebaskan RAM laptop:
 ```bash
 docker compose --env-file .env -f infra/compose/docker-compose.dev.yml down
 ```
 
-### ☢️ C. Reset Total / Cuci Gudang (*Down with Volumes*)
+### C. Reset Total (*Down with Volumes*)
 > [!CAUTION]
-> Perintah ini akan menghapus kontainer, jaringan, dan **SELURUH DATA POSTGRESQL DI DALAM VOLUME LOKAL SECARA PERMANEN**. Hanya gunakan perintah ini jika skema database lokal rusak fatal (*corrupt*):
+> Perintah ini menghapus kontainer, jaringan, dan **seluruh data PostgreSQL di dalam volume lokal secara permanen**. Hanya gunakan perintah ini di lingkungan lokal jika skema database lokal rusak (*corrupt*) dan jangan pernah jalankan pada VPS server:
 ```bash
 docker compose --env-file .env -f infra/compose/docker-compose.dev.yml down -v
 ```
 
-### 🧹 D. Pembersihan Storage Disk Laptop (*Prune*)
-Membersihkan sisa cache build dan kontainer tak terpakai untuk membebaskan ruang disk:
+### D. Pembersihan Storage Disk Laptop (*Prune*)
+Membersihkan sisa image tak terpakai dan build cache untuk membebaskan ruang disk lokal:
 ```bash
-docker system prune -f
+docker image prune -f
+docker builder prune -f
 ```
 
 ---
-*Dokumen ini disusun oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-051** (Minggu 5).*
+*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-051** (Minggu 5) dan pembaruan 6 microservice **MJ-127** (Minggu 9).*

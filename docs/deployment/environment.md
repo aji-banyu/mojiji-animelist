@@ -43,12 +43,13 @@ Seluruh nilai rahasia, koneksi database, dan domain publik wajib dipisahkan agar
 
 | Parameter Konfigurasi | Lingkungan Lokal (*Dev*) | Lingkungan Staging (*develop*) | Lingkungan Production (*main*) |
 | :--- | :--- | :--- | :--- |
-| **Lokasi Peladen** | Komputer / Laptop Pengembang | Host VPS Ubuntu (`/opt/mojiji/staging`) | Host VPS Ubuntu (`/opt/mojiji/production`) |
-| **Pemicu Rilis (CI/CD)** | Manual (`npm run dev` / Compose) | Otomatis saat PR di-merge ke `develop` | Otomatis saat PR di-merge ke `main` |
+| **Lokasi Peladen** | Komputer / Laptop Pengembang | Host VPS Ubuntu (`/home/aji/mojiji-staging`) | Host VPS Ubuntu (`/home/aji/mojiji-production`) |
+| **Pemicu Rilis (CI/CD)** | Manual (`npm run dev` / Compose) | Otomatis saat PR di-merge ke `develop` | Otomatis saat PR di-merge ke `main` (atau `workflow_dispatch`) |
 | **Alamat URL Publik** | `http://localhost:3000` | `https://staging.mojiji.web.id` | `https://mojiji.web.id` |
-| **Database PostgreSQL** | Kontainer Docker Lokal (`postgres:16`) | Supabase Project 1 (`mojiji-staging`) | Supabase Project 2 (`mojiji-production`) |
-| **Cache & Session (Redis)** | Kontainer Docker Lokal (`redis:7`) | Upstash Cloud (`mojiji_staging:`) | Upstash Cloud (`mojiji_prod:`) |
-| **Nama Cookie Sesi** | `mojiji_dev_session` | `mojiji_session` | `mojiji_session` |
+| **Port Internal Backend** | `4000–4005` | `4000–4005` | `5000–5005` |
+| **Database PostgreSQL** | Kontainer Docker Lokal (`postgres:15-alpine`) | Supabase Project 1 (`mojiji-staging`) | Supabase Project 2 (`mojiji-production`) |
+| **Cache & Session (Redis)** | Kontainer Docker Lokal (`redis:7-alpine`) | Upstash Cloud (`mojiji_staging:`) | Upstash Cloud (`mojiji_prod:`) |
+| **Nama Cookie Sesi** | `mojiji_session` | `mojiji_session` | `mj_session` |
 | **Logging Level** | `debug` (verbose di terminal) | `info` (tercatat di Docker logs) | `warn` / `error` (tercatat di Docker logs) |
 
 > [!NOTE]
@@ -63,40 +64,46 @@ Seluruh repositori wajib memiliki berkas `.env.example` di tingkat *root* dan su
 ```ini
 # ==============================================================================
 # Mojiji AnimeList - Environment Variable Template (.env.example)
-# DILARANG MENYIMPAN NILAI RAHASIA / KREDENSIAL ASLI DI BERKAS INI!
+# DILARANG MENYIMPAN NILAI RAHASIA / KREDENSIAL ASLI DI BERKAS INI
 # ==============================================================================
 
-# Identitas Lingkungan (development | staging | production)
-APP_ENV=development
-NODE_ENV=development
+# Identitas Lingkungan (local | staging | production)
+APP_ENV=local
 
-# Port Microservices (Internal)
+# Kredensial Database Postgres (Docker Lokal)
+DB_USER=postgres
+DB_PASSWORD=postgres
+DB_NAME=mojiji
+DATABASE_URL=postgres://postgres:postgres@db:5432/mojiji?sslmode=disable
+
+# Cache / Redis
+REDIS_URL=redis://redis:6379
+REDIS_KEY_PREFIX=mojiji_local:
+
+# Integrasi Eksternal API Katalog Anime (Tenrai API v1)
+TENRAI_BASE_URL=https://api.tenrai.org/v1
+
+# Keamanan Sesi & Komunikasi Internal
+JWT_SECRET=ganti_dengan_rahasia_lokal_anda
+COOKIE_NAME=mojiji_session
+INTERNAL_KEY=ganti_dengan_kunci_internal_rahasia
+
+# Port 6 Microservices (Internal)
 PORT_GATEWAY=4000
 PORT_USER=4001
 PORT_CATALOG=4002
 PORT_TRACKER=4003
+PORT_INTERACTION=4004
+PORT_NOTIFICATION=4005
 
-# URL Layanan Database PostgreSQL (Multi-Schema)
-# Format: postgresql://[user]:[password]@[host]:[port]/[database]—sslmode=require
-DATABASE_URL=postgresql://postgres:password@localhost:5432/mojiji_dev
-
-# URL Cache & Penyimpanan Sesi Redis (Upstash Serverless)
-# Format: rediss://default:[password]@[endpoint]:[port]
-REDIS_URL=redis://localhost:6379
-REDIS_KEY_PREFIX=mojiji_dev:
-
-# Integrasi Eksternal API Katalog Anime (Tenrai Provider)
-TENRAI_BASE_URL=https://api.tenrai.org/v1
-
-# Keamanan Sesi & Kunci Kriptografi
-# Hasilkan kunci aman dengan: openssl rand -hex 32
-JWT_SECRET=rahasia_jwt_wajib_diubah_pada_lingkungan_live
-INTERNAL_KEY=kunci_autentikasi_internal_antar_layanan_microservices
-COOKIE_NAME=mojiji_session
-
-# Alokasi Maksimal Memori Node.js Runtime (V8 Heap Limit)
-NODE_OPTIONS="--max-old-space-size=64"
+# Web Push Notifications (VAPID - Kosongkan di lokal jika tidak menguji push sungguhan)
+VAPID_PUBLIC_KEY=
+VAPID_PRIVATE_KEY=
+VAPID_SUBJECT=mailto:admin@mojiji.web.id
+NEXT_PUBLIC_VAPID_PUBLIC_KEY=
 ```
+
+*Catatan:* Untuk template variabel server Staging dan Production (termasuk pemetaan port `5000–5005`), rujuk berkas `.env.server.example` di root repositori.
 
 ---
 
@@ -107,34 +114,28 @@ Untuk menjamin keamanan kredensial dan mencegah kebocoran data (*credential leak
 ```mermaid
 flowchart TD
     A["Sumber Nilai Rahasia"] --> B["1. Komputer Lokal: .env (Masuk .gitignore)"]
-    A --> C["2. GitHub Actions: Repository Secrets (Enkripsi Asimetris)"]
-    A --> D["3. Server VPS: /opt/mojiji/*/.env (Hak Akses chmod 600)"]
+    A --> C["2. GitHub Actions: Repository Secrets (Terenkripsi)"]
+    A --> D["3. Server VPS: /home/aji/mojiji-*/.env (Hak Akses chmod 600)"]
     
     B --> E["Dilarang Keras Commit ke Git Repo"]
     C --> F["Diinjeksi saat Pipeline Build / Deploy SSH"]
-    D --> G["Hanya User 'deploy' dan root yang Dapat Membaca"]
+    D --> G["Hanya User 'aji' dan root yang Dapat Membaca"]
 ```
 
 ### A. Aturan Ketat Repositori Git
-* **Pantangan Mutlak:** Dilarang keras menaruh kata sandi, URL database asli, kunci JWT, atau private key SSH di dalam file kode (`.js`, `.yml`, `.json`, dll.).
-* **Proteksi `.gitignore`:** Berkas `.env`, `.env.local`, `.env.*.local`, serta berkas kunci `.pem` / `.key` wajib terdaftar di `.gitignore`.
+* **Pantangan Mutlak:** Dilarang keras menaruh kata sandi, URL database asli, kunci JWT, kunci privat VAPID, atau private key SSH di dalam file kode (`.js`, `.yml`, `.json`, `.md`).
+* **Proteksi `.gitignore`:** Berkas `.env`, `.env.*` (kecuali `.env.example` dan `.env.server.example`), serta berkas kunci `.pem` / `.key` wajib terdaftar di `.gitignore`.
 
 ### B. Penyimpanan Rahasia di GitHub Secrets
-Rahasia yang dibutuhkan saat proses CI/CD disimpan di panel **GitHub Repository Settings > Secrets and variables > Actions**:
-1. `HOST_VPS`: Alamat IP Publik peladen VPS Ubuntu.
-2. `USERNAME_VPS`: Akun pengguna server (`deploy`).
-3. `SSH_PRIVATE_KEY`: Kunci privat SSH (Ed25519) untuk otentikasi aman tanpa kata sandi.
-4. `STAGING_DATABASE_URL`: Connection string PostgreSQL Supabase Staging.
-5. `STAGING_REDIS_URL`: Connection string Upstash Redis Staging.
-6. `STAGING_JWT_SECRET`: Token enkripsi JWT Staging.
+Rahasia untuk akses VPS (`HOST_VPS`, `USERNAME_VPS`, `PORT_VPS`, `SSH_PRIVATE_KEY`), Staging (`STAGING_DATABASE_URL`, `STAGING_REDIS_URL`, `STAGING_JWT_SECRET`, `INTERNAL_KEY`, `STAGING_VAPID_*`), dan Production (`PROD_DATABASE_URL`, `PROD_REDIS_URL`, `PROD_JWT_SECRET`, `PROD_INTERNAL_KEY`, `PROD_VAPID_*`) dikelola di panel **GitHub Repository Settings > Secrets and variables > Actions**. Inventaris lengkap beserta prosedur rotasi kunci VAPID didokumentasikan pada [`secrets.md`](secrets.md).
 
 ### C. Keamanan Berkas di Peladen VPS Host
-Di peladen VPS, berkas konfigurasi disimpan pada direktori terlindungi dengan hak akses terbatas:
+Di peladen VPS, berkas konfigurasi disimpan pada direktori terlindungi dengan hak akses terbatas yang ditegakkan otomatis oleh pipeline deploy:
 ```bash
-# Mengunci izin berkas agar hanya bisa dibaca oleh user deploy
-chmod 600 /opt/mojiji/staging/.env
-chmod 600 /opt/mojiji/production/.env
+# Mengunci izin berkas agar hanya bisa dibaca oleh pemilik akun (aji)
+chmod 600 /home/aji/mojiji-staging/.env
+chmod 600 /home/aji/mojiji-production/.env
 ```
 
 ---
-*Dokumen ini disusun oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-035** (Minggu 4).*
+*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-035** (Minggu 4) dan pembaruan arsitektur 6 layanan Sprint 2.*

@@ -32,20 +32,24 @@ flowchart TD
         ROUTER{"Evaluasi Jalur Path URL"}
     end
 
-    subgraph BACKEND_NETWORK ["Jaringan Internal Docker (mojiji_internal)"]
-        GATEWAY["mojiji_gateway_server (:4000)"]
-        STATIC["File Statis Hasil Ekspor Next.js (/srv)"]
+    subgraph BACKEND_NETWORK ["Jaringan Internal Docker (compose_default)"]
+        GATEWAY_STG["mojiji_gateway_server_staging (:4000)"]
+        GATEWAY_PRD["mojiji_gateway_server_production (:5000)"]
+        STATIC_STG["File Statis Staging (/srv)"]
+        STATIC_PRD["File Statis Production (/srv/production)"]
     end
 
-    WebUser -->|HTTPS staging.mojiji.web.id| EDGE_ROUTER
-    ApiUser -->|HTTPS mojiji.web.id/api/*| EDGE_ROUTER
-    EDGE_ROUTER -->|Teruskan Traffic Domain ke VPS| TLS
+    WebUser -->|"HTTPS staging.mojiji.web.id"| EDGE_ROUTER
+    ApiUser -->|"HTTPS mojiji.web.id/api/*"| EDGE_ROUTER
+    EDGE_ROUTER -->|"Teruskan Traffic Domain ke VPS"| TLS
     
-    WebUser -.->|Akses Langsung http://31.59.119.246| IP_BLOCK
+    WebUser -.->|"Akses Langsung http://31.59.119.246"| IP_BLOCK
     
     TLS --> GZIP --> ROUTER
-    ROUTER -->|Jika Awalan /api/*| GATEWAY
-    ROUTER -->|Jalur Lainnya (/*)| STATIC
+    ROUTER -->|"Staging /api/*"| GATEWAY_STG
+    ROUTER -->|"Staging /*"| STATIC_STG
+    ROUTER -->|"Production /api/*"| GATEWAY_PRD
+    ROUTER -->|"Production /*"| STATIC_PRD
 
     style PROVIDER_EDGE fill:#fff3cd,stroke:#ffc107,color:#856404
     style CADDY_EDGE fill:#e8f4f8,stroke:#17a2b8,color:#0c5460
@@ -84,19 +88,30 @@ Konfigurasi peladen web Caddy dipisahkan ke dalam direktori independen di `infra
 
 ```caddy
 # ==============================================================================
-# Mojiji AnimeList - Konfigurasi Reverse Proxy Caddy
+# Mojiji AnimeList - Caddy Reverse Proxy & Static File Server Configuration
+# Lingkungan: Dual-Environment (Staging & Production)
 # ==============================================================================
 
-# 1. Lingkungan Staging
+# 1. Lingkungan Staging (staging.mojiji.web.id)
 staging.mojiji.web.id {
-    encode gzip
+    encode gzip zstd
 
-    # Meneruskan lalu lintas API ke kontainer API Gateway
-    handle /api/* {
-        reverse_proxy api-gateway:4000
+    # Header Keamanan (Hardening MJ-162)
+    header {
+        -Server
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
     }
 
-    # Menyajikan file statis Next.js hasil ekspor
+    # Penerusan request API ke Staging API Gateway (Port 4000)
+    handle /api/* {
+        reverse_proxy mojiji_gateway_server_staging:4000 api-gateway:4000
+    }
+
+    # Penyajian berkas statis frontend Next.js ekspor staging (/srv)
     handle {
         root * /srv
         try_files {path} {path}/index.html /index.html
@@ -104,18 +119,28 @@ staging.mojiji.web.id {
     }
 }
 
-# 2. Lingkungan Production (Milestone UTS Minggu 8)
+# 2. Lingkungan Production (mojiji.web.id)
 mojiji.web.id {
-    encode gzip
+    encode gzip zstd
 
-    # Meneruskan lalu lintas API ke API Gateway Production
-    handle /api/* {
-        reverse_proxy api-gateway:4000
+    # Header Keamanan (Hardening MJ-162)
+    header {
+        -Server
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
     }
 
-    # Menyajikan file statis Next.js rilis produksi
+    # Penerusan request API ke Production API Gateway (Port 5000)
+    handle /api/* {
+        reverse_proxy mojiji_gateway_server_production:5000
+    }
+
+    # Penyajian berkas statis frontend Next.js ekspor produksi (/srv/production)
     handle {
-        root * /srv/production/web
+        root * /srv/production
         try_files {path} {path}/index.html /index.html
         file_server
     }
@@ -166,15 +191,18 @@ Verifikasi keberhasilan penerbitan sertifikat SSL melalui terminal:
 curl -I https://staging.mojiji.web.id/api/health
 ```
 
-**Bukti Respons Valid:**
+**Bukti Respons Valid (Pasca-Hardening `MJ-162`):**
 ```text
 HTTP/1.1 200 OK
 Alt-Svc: h3=":443"; ma=2592000
-Server: Caddy
-Date: Wed, 04 Nov 2026 00:00:00 GMT
+Permissions-Policy: camera=(), microphone=(), geolocation=()
+Referrer-Policy: strict-origin-when-cross-origin
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
 ```
-* Ikon gembok hijau (*Connection is secure*) aktif di peramban.
-* Pengalihan otomatis HTTP (Port 80) ke HTTPS (Port 443) bekerja secara transparan.
+* Header fingerprint `Server` dihapus secara eksplisit (`-Server`).
+* Pengalihan otomatis HTTP (Port 80) ke HTTPS (Port 443) dan dukungan HTTP/3 bekerja transparan di kedua domain.
 
 ---
-*Dokumen ini disusun oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-054** (Minggu 5).*
+*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-054** (Minggu 5) dan pembaruan hardening **MJ-162** (Minggu 11).*
