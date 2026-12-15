@@ -44,8 +44,9 @@ function requireAuth(req, res, next) {
   const internalKey = req.headers["x-internal-key"];
   const expectedKey = process.env.INTERNAL_KEY;
 
-  // Hanya izinkan header gateway jika internal key cocok (atau jika internal key belum diset)
-  if (gatewayUserId && (!expectedKey || internalKey === expectedKey)) {
+  // Hanya izinkan header gateway jika internal key cocok (fail-closed wajib ada di production)
+  const isProd = process.env.APP_ENV === "production";
+  if (gatewayUserId && ((!expectedKey && !isProd) || (expectedKey && internalKey === expectedKey))) {
     req.user = {
       id: gatewayUserId,
       username: req.headers["x-user-name"] || null,

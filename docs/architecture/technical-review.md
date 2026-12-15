@@ -6,9 +6,9 @@ tags: [backend, architecture, technical-review, security, microservices, sprint-
 
 # Technical Review Kode Backend Lintas Service (MJ-153)
 
-* **Tiket:** `MJ-153` — Technical Review Kode Backend Lintas Service (Minggu 11)
+* **Tiket:** `MJ-153` — Technical Review Kode Backend Lintas Service (diperbarui pasca hardening `MJ-171` & `MJ-173`)
 * **PIC / Role:** Syafii (Backend)
-* **Tanggal Review:** 9 Desember 2026
+* **Tanggal Review:** 9 Desember 2026 *(Pembaruan terakhir: 15 Desember 2026)*
 * **Prasyarat:** `MJ-137` (Pengiriman notifikasi terjadwal — Done)
 * **Cakupan Audit:** Seluruh 6 layanan backend pada monorepo `services/`:
   1. `api-gateway` (`:4000`)
@@ -71,34 +71,36 @@ Seluruh temuan penting berikut telah langsung diperbaiki tanpa mengubah kontrak 
 
 ---
 
-## 4. Temuan Minor (Non-Blocker) & Catatan Backlog
+## 4. Penyempurnaan Lanjutan (`MJ-171` & `MJ-173`) serta Catatan Backlog
 
-Temuan berikut tidak menghambat Release Candidate Sprint 2 dan dicatat sebagai rekomendasi peningkatan pasca-Sprint 2:
+Temuan minor yang tercatat pada review awal telah ditindaklanjuti pada tiket hardening pra-produksi (`MJ-171` & `MJ-173`):
 
-1. **In-Memory Fallback pada `interaction-service` (`commentController.js`):**
-   * Terdapat fallback `inMemoryComments` saat PostgreSQL lokal `ECONNREFUSED`. Di Staging dan Production koneksi Supabase selalu aktif sehingga cabang ini tidak terpicu, namun untuk hardening lanjutan disarankan membatasi fallback hanya ketika `APP_ENV === "development"`.
-2. **Perilaku *Fail-Open* `INTERNAL_KEY` Saat Kosong:**
-   * Middleware `verifyInternalAccess` / `verifyInternalKey` melewati pengecekan bila `process.env.INTERNAL_KEY` tidak diset demi kemudahan pengujian lokal. Pastikan `INTERNAL_KEY` selalu terisi di `.env` Staging & Production (selaras dengan audit DevOps `MJ-162` pada `docs/deployment/audit-keamanan.md`).
-3. **Konsistensi Guard `require.main === module` pada Entrypoint Sprint 1:**
-   * `api-gateway`, `interaction-service`, dan `notification-service` sudah membungkus `app.listen(...)` dengan `if (require.main === module)`, sedangkan `user-service`, `catalog-service`, dan `tracker-service` masih memanggil `app.listen` di level modul. Tidak berdampak pada runtime Docker maupun unit test saat ini, dapat diseragamkan pada iterasi refactor berikutnya.
-4. **TLS Verification pada Koneksi Redis (`catalog-service/src/config/redis.js`):**
-   * Opsi `tls: { rejectUnauthorized: false }` dipakai untuk skema `rediss://` demi kompatibilitas sertifikat cloud. Dapat diperketat menjadi verifikasi CA penuh setelah verifikasi sertifikat Upstash pada lingkungan produksi.
+1. **In-Memory Fallback pada `interaction-service` (`commentController.js`) — SELESAI (`MJ-171`):**
+   * Fallback `inMemoryComments` kini dibatasi hanya untuk lingkungan lokal/development (`APP_ENV !== "staging" && APP_ENV !== "production"`), sehingga gangguan database di staging/production tidak pernah menulis ke memori sementara.
+2. **Kebijakan Fail-Closed `INTERNAL_KEY` di Production — SELESAI (`MJ-173`):**
+   * Seluruh middleware internal (`catalog`, `tracker`, `interaction`, `notification`) dan jalur header gateway `user-service` kini menolak permintaan (`500`/`401`) secara *fail-closed* bila `INTERNAL_KEY` kosong saat `APP_ENV=production`, sambil mencetak peringatan satu kali di `staging` dan tetap ramah pengujian lokal.
+3. **Normalisasi Email Case-Insensitive & Keseragaman Health Route — SELESAI (`MJ-173`):**
+   * `user-service` menormalisasi email ke huruf kecil saat validasi serta mencocokkan dengan `LOWER(email) = LOWER($1)`.
+   * Rute health diseragamkan lintas service dengan penambahan `GET /api/catalog/health` (menutup observasi QA `OBS-RC-01`), `GET /api/auth/health`, dan `GET /api/users/health`.
+4. **Catatan Backlog Non-Blocker:**
+   * Konsistensi guard `if (require.main === module)` pada entrypoint Sprint 1 (`user-service`, `catalog-service`, `tracker-service`).
+   * Pengetatan verifikasi sertifikat CA penuh pada koneksi TLS Redis (`catalog-service/src/config/redis.js`) setelah verifikasi sertifikat produksi Upstash.
 
 ---
 
 ## 5. Hasil Verifikasi Unit & Integrasi Lintas Service
 
-Seluruh 6 paket test backend dijalankan ulang setelah seluruh perbaikan `TR-01` s.d. `TR-05` diterapkan:
+Seluruh 6 paket test backend dijalankan ulang setelah seluruh perbaikan `MJ-153`, `MJ-154`, `MJ-171`, dan `MJ-173`:
 
 | Service | Perintah Uji | Hasil |
 | :--- | :--- | :---: |
 | `services/api-gateway` | `npm test` (`tests/gateway.test.js`) | **6/6 PASS** |
-| `services/user-service` | `npm test` (`tests/user.test.js`) | **6/6 PASS** |
-| `services/catalog-service` | `npm test` (`tests/catalog.test.js`) | **4/4 PASS** |
+| `services/user-service` | `npm test` (`tests/user.test.js`) | **7/7 PASS** |
+| `services/catalog-service` | `npm test` (`tests/catalog.test.js`) | **5/5 PASS** |
 | `services/tracker-service` | `npm test` (`tests/tracker.test.js`) | **8/8 PASS** |
 | `services/interaction-service` | `npm test` (`tests/comment.test.js`) | **18/18 PASS** |
-| `services/notification-service` | `npm test` (`tests/notification.test.js`) | **13/13 PASS** |
-| **Total Backend** | **6 Microservices** | **55/55 PASS (100%)** |
+| `services/notification-service` | `npm test` (`notification.test.js` + `reminder-e2e.test.js`) | **20/20 PASS** |
+| **Total Backend** | **6 Microservices (Unit, Integrasi, & E2E Web Push)** | **64/64 PASS (100%)** |
 
 ---
 

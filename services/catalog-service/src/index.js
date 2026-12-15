@@ -28,6 +28,7 @@ const healthHandler = (req, res) => {
 
 app.get("/health", healthHandler);
 app.get("/api/health", healthHandler);
+app.get("/api/catalog/health", healthHandler);
 
 // Rute Publik (diteruskan oleh API Gateway)
 app.use("/api/catalog", catalogRoutes);

@@ -12,7 +12,8 @@ const registerSchema = z.object({
     .string({ required_error: "Email wajib diisi" })
     .trim()
     .email("Format email tidak valid")
-    .max(255, "Email maksimal terdiri dari 255 karakter"),
+    .max(255, "Email maksimal terdiri dari 255 karakter")
+    .transform((val) => val.toLowerCase()),
   password: z
     .string({ required_error: "Password wajib diisi" })
     .min(8, "Password minimal terdiri dari 8 karakter"),
@@ -23,7 +24,8 @@ const loginSchema = z.object({
   email: z
     .string({ required_error: "Email wajib diisi" })
     .trim()
-    .email("Format email tidak valid"),
+    .email("Format email tidak valid")
+    .transform((val) => val.toLowerCase()),
   password: z
     .string({ required_error: "Password wajib diisi" })
     .min(1, "Password tidak boleh kosong"),

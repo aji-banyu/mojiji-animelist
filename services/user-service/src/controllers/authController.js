@@ -10,11 +10,11 @@ async function register(req, res) {
   try {
     const { username, email, password } = req.validatedData || req.body;
 
-    // Periksa apakah email atau username sudah terdaftar
+    // Periksa apakah email (case-insensitive) atau username sudah terdaftar
     const existingCheckQuery = `
       SELECT id, username, email 
       FROM user_service.users 
-      WHERE email = $1 OR username = $2
+      WHERE LOWER(email) = LOWER($1) OR username = $2
       LIMIT 1;
     `;
     const existingResult = await pool.query(existingCheckQuery, [email, username]);
@@ -94,11 +94,11 @@ async function login(req, res) {
   try {
     const { email, password } = req.validatedData || req.body;
 
-    // Cari user berdasarkan email
+    // Cari user berdasarkan email (case-insensitive)
     const findUserQuery = `
       SELECT id, username, email, password_hash
       FROM user_service.users
-      WHERE email = $1
+      WHERE LOWER(email) = LOWER($1)
       LIMIT 1;
     `;
     const userResult = await pool.query(findUserQuery, [email]);

@@ -127,7 +127,40 @@ async function runTests() {
     assert.strictEqual(resMe.body.data.password_hash, undefined);
     console.log("  [PASS] 6. getCurrentUser() mengembalikan profil aman tanpa password_hash");
 
-    console.log("\n[SUCCESS] Semua 6 pengujian unit User Service berhasil 100%!\n");
+    // 7. Normalisasi email case-insensitive & fail-closed INTERNAL_KEY di production (MJ-173)
+    const reqMixedReg = {
+      body: { username: "budi_dev", email: "  Budi.Dev@Example.COM  ", password: "password123" },
+    };
+    let nextMixedReg = false;
+    validateRegister(reqMixedReg, createMockRes(), () => { nextMixedReg = true; });
+    assert.strictEqual(nextMixedReg, true);
+    assert.strictEqual(reqMixedReg.validatedData.email, "budi.dev@example.com");
+
+    const reqMixedLogin = {
+      body: { email: "  Budi.Dev@Example.COM  ", password: "password123" },
+    };
+    let nextMixedLogin = false;
+    validateLogin(reqMixedLogin, createMockRes(), () => { nextMixedLogin = true; });
+    assert.strictEqual(nextMixedLogin, true);
+    assert.strictEqual(reqMixedLogin.validatedData.email, "budi.dev@example.com");
+
+    const prevAppEnv = process.env.APP_ENV;
+    process.env.APP_ENV = "production";
+    process.env.INTERNAL_KEY = "";
+    const resFailClosed = createMockRes();
+    let nextFailClosed = false;
+    requireAuth(
+      { cookies: {}, headers: { "x-user-id": "u-1" } },
+      resFailClosed,
+      () => { nextFailClosed = true; }
+    );
+    assert.strictEqual(nextFailClosed, false);
+    assert.strictEqual(resFailClosed.statusCode, 401);
+    if (prevAppEnv === undefined) delete process.env.APP_ENV;
+    else process.env.APP_ENV = prevAppEnv;
+    console.log("  [PASS] 7. Email dinormalisasi lowercase & fail-closed INTERNAL_KEY aktif di production");
+
+    console.log("\n[SUCCESS] Semua 7 pengujian unit User Service berhasil 100%!\n");
   } catch (err) {
     console.error("\n[FAIL] Pengujian User Service gagal:", err);
     process.exitCode = 1;
