@@ -103,7 +103,21 @@ function runTests() {
     assert.strictEqual(nextOk, true);
     console.log("  [PASS] 4. verifyInternalKey() memblokir kunci salah (403) & meloloskan kunci valid");
 
-    console.log("\n[SUCCESS] Semua 4 pengujian unit Catalog Service berhasil 100%!\n");
+    // 5. verifyInternalKey fail-closed (500) jika INTERNAL_KEY kosong pada APP_ENV=production (MJ-173)
+    const prevAppEnv = process.env.APP_ENV;
+    process.env.APP_ENV = "production";
+    process.env.INTERNAL_KEY = "";
+    const resProdMissing = createMockRes();
+    let nextProdMissing = false;
+    verifyInternalKey({ headers: {} }, resProdMissing, () => { nextProdMissing = true; });
+    assert.strictEqual(nextProdMissing, false);
+    assert.strictEqual(resProdMissing.statusCode, 500);
+    assert.strictEqual(resProdMissing.body.error.code, "INTERNAL_SERVER_ERROR");
+    if (prevAppEnv === undefined) delete process.env.APP_ENV;
+    else process.env.APP_ENV = prevAppEnv;
+    console.log("  [PASS] 5. verifyInternalKey() menerapkan fail-closed (500) saat INTERNAL_KEY kosong di production");
+
+    console.log("\n[SUCCESS] Semua 5 pengujian unit Catalog Service berhasil 100%!\n");
   } catch (err) {
     console.error("\n[FAIL] Pengujian Catalog Service gagal:", err);
     process.exitCode = 1;

@@ -122,7 +122,7 @@ Aturan Response Error:
 Base URL:
 * Melalui API Gateway (Rute Publik): `http://localhost:4000/api/auth` & `http://localhost:4000/api/users`
 * Direct Service (Lokal Development): `http://localhost:4001`
-* Staging / Production: `https://staging.<domain>/api/*` / `https://<domain>/api/*`
+* Staging / Production: `https://staging.mojiji.web.id/api/*` / `https://mojiji.web.id/api/*`
 
 ### 2.1 POST /api/auth/register
 
@@ -135,10 +135,10 @@ Base URL:
 | `Content-Type` | `application/json` | Wajib |
 
 #### Request Body Schema (JSON)
-| Field | Tipe | Wajib— | Aturan Validasi |
+| Field | Tipe | Wajib? | Aturan Validasi |
 | :--- | :--- | :--- | :--- |
 | `username` | `string` | Ya | 3–50 karakter, alfanumerik dan underscore |
-| `email` | `string` | Ya | Format email valid, maksimal 255 karakter |
+| `email` | `string` | Ya | Format email valid, maksimal 255 karakter (dinormalisasi ke huruf kecil / *case-insensitive*) |
 | `password` | `string` | Ya | Minimal 8 karakter (sesuai AC US-007) |
 
 Contoh Request:
@@ -199,9 +199,9 @@ Contoh Request:
 * **Proteksi:** Rate limited maksimal 15 percobaan per 15 menit per IP.
 
 #### Request Body Schema (JSON)
-| Field | Tipe | Wajib— | Aturan Validasi |
+| Field | Tipe | Wajib? | Aturan Validasi |
 | :--- | :--- | :--- | :--- |
-| `email` | `string` | Ya | Format email valid |
+| `email` | `string` | Ya | Format email valid (dinormalisasi ke huruf kecil / *case-insensitive*) |
 | `password` | `string` | Ya | Minimal 1 karakter |
 
 Contoh Request:
@@ -313,13 +313,13 @@ Base URL:
 * **TTL:** Search = 1 jam (3600s), Detail = 24 jam (86400s), Backup Stale = 7 hari.
 * **Throttling:** Dibatasi maksimal 4 permintaan per detik ke Tenrai API.
 
-### 3.1 GET /api/catalog/search—type=anime&q=naruto
+### 3.1 GET /api/catalog/search?type=anime&q=naruto
 
 * **Tujuan:** Mencari anime atau manga berdasarkan kata kunci.
 * **Autentikasi:** Publik.
 
 #### Query Parameters
-| Parameter | Tipe | Wajib— | Keterangan |
+| Parameter | Tipe | Wajib? | Keterangan |
 | :--- | :--- | :--- | :--- |
 | `type` | `string` | Ya | `anime` atau `manga` |
 | `q` | `string` | Ya | Kata kunci pencarian (minimal 1 karakter) |
@@ -384,7 +384,7 @@ Base URL:
 * **Autentikasi:** Publik.
 
 #### Path Parameters
-| Parameter | Tipe | Wajib— | Keterangan |
+| Parameter | Tipe | Wajib? | Keterangan |
 | :--- | :--- | :--- | :--- |
 | `type` | `string` | Ya | `anime` atau `manga` |
 | `malId` | `integer` | Ya | Bilangan bulat positif |
@@ -434,17 +434,17 @@ Base URL:
 Base URL:
 * Melalui API Gateway: `http://localhost:4000/api/tracker`
 * Direct Service: `http://localhost:4003/api/tracker`
-* Staging / Production: `https://staging.<domain>/api/tracker` / `https://<domain>/api/tracker`
+* Staging / Production: `https://staging.mojiji.web.id/api/tracker` / `https://mojiji.web.id/api/tracker`
 
 Pemberlakuan Keamanan: Seluruh endpoint pelacakan wajib membawa cookie sesi `mojiji_session` atau header `Authorization: Bearer <token>`. Gateway memverifikasi sesi dan menyuntikkan header `X-User-Id` ke Tracker Service.
 
-### 4.1 GET /api/tracker—status=watching
+### 4.1 GET /api/tracker?status=watching
 
 * **Tujuan:** Mengambil daftar anime/manga yang dilacak pengguna (dapat disaring berdasarkan status).
 * **Autentikasi:** Wajib.
 
 #### Query Parameters
-| Parameter | Tipe | Wajib— | Keterangan |
+| Parameter | Tipe | Wajib? | Keterangan |
 | :--- | :--- | :--- | :--- |
 | `status` | `string` | Tidak | Pilihan: `plan`, `watching`, `reading`, `completed`, `on_hold`, `dropped` |
 
@@ -503,7 +503,7 @@ Pemberlakuan Keamanan: Seluruh endpoint pelacakan wajib membawa cookie sesi `moj
 * **Autentikasi:** Wajib.
 
 #### Request Body Schema (JSON)
-| Field | Tipe | Wajib— | Keterangan |
+| Field | Tipe | Wajib? | Keterangan |
 | :--- | :--- | :--- | :--- |
 | `mediaType` / `type` | `string` | Ya | `anime` atau `manga` |
 | `malId` / `mal_id` | `integer` | Ya | MAL ID bilangan bulat positif |
@@ -564,12 +564,12 @@ Contoh Request:
 * **Autentikasi:** Wajib.
 
 #### Path Parameters
-| Parameter | Tipe | Wajib— | Keterangan |
+| Parameter | Tipe | Wajib? | Keterangan |
 | :--- | :--- | :--- | :--- |
 | `id` | `string` | Ya | UUID item tracker |
 
 #### Request Body Schema (JSON)
-| Field | Tipe | Wajib— | Keterangan |
+| Field | Tipe | Wajib? | Keterangan |
 | :--- | :--- | :--- | :--- |
 | `status` | `string` | Ya | `plan`, `watching`, `reading`, `completed`, `on_hold`, `dropped` |
 
@@ -612,7 +612,7 @@ Contoh Request:
 * **Autentikasi:** Wajib.
 
 #### Path Parameters
-| Parameter | Tipe | Wajib— | Keterangan |
+| Parameter | Tipe | Wajib? | Keterangan |
 | :--- | :--- | :--- | :--- |
 | `id` | `string` | Ya | UUID item tracker |
 
@@ -665,7 +665,7 @@ Contoh Request:
 * **Autentikasi:** Wajib.
 
 #### Path Parameters
-| Parameter | Tipe | Wajib— | Keterangan |
+| Parameter | Tipe | Wajib? | Keterangan |
 | :--- | :--- | :--- | :--- |
 | `id` | `string` | Ya | UUID item tracker |
 
@@ -691,28 +691,36 @@ Contoh Request:
 }
 ```
 
+#### Endpoint Health Lintas Service (Publik via API Gateway)
+* `GET /api/health` → API Gateway (`api-gateway`)
+* `GET /api/auth/health` & `GET /api/users/health` → User Service (`user-service`)
+* `GET /api/catalog/health` → Catalog Service (`catalog-service`)
+* `GET /api/comments/health` → Interaction Service (`interaction-service`, detail di [interaction.md](./interaction.md))
+* `GET /api/notifications/health` → Notification Service (`notification-service`, detail di [notification.md](./notification.md))
+
 ---
 
 ## 5. Ringkasan Pengamanan dan Arsitektur
 
-Dokumentasi audit keamanan lengkap tersedia pada [docs/api/keamanan.md](file:///s:/kuliah/mojiji-animelist/docs/api/keamanan.md). Poin-poin utama:
+Dokumentasi audit keamanan lengkap tersedia pada [keamanan.md](./keamanan.md). Poin-poin utama:
 1. **Header Anti-Spoofing:** Klien eksternal tidak dapat menyuntikkan `X-User-Id` palsu; Gateway memfilter semua header identitas sebelum meneruskan request ke microservices.
-2. **Kunci Internal Antar-Layanan:** Seluruh komunikasi privat dilindungi header `X-Internal-Key` (`process.env.INTERNAL_KEY`).
-3. **Cookie Sesi Aman:** Menggunakan `HttpOnly`, `SameSite=Lax`, dan `Secure` pada koneksi produksi HTTPS.
-4. **Rate Limiting:** Proteksi login aktif (15x percobaan per 15 menit per IP).
-5. **Bidirectional Status Adapter:** Tracker Service secara otomatis menyinkronkan format status API Contract (`plan`, `watching`, `reading`, `completed`, `on_hold`, `dropped`) dengan PostgreSQL Check Constraint (`PLAN_TO_WATCH`, `WATCHING`, `COMPLETED`, `DROPPED`, `PAUSED`).
+2. **Kunci Internal Antar-Layanan:** Seluruh komunikasi privat dilindungi header `X-Internal-Key` (`process.env.INTERNAL_KEY`, bersifat *fail-closed* pada lingkungan `production`).
+3. **Cookie Sesi Aman:** Menggunakan `HttpOnly`, `SameSite=Lax`, dan `Secure` pada koneksi HTTPS (`staging`/`production`).
+4. **Rate Limiting & Normalisasi Email:** Proteksi login aktif (15 percobaan per 15 menit per IP) dan email dinormalisasi ke huruf kecil (*case-insensitive*) saat registrasi maupun login.
+5. **Status Tracker Canonical Lowercase:** Sejak Migrasi `005` (`PR #396` & `PR #397`), PostgreSQL menyimpan nilai status canonical lowercase (`plan`, `watching`, `reading`, `completed`, `on_hold`, `dropped`) dengan adapter kompatibilitas untuk data legacy.
 
 ---
 
 ## 6. Koleksi Postman & Panduan Pengujian
 
-Koleksi Postman resmi untuk seluruh endpoint MVP tersimpan pada:
-`tests/api/MOJIJI-MVP.postman_collection.json`
+Koleksi Postman resmi tersimpan pada direktori `tests/api/`:
+* Paket regresi lengkap MVP + Sprint 2 (dijalankan otomatis di CI): `tests/api/mojiji.postman_collection.json`
+* Arsip koleksi MVP: `tests/api/MOJIJI-MVP.postman_collection.json`
 
 Environment Postman:
-* `tests/api/MOJIJI-local.postman_environment.json` (`baseUrl`: `http://localhost:4000`)
-* `tests/api/MOJIJI-staging.postman_environment.json` (`baseUrl`: `https://staging.<domain>`)
-* `tests/api/MOJIJI-production.postman_environment.json` (`baseUrl`: `https://<domain>`)
+* `tests/api/local.postman_environment.json` (`baseUrl`: `http://localhost:4000`)
+* `tests/api/staging.postman_environment.json` (`baseUrl`: `https://staging.mojiji.web.id`)
+* `tests/api/production.postman_environment.json` (`baseUrl`: `https://mojiji.web.id`)
 
 ### Contoh Perintah cURL untuk Pengujian Cepat
 
@@ -739,7 +747,7 @@ curl -X GET http://localhost:4000/api/users/me \
 
 #### 4. Cari Judul Anime
 ```bash
-curl -X GET "http://localhost:4000/api/catalog/search—type=anime&q=naruto"
+curl -X GET "http://localhost:4000/api/catalog/search?type=anime&q=naruto"
 ```
 
 #### 5. Tambah Judul ke Tracker

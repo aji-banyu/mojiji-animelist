@@ -137,7 +137,8 @@ Hasil verifikasi terhadap `infra/compose/docker-compose.prod.yml`, `services/int
 4. **Hardening Produksi `interaction-service` & `notification-service` (`MJ-171`):**
    * **Nonaktifkan In-Memory Fallback di Staging/Production:** `services/interaction-service/src/controllers/commentController.js` kini membatasi fallback `inMemoryComments` hanya pada lingkungan lokal/dev (`APP_ENV !== "production" && APP_ENV !== "staging"`), sehingga gangguan database di produksi tidak pernah diam-diam menulis data ke RAM sementara.
    * **Logging Dasar Aman (*Basic Request & Startup Logging*):** Kedua service kini mencatat ringkasan konfigurasi startup (`env`, `port`, `poolMax=3`, `internalKey`, `vapidConfigured`) dan log permintaan HTTP dasar (`METHOD PATH -> STATUS (DURATIONms)`) tanpa mencatat noise `/health`, cookie, header rahasia, kunci VAPID, maupun request body.
-   * **Healthcheck Docker & Gateway:** Kedua service mengekspos `/health` (port `5004` & `5005` internal) dan dapat diuji publik melalui Gateway pada `/api/comments/health` & `/api/notifications/health`.
+   * **Kebijakan Fail-Closed `INTERNAL_KEY` di Production (`MJ-173`):** Seluruh middleware internal dan jalur header gateway `user-service` menolak permintaan bila `PROD_INTERNAL_KEY` kosong di lingkungan `production`, sehingga variabel `PROD_INTERNAL_KEY` di GitHub Secrets bersifat wajib.
+   * **Healthcheck Docker & Gateway:** Seluruh service mengekspos `/health` internal serta rute publik via Gateway (`/api/health`, `/api/auth/health`, `/api/users/health`, `/api/catalog/health`, `/api/comments/health`, `/api/notifications/health`).
    * **Isolasi Port Jaringan:** Tidak ada port microservice (`5000`–`5005`) yang dipublikasikan ke internet; seluruh trafik publik masuk melalui Caddy (`:80`/`:443`).
 
 ---
@@ -152,16 +153,20 @@ docker compose -p mojiji-prod ps
 
 # Verifikasi publik melalui Caddy -> API Gateway Production (https://mojiji.web.id)
 curl -fsS https://mojiji.web.id/api/health
+curl -fsS https://mojiji.web.id/api/auth/health
+curl -fsS https://mojiji.web.id/api/catalog/health
 curl -fsS https://mojiji.web.id/api/comments/health
 curl -fsS https://mojiji.web.id/api/notifications/health
 curl -fsS https://mojiji.web.id/api/notifications/public-key
 ```
 
 Respons yang diharapkan:
-* `/api/health` $\rightarrow$ `{"status":"ok","service":"api-gateway","message":"API Gateway is running"}`
-* `/api/comments/health` $\rightarrow$ `{"status":"ok","service":"interaction-service","message":"Interaction Service is running"}`
-* `/api/notifications/health` $\rightarrow$ `{"status":"ok","service":"notification-service","message":"Notification Service is running"}`
-* `/api/notifications/public-key` $\rightarrow$ `{"success":true,"data":{"publicKey":"..."}}` (berbeda dari Staging)
+* `/api/health` → `{"status":"ok","service":"api-gateway","message":"API Gateway is running"}`
+* `/api/auth/health` → `{"status":"ok","service":"user-service","message":"User Service is running"}`
+* `/api/catalog/health` → `{"status":"ok","service":"catalog-service","message":"Catalog Service is running"}`
+* `/api/comments/health` → `{"status":"ok","service":"interaction-service","message":"Interaction Service is running"}`
+* `/api/notifications/health` → `{"status":"ok","service":"notification-service","message":"Notification Service is running"}`
+* `/api/notifications/public-key` → `{"success":true,"data":{"publicKey":"..."}}` (berbeda dari Staging)
 
 ---
 
