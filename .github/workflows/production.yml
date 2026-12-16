@@ -170,7 +170,7 @@ jobs:
             CADDY_CONTAINER=$(docker ps --filter "name=caddy" --format "{{.Names}}" | head -n 1)
             if [ -n "$CADDY_CONTAINER" ]; then
               echo "Mendeteksi kontainer Caddy: $CADDY_CONTAINER"
-              docker restart "$CADDY_CONTAINER"
+              docker exec "$CADDY_CONTAINER" caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile 2>/dev/null || docker restart "$CADDY_CONTAINER"
             else
               echo "⚠️ Peringatan: Kontainer Caddy tidak ditemukan untuk di-restart."
             fi
