@@ -101,9 +101,9 @@ git push origin v1.1.0-rc1
 
 Dengan aktifnya tag **`v1.1.0-rc1`** di Staging, prasyarat menuju rilis Production **`v1.1.0`**:
 * **Backend (`MJ-171`):** Selesai (`docs/deployment/konfigurasi-produksi.md`, PR `#420`).
-* **Frontend (`MJ-168`):** Verifikasi build produksi versi lengkap & Service Worker di HTTPS.
-* **DBA (`MJ-174`):** Review migrasi Sprint 2 (`004–007`) & verifikasi kesiapan eksekusi otomatis di Production.
-* **DevOps (`MJ-180`):** Pull Request `develop` → `main`, eksekusi `production.yml` (`PROD_VAPID_*` aktif terpisah, backup `pg_dump`, migrasi `004–007`, aktivasi 6 kontainer port `5000–5005`), cek `docker stats`, smoke test, dan pasang tag **`v1.1.0`**.
+* **Frontend (`MJ-168`):** Verifikasi build produksi versi lengkap, rute `404` static export di `Caddyfile`, & Service Worker di HTTPS.
+* **DBA (`MJ-174`):** Review migrasi Sprint 2 (`004–008`) & verifikasi kesiapan eksekusi otomatis di Production.
+* **DevOps (`MJ-180`):** Pull Request `develop` → `main`, eksekusi `production.yml` (`PROD_VAPID_*` aktif terpisah, backup `pg_dump`, migrasi `004–008`, aktivasi 6 kontainer port `5000–5005`), cek `docker stats`, smoke test, dan pasang tag **`v1.1.0`**.
 
 ---
 *Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai arsip rilis resmi proyek untuk tiket **MJ-107** (Sprint 1) dan **MJ-163** (Sprint 2).*

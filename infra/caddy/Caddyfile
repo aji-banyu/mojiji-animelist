@@ -26,8 +26,20 @@ staging.mojiji.web.id {
     # 2. Penyajian berkas statis frontend Next.js ekspor staging (/srv)
     handle {
         root * /srv
-        try_files {path} {path}/index.html /index.html
         file_server
+    }
+
+    # 3. Halaman 404 kustom Next.js dengan status HTTP 404 asli (non-API)
+    handle_errors {
+        @not_found {
+            expression {http.error.status_code} == 404
+            not path /api/*
+        }
+        handle @not_found {
+            root * /srv
+            rewrite * /404.html
+            file_server
+        }
     }
 }
 
@@ -53,7 +65,19 @@ mojiji.web.id {
     # 2. Penyajian berkas statis frontend Next.js ekspor produksi (/srv/production)
     handle {
         root * /srv/production
-        try_files {path} {path}/index.html /index.html
         file_server
+    }
+
+    # 3. Halaman 404 kustom Next.js dengan status HTTP 404 asli (non-API)
+    handle_errors {
+        @not_found {
+            expression {http.error.status_code} == 404
+            not path /api/*
+        }
+        handle @not_found {
+            root * /srv/production
+            rewrite * /404.html
+            file_server
+        }
     }
 }
