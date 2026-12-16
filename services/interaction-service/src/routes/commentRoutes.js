@@ -1,10 +1,29 @@
 const express = require("express");
-const { getComments, createComment, deleteComment } = require("../controllers/commentController");
+const {
+  getComments,
+  getMyComments,
+  createComment,
+  deleteComment,
+  streamComments,
+} = require("../controllers/commentController");
 const { verifyInternalAccess } = require("../middlewares/internalAuthMiddleware");
 const { requireAuth } = require("../middlewares/authMiddleware");
 const { commentRateLimiter } = require("../middlewares/rateLimiter");
 
 const router = express.Router();
+
+/**
+ * Endpoint Privat (Wajib Login + Internal Key): Riwayat Komentar Pengguna (Halaman Profil)
+ * Diletakkan sebelum /:mediaType/:malId agar tidak tertangkap sebagai parameter dinamis.
+ */
+router.get("/me", verifyInternalAccess, requireAuth, getMyComments);
+router.get("/comments/me", verifyInternalAccess, requireAuth, getMyComments);
+
+/**
+ * Endpoint Publik SSE Realtime Stream per judul anime/manga
+ */
+router.get("/:mediaType/:malId/stream", streamComments);
+router.get("/comments/:mediaType/:malId/stream", streamComments);
 
 /**
  * Endpoint Publik: Membaca Komentar (US-005)

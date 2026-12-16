@@ -1,19 +1,32 @@
 const assert = require("assert");
 const jwt = require("jsonwebtoken");
 const pool = require("../src/config/db");
-const { validateRegister, validateLogin } = require("../src/validators/authValidator");
+const { validateRegister, validateLogin, validateUpdateProfile } = require("../src/validators/authValidator");
 const { requireAuth } = require("../src/middlewares/authMiddleware");
-const { register, getCurrentUser } = require("../src/controllers/authController");
+const { register, getCurrentUser, updateCurrentUser, getPublicProfiles } = require("../src/controllers/authController");
+const {
+  detectImageMimeFromMagicBytes,
+  uploadProfileMedia,
+  getProfileMedia,
+} = require("../src/controllers/mediaController");
 
 function createMockRes() {
   return {
     statusCode: 200,
+    headers: {},
     body: null,
+    setHeader(name, val) {
+      this.headers[name.toLowerCase()] = val;
+    },
     status(code) {
       this.statusCode = code;
       return this;
     },
     json(payload) {
+      this.body = payload;
+      return this;
+    },
+    send(payload) {
       this.body = payload;
       return this;
     },
@@ -160,7 +173,153 @@ async function runTests() {
     else process.env.APP_ENV = prevAppEnv;
     console.log("  [PASS] 7. Email dinormalisasi lowercase & fail-closed INTERNAL_KEY aktif di production");
 
-    console.log("\n[SUCCESS] Semua 7 pengujian unit User Service berhasil 100%!\n");
+    // 8. validateUpdateProfile menolak Base64 data URL dan menerima tautan HTTPS / preset tema
+    const resBase64 = createMockRes();
+    let nextBase64 = false;
+    validateUpdateProfile(
+      { body: { avatarUrl: "data:image/jpeg;base64,/9j/4AAQSkZJRg==" } },
+      resBase64,
+      () => { nextBase64 = true; }
+    );
+    assert.strictEqual(nextBase64, false);
+    assert.strictEqual(resBase64.statusCode, 400);
+    assert.strictEqual(resBase64.body.error.code, "VALIDATION_ERROR");
+
+    const reqValidProfile = {
+      body: {
+        displayName: "  Aji Banyu  ",
+        bio: "Penggemar anime seinen & manga klasik",
+        avatarUrl: "https://cdn.myanimelist.net/images/characters/sample.jpg",
+        bannerUrl: "preset:ocean",
+      },
+    };
+    let nextValidProfile = false;
+    validateUpdateProfile(reqValidProfile, createMockRes(), () => { nextValidProfile = true; });
+    assert.strictEqual(nextValidProfile, true);
+    assert.strictEqual(reqValidProfile.validatedData.displayName, "Aji Banyu");
+    assert.strictEqual(reqValidProfile.validatedData.bannerUrl, "preset:ocean");
+    console.log("  [PASS] 8. validateUpdateProfile() menolak Base64 data URL & menerima HTTPS/preset");
+
+    // 9. updateCurrentUser() memperbarui profil di PostgreSQL dan mengembalikan field lengkap
+    pool.query = async () => ({
+      rows: [
+        {
+          id: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+          username: "otaku_baru",
+          email: "baru@example.com",
+          display_name: "Aji Banyu",
+          bio: "Penggemar anime seinen & manga klasik",
+          avatar_url: "https://cdn.myanimelist.net/images/characters/sample.jpg",
+          banner_url: "preset:ocean",
+          created_at: new Date().toISOString(),
+        },
+      ],
+    });
+    const resPatch = createMockRes();
+    await updateCurrentUser(
+      {
+        user: { id: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11" },
+        validatedData: reqValidProfile.validatedData,
+      },
+      resPatch
+    );
+    assert.strictEqual(resPatch.statusCode, 200);
+    assert.strictEqual(resPatch.body.success, true);
+    assert.strictEqual(resPatch.body.data.displayName, "Aji Banyu");
+    assert.strictEqual(resPatch.body.data.bannerUrl, "preset:ocean");
+    assert.strictEqual(resPatch.body.data.password_hash, undefined);
+    console.log("  [PASS] 9. updateCurrentUser() menyimpan & mengembalikan profil terbarukan");
+
+    // 10. uploadProfileMedia() memvalidasi magic bytes gambar (tolak payload palsu, terima PNG valid)
+    const fakePng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
+    assert.strictEqual(detectImageMimeFromMagicBytes(fakePng), "image/png");
+    assert.strictEqual(detectImageMimeFromMagicBytes(Buffer.from("<svg>xss</svg>")), null);
+
+    const resBadMedia = createMockRes();
+    await uploadProfileMedia(
+      { user: { id: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11" }, query: { kind: "avatar" }, body: Buffer.from("not-an-image-at-all") },
+      resBadMedia
+    );
+    assert.strictEqual(resBadMedia.statusCode, 400);
+
+    pool.query = async (sql) => {
+      if (sql.includes("INSERT INTO user_service.user_media")) {
+        return {
+          rows: [
+            {
+              id: "33333333-3333-4333-8333-333333333333",
+              kind: "avatar",
+              mime_type: "image/png",
+              created_at: new Date().toISOString(),
+            },
+          ],
+        };
+      }
+      if (sql.includes("DELETE FROM user_service.user_media")) {
+        return { rowCount: 0, rows: [] };
+      }
+      return {
+        rows: [
+          {
+            id: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+            username: "otaku_baru",
+            email: "baru@example.com",
+            display_name: "Aji Banyu",
+            bio: null,
+            avatar_url: "/api/users/media/33333333-3333-4333-8333-333333333333",
+            banner_url: "preset:seigaiha",
+            created_at: new Date().toISOString(),
+          },
+        ],
+      };
+    };
+    const resUpload = createMockRes();
+    await uploadProfileMedia(
+      { user: { id: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11" }, query: { kind: "avatar" }, body: fakePng },
+      resUpload
+    );
+    assert.strictEqual(resUpload.statusCode, 201);
+    assert.strictEqual(resUpload.body.data.url, "/api/users/media/33333333-3333-4333-8333-333333333333");
+    console.log("  [PASS] 10. uploadProfileMedia() menolak file palsu & menyimpan PNG valid ke DB");
+
+    // 11. getProfileMedia() menyajikan biner dengan Content-Type & X-Content-Type-Options: nosniff
+    pool.query = async () => ({ rows: [{ mime_type: "image/png", data: fakePng }] });
+    const resGetMedia = createMockRes();
+    await getProfileMedia({ params: { id: "33333333-3333-4333-8333-333333333333" } }, resGetMedia);
+    assert.strictEqual(resGetMedia.statusCode, 200);
+    assert.strictEqual(resGetMedia.headers["content-type"], "image/png");
+    assert.strictEqual(resGetMedia.headers["x-content-type-options"], "nosniff");
+    console.log("  [PASS] 11. getProfileMedia() menyajikan biner gambar dengan header keamanan nosniff");
+
+    // 12. getPublicProfiles() hanya mengembalikan id, username, displayName, avatarUrl (tanpa email/password)
+    const uidA = "11111111-1111-4111-8111-111111111111";
+    const uidB = "22222222-2222-4222-8222-222222222222";
+    pool.query = async () => ({
+      rows: [
+        {
+          id: uidA,
+          username: "aji",
+          display_name: "Aji Banyu",
+          avatar_url: "/api/users/media/33333333-3333-4333-8333-333333333333",
+        },
+        {
+          id: uidB,
+          username: "dika",
+          display_name: null,
+          avatar_url: null,
+        },
+      ],
+    });
+    const resPub = createMockRes();
+    await getPublicProfiles({ query: { ids: `${uidA},invalid-uuid,${uidB}` } }, resPub);
+    assert.strictEqual(resPub.statusCode, 200);
+    assert.strictEqual(resPub.body.success, true);
+    assert.strictEqual(resPub.body.data.profiles[uidA].displayName, "Aji Banyu");
+    assert.strictEqual(resPub.body.data.profiles[uidA].email, undefined);
+    assert.strictEqual(resPub.body.data.profiles[uidA].password_hash, undefined);
+    console.log("  [PASS] 12. getPublicProfiles() mengembalikan avatar & nama publik tanpa membocorkan email");
+
+    console.log("\n[SUCCESS] Semua 12 pengujian unit User Service berhasil 100%!\n");
   } catch (err) {
     console.error("\n[FAIL] Pengujian User Service gagal:", err);
     process.exitCode = 1;

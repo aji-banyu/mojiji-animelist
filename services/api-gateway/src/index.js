@@ -125,8 +125,10 @@ const createServiceProxyOptions = (serviceName, targetUrl) => ({
 });
 
 // Proteksi endpoint terlindungi di level API Gateway (Tiket MJ-064 & MJ-134)
-// Endpoint /api/users/me serta endpoint privat notifikasi (plural & alias singular) wajib login
+// Endpoint /api/users/me, /api/comments/me, serta endpoint privat notifikasi wajib login
 app.use("/api/users/me", requireAuth);
+app.use("/api/comments/me", requireAuth);
+app.use("/api/interaction/comments/me", requireAuth);
 app.use("/api/notifications/subscriptions", requireAuth);
 app.use("/api/notifications/reminders", requireAuth);
 app.use("/api/notification/subscriptions", requireAuth);

@@ -62,6 +62,7 @@ export default function TrackerList({ onStatsChange, onEmptyExploreClick }) {
   const error = useTrackerStore((state) => state.error);
   const fetchTrackerList = useTrackerStore((state) => state.fetchTrackerList);
   const updateTrackerItem = useTrackerStore((state) => state.updateTrackerItem);
+  const incrementTrackerItem = useTrackerStore((state) => state.incrementTrackerItem);
   const deleteTrackerItem = useTrackerStore((state) => state.deleteTrackerItem);
 
   const showLoading = isLoading || (!hasFetched && !error);
@@ -186,6 +187,55 @@ export default function TrackerList({ onStatsChange, onEmptyExploreClick }) {
         err?.isOffline || err?.status === 503 || err?.error?.code === "SERVER_OFFLINE"
           ? "Koneksi terputus. Perubahan dibatalkan."
           : err?.error?.message || "Gagal menyimpan perubahan status & progres.";
+
+      setToast({
+        type: "error",
+        message: errorMessage,
+      });
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
+
+  // Tambah progres +1 cepat (1 klik, Optimistic UI dengan rollback) via POST /api/tracker/:id/increment
+  const handleIncrement = async (item) => {
+    if (!item || actionLoadingId === item.id) return;
+
+    const mediaType = (item.mediaType || item.media_type || "anime").toLowerCase();
+    const resolvedTotal = resolveTrackerTotal(item);
+    const total = resolvedTotal > 0 ? resolvedTotal : Number(item.total) || 0;
+    const currentProgress = Number(item.progress) || 0;
+    const unit = mediaType === "manga" ? "Chapter" : "Episode";
+
+    if (total > 0 && currentProgress >= total) {
+      setToast({
+        type: "info",
+        message: `"${item.title || "Item"}" sudah mencapai batas maksimal (${unit} ${total}).`,
+      });
+      return;
+    }
+
+    setActionLoadingId(item.id);
+
+    try {
+      const result = await incrementTrackerItem(item.id, total);
+      const nextProgress =
+        typeof result?.data?.progress === "number"
+          ? result.data.progress
+          : currentProgress + 1;
+      const nextStatus = result?.data?.status || result?.nextStatus || item.status;
+      const completedNote =
+        String(nextStatus).toLowerCase() === "completed" ? " (Completed)" : "";
+
+      setToast({
+        type: "success",
+        message: `Progres "${item.title || "Item"}" naik ke ${unit} ${nextProgress}${completedNote}.`,
+      });
+    } catch (err) {
+      const errorMessage =
+        err?.isOffline || err?.status === 503 || err?.error?.code === "SERVER_OFFLINE"
+          ? "Gagal menyimpan progres, silakan coba lagi."
+          : err?.error?.message || "Gagal menambah progres. Perubahan dibatalkan.";
 
       setToast({
         type: "error",
@@ -415,7 +465,7 @@ export default function TrackerList({ onStatsChange, onEmptyExploreClick }) {
           <Link
             href="/explore/"
             onClick={onEmptyExploreClick}
-            className="inline-flex items-center gap-2 rounded-xl bg-primary hover:bg-primary-hover px-6 py-2.5 text-xs sm:text-sm font-bold text-primary-foreground shadow-sm shadow-primary/25 transition-all active:scale-95 cursor-pointer"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-primary hover:bg-primary-hover px-6 py-2.5 text-xs sm:text-sm font-bold text-primary-foreground shadow-xs transition-colors active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring cursor-pointer"
           >
             <span>Jelajahi Katalog</span>
           </Link>
@@ -523,7 +573,7 @@ export default function TrackerList({ onStatsChange, onEmptyExploreClick }) {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 max-w-[calc(100vw-2rem)] flex items-center gap-3 rounded-xl border border-border/60 bg-surface px-4 py-3 text-xs font-semibold text-text shadow-sm backdrop-blur-md transition-all sm:text-sm"
+          className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 max-w-[calc(100vw-2rem)] flex items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 text-xs font-semibold text-text shadow-md transition-all sm:text-sm"
         >
           {toast.type === "success" ? (
             <CheckCircle2 size={16} className="text-accent" />
@@ -753,7 +803,7 @@ export default function TrackerList({ onStatsChange, onEmptyExploreClick }) {
         );
       })()}
 
-      {/* Kartu Tracker — Grid / List Mode & Pagination */}
+      {/* Kartu Tracker: Grid / List Mode & Pagination */}
       {!showLoading && filteredItems.length > 0 && (() => {
         const RowOrCard = viewMode === "list" ? TrackerListRow : TrackerGridCard;
         const itemNodes = paginatedItems.map((item) => {
@@ -779,6 +829,7 @@ export default function TrackerList({ onStatsChange, onEmptyExploreClick }) {
               isActionLoading={actionLoadingId === item.id}
               focusKey={focusKey}
               isHighlighted={highlightedKey === focusKey}
+              onIncrement={handleIncrement}
               onEdit={setEditingItem}
               onDelete={setItemToDelete}
             />
@@ -790,7 +841,7 @@ export default function TrackerList({ onStatsChange, onEmptyExploreClick }) {
             {viewMode === "list" ? (
               <div className="overflow-hidden rounded-md border border-border bg-surface shadow-sm">
                 {/* Header Kolom Tabel untuk Desktop */}
-                <div className="hidden md:grid md:grid-cols-[minmax(0,1fr)_130px_175px_200px] items-center gap-4 border-b border-border bg-surface-2/70 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-text">
+                <div className="hidden md:grid md:grid-cols-[minmax(0,1fr)_124px_170px_244px] items-center gap-4 border-b border-border bg-surface-2/70 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-text">
                   <span>Judul</span>
                   <span>Status</span>
                   <span>Progres</span>

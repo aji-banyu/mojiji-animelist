@@ -6,6 +6,8 @@ const {
   updateTrackerStatus,
   incrementTrackerProgress,
   deleteTracker,
+  getTrackerActivities,
+  clearTrackerActivities,
   toDbStatus,
   toApiStatus,
 } = require("../src/controllers/trackerController");
@@ -97,6 +99,9 @@ async function runTests() {
       json: async () => ({ data: { title: "One Piece", image: "https://example.com/op.jpg", totalChapters: 1100 } }),
     });
     pool.query = async (sql, params) => {
+      if (sql.includes("tracker_service.tracker_activities")) {
+        return { rows: [] };
+      }
       capturedParams = params;
       return {
         rows: [
@@ -169,6 +174,9 @@ async function runTests() {
     // 7. Controller POST /api/tracker/:id/increment (plan -> reading untuk manga & reaching total -> completed)
     let updateParamsList = [];
     pool.query = async (sql, params) => {
+      if (sql.includes("tracker_service.tracker_activities")) {
+        return { rows: [] };
+      }
       if (sql.includes("SELECT id, user_id")) {
         return {
           rows: [
@@ -215,6 +223,9 @@ async function runTests() {
     assert.strictEqual(updateParamsList[0][1], "reading", "Auto-transition dari 'plan' pada manga harus menjadi 'reading'");
 
     pool.query = async (sql, params) => {
+      if (sql.includes("tracker_service.tracker_activities")) {
+        return { rows: [] };
+      }
       if (sql.includes("SELECT id, user_id")) {
         return {
           rows: [
@@ -274,7 +285,55 @@ async function runTests() {
     assert.strictEqual(resDel404.statusCode, 404);
     console.log("  [PASS] 8. deleteTracker() menolak penghapusan milik user lain / tidak ditemukan (404)");
 
-    console.log("\n[SUCCESS] Semua 8 pengujian unit Tracker Service berhasil 100%!\n");
+    // 9. Controller GET /api/tracker/activities mengembalikan riwayat aktivitas tracking terpaginasi
+    pool.query = async (sql) => {
+      if (sql.includes("SELECT COUNT(*)")) {
+        return { rows: [{ total: "1" }] };
+      }
+      return {
+        rows: [
+          {
+            id: "22222222-2222-4222-8222-222222222222",
+            user_id: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+            tracker_id: "11111111-1111-4111-8111-111111111111",
+            media_type: "anime",
+            mal_id: 20,
+            title: "Naruto",
+            image_url: null,
+            action_type: "progress_incremented",
+            status: "watching",
+            previous_status: "watching",
+            progress: 5,
+            previous_progress: 4,
+            total: 220,
+            created_at: new Date().toISOString(),
+          },
+        ],
+      };
+    };
+    const resAct = createMockRes();
+    await getTrackerActivities(
+      { headers: { "x-user-id": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11" }, query: { page: "1", limit: "20" } },
+      resAct
+    );
+    assert.strictEqual(resAct.statusCode, 200);
+    assert.strictEqual(resAct.body.success, true);
+    assert.strictEqual(resAct.body.data.activities.length, 1);
+    assert.strictEqual(resAct.body.data.activities[0].actionType, "progress_incremented");
+    console.log("  [PASS] 9. getTrackerActivities() mengembalikan log aktivitas tracking lengkap");
+
+    // 10. Controller DELETE /api/tracker/activities menghapus log aktivitas pengguna
+    pool.query = async () => ({ rowCount: 3, rows: [{ id: "1" }, { id: "2" }, { id: "3" }] });
+    const resClearAct = createMockRes();
+    await clearTrackerActivities(
+      { headers: { "x-user-id": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11" } },
+      resClearAct
+    );
+    assert.strictEqual(resClearAct.statusCode, 200);
+    assert.strictEqual(resClearAct.body.data.deletedCount, 3);
+    console.log("  [PASS] 10. clearTrackerActivities() menghapus log aktivitas tracking milik user");
+
+    console.log("\n[SUCCESS] Semua 10 pengujian unit Tracker Service berhasil 100%!\n");
   } catch (err) {
     console.error("\n[FAIL] Pengujian Tracker Service gagal:", err);
     process.exitCode = 1;

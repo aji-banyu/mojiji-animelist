@@ -47,21 +47,64 @@ async function runTests() {
         return { rowCount: 0, rows: [] };
       }
       mockDbRows.splice(idx, 1);
+      // Simulasikan ON DELETE CASCADE pada balasan
+      for (let i = mockDbRows.length - 1; i >= 0; i -= 1) {
+        if (mockDbRows[i].parentId === commentId) {
+          mockDbRows.splice(i, 1);
+        }
+      }
       return { rowCount: 1, rows: [{ id: commentId }] };
     }
 
     if (sql.includes("SELECT COUNT(*)")) {
+      if (sql.includes("WHERE user_id = $1")) {
+        const [userId] = params;
+        const count = mockDbRows.filter((r) => r.userId === userId).length;
+        return { rows: [{ total: String(count) }] };
+      }
       const [mediaType, malId] = params;
       const count = mockDbRows.filter(
-        (r) => r.mediaType === mediaType && r.malId === Number(malId)
+        (r) =>
+          r.mediaType === mediaType &&
+          r.malId === Number(malId) &&
+          (!sql.includes("parent_id IS NULL") || !r.parentId)
       ).length;
       return { rows: [{ total: String(count) }] };
     }
 
+    if (sql.includes("WHERE id = $1")) {
+      const [commentId] = params;
+      const found = mockDbRows.find((r) => r.id === commentId);
+      return { rows: found ? [found] : [] };
+    }
+
+    if (sql.includes("WHERE parent_id = ANY")) {
+      const [parentIds] = params;
+      const idSet = new Set(parentIds || []);
+      const replies = mockDbRows
+        .filter((r) => r.parentId && idSet.has(r.parentId))
+        .sort((a, b) => a._seq - b._seq)
+        .map(({ _seq, ...rest }) => rest);
+      return { rows: replies };
+    }
+
     if (sql.includes("SELECT") && sql.includes("FROM interaction_service.comments")) {
+      if (sql.includes("WHERE user_id = $1")) {
+        const [userId, limit, offset] = params;
+        const filtered = mockDbRows
+          .filter((r) => r.userId === userId)
+          .sort((a, b) => b._seq - a._seq);
+        const sliced = filtered.slice(offset, offset + limit).map(({ _seq, ...rest }) => rest);
+        return { rows: sliced };
+      }
       const [mediaType, malId, limit, offset] = params;
       const filtered = mockDbRows
-        .filter((r) => r.mediaType === mediaType && r.malId === Number(malId))
+        .filter(
+          (r) =>
+            r.mediaType === mediaType &&
+            r.malId === Number(malId) &&
+            (!sql.includes("parent_id IS NULL") || !r.parentId)
+        )
         .sort((a, b) => b._seq - a._seq);
       const sliced = filtered.slice(offset, offset + limit).map(({ _seq, ...rest }) => rest);
       return { rows: sliced };
@@ -72,7 +115,7 @@ async function runTests() {
         sql.includes('updated_at AS "updatedAt"'),
         "Kueri INSERT harus mengembalikan kolom updated_at AS updatedAt"
       );
-      const [userId, username, mediaType, malId, content] = params;
+      const [userId, username, mediaType, malId, parentId, content] = params;
       seq += 1;
       const now = new Date(Date.now() + seq * 1000).toISOString();
       const row = {
@@ -82,6 +125,7 @@ async function runTests() {
         username,
         mediaType,
         malId: Number(malId),
+        parentId: parentId || null,
         content,
         createdAt: now,
         updatedAt: now,
@@ -368,7 +412,151 @@ async function runTests() {
       assert.strictEqual(r18Check.status, 404, "Komentar yang sudah dihapus harus 404 saat dihapus ulang");
       console.log("  [PASS] 18. DELETE /api/comments/:id (Pemilik sah) -> 204 No Content & terverifikasi terhapus");
 
-      console.log("\n[SUCCESS] Semua 18 skenario pengujian unit & integrasi Interaction Service (GET, POST, DELETE) berhasil 100%!\n");
+      // 19. GET /api/comments/me Tanpa Login (401 UNAUTHORIZED)
+      const r19 = await doRequest({
+        hostname: "localhost",
+        port: TEST_PORT,
+        path: "/api/comments/me",
+        method: "GET",
+        headers: {
+          "x-internal-key": TEST_INTERNAL_KEY,
+        },
+      });
+      assert.strictEqual(r19.status, 401, "GET /api/comments/me tanpa auth harus 401");
+      console.log("  [PASS] 19. GET /api/comments/me (Tanpa Auth) -> 401 UNAUTHORIZED");
+
+      // 20. GET /api/comments/me Mengembalikan Hanya Komentar Milik User Login
+      const r20 = await doRequest({
+        hostname: "localhost",
+        port: TEST_PORT,
+        path: "/api/comments/me?page=1&limit=10",
+        method: "GET",
+        headers: {
+          "x-internal-key": TEST_INTERNAL_KEY,
+          "x-user-id": "user-uuid-102",
+          "x-user-name": "dika_fe",
+        },
+      });
+      assert.strictEqual(r20.status, 200, "GET /api/comments/me dengan auth sah harus 200");
+      assert.strictEqual(r20.body.success, true);
+      assert.strictEqual(r20.body.data.comments.length, 1);
+      assert.strictEqual(r20.body.data.comments[0].userId, "user-uuid-102");
+      console.log("  [PASS] 20. GET /api/comments/me -> 200 OK (Terisolasi per user_id)");
+
+      // 21. POST Balasan Komentar ke parentId valid (201 Created) & tampil dalam replies[]
+      const parentCommentId = r10.body.data.id;
+      const r21 = await doRequest(
+        {
+          hostname: "localhost",
+          port: TEST_PORT,
+          path: "/api/comments/anime/20",
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-internal-key": TEST_INTERNAL_KEY,
+            "x-user-id": "user-uuid-103",
+            "x-user-name": "aji_dev",
+          },
+        },
+        { content: "Setuju banget sama pendapatnya!", parentId: parentCommentId }
+      );
+      assert.strictEqual(r21.status, 201, "POST balasan komentar harus 201 Created");
+      assert.strictEqual(r21.body.data.parentId, parentCommentId);
+
+      const r21List = await doRequest({
+        hostname: "localhost",
+        port: TEST_PORT,
+        path: "/api/comments/anime/20",
+        method: "GET",
+      });
+      const parentInList = r21List.body.data.comments.find((c) => c.id === parentCommentId);
+      assert.ok(parentInList, "Komentar induk harus ada dalam respons GET");
+      assert.strictEqual(parentInList.replies.length, 1, "Balasan harus masuk dalam array replies[] induk");
+      assert.strictEqual(parentInList.replies[0].content, "Setuju banget sama pendapatnya!");
+      console.log("  [PASS] 21. POST balasan komentar (parentId) -> 201 Created & terkelompok di replies[]");
+
+      // 22. POST Balasan dengan parentId tidak ditemukan -> 404 NOT_FOUND
+      const r22 = await doRequest(
+        {
+          hostname: "localhost",
+          port: TEST_PORT,
+          path: "/api/comments/anime/20",
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-internal-key": TEST_INTERNAL_KEY,
+            "x-user-id": "user-uuid-103",
+            "x-user-name": "aji_dev",
+          },
+        },
+        {
+          content: "Membalas komentar hantu",
+          parentId: "99999999-9999-4999-8999-999999999999",
+        }
+      );
+      assert.strictEqual(r22.status, 404, "parentId tidak ditemukan harus 404 NOT_FOUND");
+      console.log("  [PASS] 22. POST balasan dengan parentId fiktif -> 404 NOT_FOUND");
+
+      // 23. Enrich avatarUrl & displayName dari User Service saat userId valid
+      const originalFetch = global.fetch;
+      const realUserUuid = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+      global.fetch = async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          data: {
+            profiles: {
+              [realUserUuid]: {
+                id: realUserUuid,
+                username: "akunglobal",
+                displayName: "Akun Global",
+                avatarUrl: "/api/users/media/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+              },
+            },
+          },
+        }),
+      });
+      try {
+        const r23Post = await doRequest(
+          {
+            hostname: "localhost",
+            port: TEST_PORT,
+            path: "/api/comments/anime/77",
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-internal-key": TEST_INTERNAL_KEY,
+              "x-user-id": realUserUuid,
+              "x-user-name": "akunglobal",
+            },
+          },
+          { content: "Tes avatar global!" }
+        );
+        assert.strictEqual(r23Post.status, 201);
+        assert.strictEqual(
+          r23Post.body.data.avatarUrl,
+          "/api/users/media/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+        );
+
+        const r23Get = await doRequest({
+          hostname: "localhost",
+          port: TEST_PORT,
+          path: "/api/comments/anime/77",
+          method: "GET",
+        });
+        assert.strictEqual(r23Get.status, 200);
+        assert.strictEqual(r23Get.body.data.comments[0].displayName, "Akun Global");
+        assert.strictEqual(
+          r23Get.body.data.comments[0].avatarUrl,
+          "/api/users/media/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+        );
+        console.log("  [PASS] 23. Komentar & balasan memperkaya avatarUrl + displayName semua akun");
+      } finally {
+        global.fetch = originalFetch;
+      }
+
+      console.log("\n[SUCCESS] Semua 23 skenario pengujian unit & integrasi Interaction Service berhasil 100%!\n");
     } catch (err) {
       console.error("\n[FAIL] Pengujian gagal:", err.message);
       process.exitCode = 1;

@@ -131,23 +131,54 @@ export function TrackerStatusBadge({
 export function TrackerActionButtons({
   item,
   detailHref,
+  progress = 0,
+  total = 0,
   isActionLoading,
+  onIncrement,
   onEdit,
   onDelete,
   variant = "grid",
 }) {
   const isGrid = variant === "grid";
-  const iconSize = isGrid ? 12 : 12;
+  const iconSize = 12;
   const iconClass = isGrid ? "" : "md:h-[13px] md:w-[13px]";
-  const baseBtnClass = `pointer-events-auto inline-flex items-center justify-center rounded-md border border-border bg-surface-2 font-semibold transition-all duration-200 cursor-pointer active:scale-95 shadow-xs ${isGrid ? "h-6 sm:h-7 text-[10px] sm:text-[11px]" : "h-6 md:h-8 text-[10px] md:text-xs"
+  const baseBtnClass = `pointer-events-auto inline-flex items-center justify-center rounded-md border border-border bg-surface-2 font-semibold transition-all duration-200 cursor-pointer active:scale-95 shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring ${isGrid ? "h-7 text-[10px] sm:text-[11px]" : "h-7 md:h-8 text-[10px] md:text-xs"
     }`;
+  const isCompleted = String(item.status || "").toLowerCase() === "completed";
+  const isAtLimit = isCompleted || (total > 0 && progress >= total);
+  const incrementDisabled = isActionLoading || isAtLimit;
 
   return (
     <div className={`pointer-events-none flex items-center ${isGrid ? "gap-1 sm:gap-1.5" : "gap-1 md:gap-1.5"}`}>
+      {onIncrement && (
+        <button
+          type="button"
+          onClick={() => onIncrement(item)}
+          disabled={incrementDisabled}
+          className={`pointer-events-auto inline-flex items-center justify-center rounded-md border font-bold tabular-nums transition-all duration-200 active:scale-95 shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring ${
+            isGrid
+              ? "h-7 px-1.5 sm:px-2 text-[10px] sm:text-[11px] shrink-0"
+              : "h-7 md:h-8 px-2 md:px-2.5 text-[10px] md:text-xs shrink-0"
+          } ${
+            incrementDisabled
+              ? "border-border bg-surface-2 text-text-3 opacity-50 cursor-not-allowed"
+              : "border-primary/40 bg-primary text-primary-foreground hover:bg-primary-hover cursor-pointer"
+          }`}
+          title={
+            isAtLimit
+              ? "Progres sudah mencapai batas maksimal"
+              : "Tambah progres +1"
+          }
+          aria-label={`Tambah progres +1 untuk ${item.title || "item"}`}
+        >
+          +1
+        </button>
+      )}
+
       <button
         type="button"
         onClick={() => onEdit(item)}
-        className={`${baseBtnClass} gap-1 md:gap-1.5 text-text hover:border-primary hover:bg-primary hover:text-primary-foreground group/btn ${isGrid ? "flex-1 min-w-0 px-1 sm:px-2" : "w-6 md:w-auto shrink-0 md:px-2.5"
+        className={`${baseBtnClass} gap-1 md:gap-1.5 text-text hover:border-primary hover:bg-primary hover:text-primary-foreground group/btn ${isGrid ? "flex-1 min-w-0 px-1 sm:px-2" : "w-7 md:w-auto shrink-0 md:px-2.5"
           }`}
         title="Kelola status & progres"
         aria-label={`Kelola status dan progres ${item.title || "item"}`}
@@ -162,7 +193,7 @@ export function TrackerActionButtons({
       <Link
         href={detailHref}
         scroll={true}
-        className={`${baseBtnClass} gap-1 text-text-2 hover:border-border-hover hover:bg-surface hover:text-text ${isGrid ? "flex-1 sm:flex-none sm:w-7" : "w-6 shrink-0 md:w-auto md:px-2.5"
+        className={`${baseBtnClass} gap-1 text-text-2 hover:border-border-hover hover:bg-surface hover:text-text ${isGrid ? "w-7 shrink-0" : "w-7 shrink-0 md:w-auto md:px-2.5"
           }`}
         title="Lihat detail katalog"
         aria-label={`Lihat detail ${item.title || "item"}`}
@@ -175,7 +206,7 @@ export function TrackerActionButtons({
         type="button"
         onClick={() => onDelete(item)}
         disabled={isActionLoading}
-        className={`${baseBtnClass} text-text-2 hover:border-border-hover hover:bg-surface hover:text-text disabled:opacity-40 ${isGrid ? "flex-1 sm:flex-none sm:w-7" : "w-6 md:w-8 shrink-0"
+        className={`${baseBtnClass} text-text-2 hover:border-border-hover hover:bg-surface hover:text-text disabled:opacity-40 ${isGrid ? "w-7 shrink-0" : "w-7 md:w-8 shrink-0"
           }`}
         title="Hapus dari tracker"
         aria-label={`Hapus ${item.title || "item"} dari tracker`}
@@ -194,7 +225,7 @@ export function TrackerCardOverlayButton({ title, onSelect, roundedClass = "" })
       className={`absolute inset-0 z-10 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-inset ${roundedClass}`.trim()}
       aria-label={`Kelola status dan progres ${title || "item"}`}
       title={
-        title ? `${title} — Klik untuk kelola` : "Klik untuk kelola status & progres"
+        title ? `${title}: Klik untuk kelola` : "Klik untuk kelola status & progres"
       }
     />
   );
@@ -211,6 +242,7 @@ export function TrackerGridCard({
   isActionLoading,
   focusKey,
   isHighlighted = false,
+  onIncrement,
   onEdit,
   onDelete,
 }) {
@@ -250,7 +282,7 @@ export function TrackerGridCard({
 
         {/* Badge Overlay Atas: Kiri Tipe Media, Kanan Status (khusus sm+/desktop; di mobile dipindah ke bawah poster) */}
         <div className="pointer-events-none absolute top-1.5 inset-x-1.5 sm:top-2 sm:inset-x-2 z-20 flex items-center justify-between gap-1 sm:gap-1.5">
-          <span className="inline-flex h-[15px] sm:h-[22px] items-center rounded-[3px] sm:rounded-sm border border-border/80 bg-surface/95 dark:bg-bg/95 px-1 sm:px-2 text-[7.5px] sm:text-[10px] leading-none sm:leading-[1.35] font-bold uppercase tracking-wide sm:tracking-wider text-text shadow-sm sm:shadow-md backdrop-blur-sm shrink-0">
+          <span className="inline-flex h-[15px] sm:h-[22px] items-center rounded-[3px] sm:rounded-sm border border-border/80 bg-surface/95 dark:bg-bg/95 px-1 sm:px-2 text-[7.5px] sm:text-[10px] leading-none sm:leading-[1.35] font-bold uppercase tracking-wide sm:tracking-wider text-text shadow-sm shrink-0">
             {mediaType}
           </span>
 
@@ -280,7 +312,7 @@ export function TrackerGridCard({
             </div>
           </div>
 
-          <h3 className="text-[11px] sm:text-[13px] font-bold text-text transition-colors group-hover:text-[#2FA3D0] leading-snug tracking-tight line-clamp-2 sm:line-clamp-1 min-h-[2.75em] sm:min-h-0">
+          <h3 className="text-[11px] sm:text-[13px] font-bold text-text transition-colors group-hover:text-primary-text leading-snug tracking-tight line-clamp-2 sm:line-clamp-1 min-h-[2.75em] sm:min-h-0">
             {item.title || "Untitled"}
           </h3>
         </div>
@@ -310,7 +342,10 @@ export function TrackerGridCard({
             <TrackerActionButtons
               item={item}
               detailHref={detailHref}
+              progress={progress}
+              total={total}
               isActionLoading={isActionLoading}
+              onIncrement={onIncrement}
               onEdit={onEdit}
               onDelete={onDelete}
               variant="grid"
@@ -333,6 +368,7 @@ export function TrackerListRow({
   isActionLoading,
   focusKey,
   isHighlighted = false,
+  onIncrement,
   onEdit,
   onDelete,
 }) {
@@ -342,7 +378,7 @@ export function TrackerListRow({
   return (
     <div
       data-tracker-focus={focusKey || undefined}
-      className={`group relative flex items-stretch md:items-center gap-2.5 sm:gap-3 px-2.5 py-2.5 sm:px-4 sm:py-3 transition-colors hover:bg-surface-2/40 md:grid md:grid-cols-[minmax(0,1fr)_130px_175px_200px] md:gap-4 ${
+      className={`group relative flex items-stretch md:items-center gap-2.5 sm:gap-3 px-2.5 py-2.5 sm:px-4 sm:py-3 transition-colors hover:bg-surface-2/40 md:grid md:grid-cols-[minmax(0,1fr)_124px_170px_244px] md:gap-4 ${
         isHighlighted ? "bg-primary-soft/45 ring-1 ring-inset ring-primary/50" : ""
       }`}
     >
@@ -363,7 +399,7 @@ export function TrackerListRow({
         </div>
 
         <div className="min-w-0 flex-1 flex flex-col justify-between gap-1 md:block md:space-y-1">
-          <span className="block truncate text-[13px] sm:text-sm font-bold text-text transition-colors group-hover:text-[#2FA3D0] leading-tight">
+          <span className="block truncate text-[13px] sm:text-sm font-bold text-text transition-colors group-hover:text-primary-text leading-tight">
             {item.title || "Untitled"}
           </span>
 
@@ -401,7 +437,10 @@ export function TrackerListRow({
               <TrackerActionButtons
                 item={item}
                 detailHref={detailHref}
+                progress={progress}
+                total={total}
                 isActionLoading={isActionLoading}
+                onIncrement={onIncrement}
                 onEdit={onEdit}
                 onDelete={onDelete}
                 variant="list"
@@ -441,7 +480,10 @@ export function TrackerListRow({
         <TrackerActionButtons
           item={item}
           detailHref={detailHref}
+          progress={progress}
+          total={total}
           isActionLoading={isActionLoading}
+          onIncrement={onIncrement}
           onEdit={onEdit}
           onDelete={onDelete}
           variant="list"

@@ -53,6 +53,12 @@ const commentBodySchema = z.object({
     .refine((val) => val.length >= 1 && val.length <= 500, {
       message: "Panjang komentar minimal 1 karakter dan maksimal 500 karakter",
     }),
+  parentId: z
+    .string({ invalid_type_error: "parentId harus berupa UUID" })
+    .trim()
+    .uuid("Format parentId komentar tidak valid (harus berupa UUID)")
+    .optional()
+    .nullable(),
 });
 
 /**
@@ -84,15 +90,24 @@ function validateCreateComment(params, body) {
 
   // 2. Validasi request body
   let parsedContent = "";
+  let parsedParentId = null;
   if (!body || typeof body !== "object") {
     errors.push("Request body harus berupa JSON object dan tidak boleh kosong");
   } else {
-    const bodyResult = commentBodySchema.safeParse(body);
+    const rawParentId =
+      body.parentId !== undefined ? body.parentId : body.parent_id;
+    const normalizedBody = {
+      ...body,
+      parentId:
+        rawParentId === "" || rawParentId === undefined ? null : rawParentId,
+    };
+    const bodyResult = commentBodySchema.safeParse(normalizedBody);
     if (!bodyResult.success) {
       const issues = bodyResult.error.issues || [];
       issues.forEach((issue) => errors.push(issue.message));
     } else {
       parsedContent = bodyResult.data.content;
+      parsedParentId = bodyResult.data.parentId || null;
     }
   }
 
@@ -109,6 +124,7 @@ function validateCreateComment(params, body) {
       mediaType: paramsResult.data.mediaType,
       malId: paramsResult.data.malId,
       content: parsedContent,
+      parentId: parsedParentId,
     },
   };
 }
@@ -180,6 +196,27 @@ function validateCommentId(id) {
   };
 }
 
+/**
+ * Fungsi pembantu untuk memvalidasi pengambilan komentar milik pengguna (GET /api/comments/me)
+ */
+function validateGetMyComments(query = {}) {
+  const queryResult = commentQuerySchema.safeParse(query);
+  if (!queryResult.success) {
+    const issues = queryResult.error.issues || [];
+    return {
+      success: false,
+      errors: issues.map((issue) => issue.message),
+    };
+  }
+  return {
+    success: true,
+    data: {
+      page: queryResult.data.page,
+      limit: queryResult.data.limit,
+    },
+  };
+}
+
 module.exports = {
   commentParamsSchema,
   commentQuerySchema,
@@ -187,5 +224,6 @@ module.exports = {
   commentIdSchema,
   validateCreateComment,
   validateGetComments,
+  validateGetMyComments,
   validateCommentId,
 };

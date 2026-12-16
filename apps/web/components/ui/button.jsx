@@ -3,13 +3,13 @@ import { cn } from "@/lib/utils";
 
 const VARIANT_CLASSES = {
   primary:
-    "bg-primary hover:bg-primary-hover text-primary-foreground shadow-sm shadow-primary/25 border border-transparent",
+    "bg-primary hover:bg-primary-hover text-primary-foreground shadow-xs border border-transparent",
   secondary:
-    "bg-secondary hover:bg-secondary-hover text-secondary-foreground shadow-sm shadow-secondary/25 border border-transparent",
+    "bg-secondary hover:bg-secondary-hover text-secondary-foreground shadow-xs border border-transparent",
   accent:
-    "bg-accent hover:bg-accent-hover text-accent-foreground shadow-sm shadow-accent/25 border border-transparent",
+    "bg-accent hover:bg-accent-hover text-accent-foreground shadow-xs border border-transparent",
   outline:
-    "border border-border bg-surface hover:bg-surface-2 hover:border-border-hover text-text shadow-sm",
+    "border border-border bg-surface hover:bg-surface-2 hover:border-border-hover text-text shadow-xs",
   surface:
     "border border-border bg-surface-2 hover:bg-surface-2-hover hover:border-border-hover text-text-2 hover:text-text",
   ghost:
@@ -49,7 +49,7 @@ const Button = React.forwardRef(function Button(
       type={type}
       disabled={disabled || loading}
       className={cn(
-        "inline-flex items-center justify-center gap-2 transition-all duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 cursor-pointer select-none",
+        "inline-flex items-center justify-center gap-2 transition-all duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring disabled:pointer-events-none disabled:opacity-50 cursor-pointer select-none",
         variantClass,
         sizeClass,
         className

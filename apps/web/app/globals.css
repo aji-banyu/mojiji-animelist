@@ -197,11 +197,11 @@
   --font-inter: var(--font-jakarta-face), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-poppins: var(--font-jakarta-face), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 
-  /* Realtime Colors - Softer, Eye-Friendly Light Theme (Warna Asli Mojiji Lembut) */
+  /* Realtime Colors - Softer, Eye-Friendly Light Theme (WCAG AA Verified) */
   --text: #16242c;
   --background: #f2f7fa;
-  --primary: #2b9ec9;
-  --secondary: #9685ed;
+  --primary: #17789c;
+  --secondary: #5d4ac9;
   --accent: #bfa5c2;
 
   --foreground: #16242c;
@@ -218,19 +218,19 @@
   --border-hover: #b8ccd6;
   --input: #d4e0e7;
 
-  --primary-hover: #1f89b0;
-  --primary-foreground: #eef5f9;
-  --primary-soft: rgba(43, 158, 201, 0.12);
-  --primary-text: #1f89b0;
-  --primary-ring: rgba(43, 158, 201, 0.30);
+  --primary-hover: #126382;
+  --primary-foreground: #f7fbfe;
+  --primary-soft: rgba(23, 120, 156, 0.12);
+  --primary-text: #146a8a;
+  --primary-ring: rgba(23, 120, 156, 0.35);
 
-  --secondary-hover: #8471e3;
-  --secondary-foreground: #eef5f9;
-  --secondary-text: #6a54d6;
-  --secondary-soft: rgba(150, 133, 237, 0.14);
+  --secondary-hover: #4d3bb5;
+  --secondary-foreground: #f7f5ff;
+  --secondary-text: #4d3bb5;
+  --secondary-soft: rgba(93, 74, 201, 0.13);
 
   --accent-hover: #b093b3;
-  --accent-text: #8e6394;
+  --accent-text: #6f4575;
   --accent-foreground: #241629;
   --accent-soft: rgba(191, 165, 194, 0.22);
   --accent-ring: rgba(191, 165, 194, 0.35);
@@ -242,49 +242,49 @@
 
   /* Indikator Strip Banner (Aksen Pink Percilan Kecil) */
   --indicator-active: #bfa5c2;
-  --indicator-inactive: rgba(22, 36, 44, 0.10);
-  --indicator-inactive-hover: rgba(22, 36, 44, 0.18);
+  --indicator-inactive: rgba(22, 36, 44, 0.14);
+  --indicator-inactive-hover: rgba(22, 36, 44, 0.24);
 
-  --switch-pill-bg: #9685ed;
-  --switch-pill-border: #9685ed;
-  --switch-pill-text: #eef5f9;
+  --switch-pill-bg: #5d4ac9;
+  --switch-pill-border: #5d4ac9;
+  --switch-pill-text: #f7f5ff;
 
   --muted: #e6edf2;
-  --muted-foreground: #556c7a;
-  --destructive: #cc495b;
-  --destructive-hover: #ba3d4e;
-  --success: #348a60;
-  --success-soft: rgba(52, 138, 96, 0.12);
-  --success-border: rgba(52, 138, 96, 0.22);
-  --ring: rgba(43, 158, 201, 0.30);
+  --muted-foreground: #4c6270;
+  --destructive: #b83244;
+  --destructive-hover: #9f2737;
+  --success: #2a7852;
+  --success-soft: rgba(42, 120, 82, 0.12);
+  --success-border: rgba(42, 120, 82, 0.24);
+  --ring: rgba(23, 120, 156, 0.35);
   --radius: 0.625rem;
 
   --sidebar: #f8fbfd;
   --sidebar-foreground: #16242c;
-  --sidebar-primary: #2b9ec9;
-  --sidebar-primary-foreground: #eef5f9;
+  --sidebar-primary: #17789c;
+  --sidebar-primary-foreground: #f7fbfe;
   --sidebar-accent: #e6edf2;
   --sidebar-accent-foreground: #16242c;
   --sidebar-border: #d4e0e7;
-  --sidebar-ring: rgba(43, 158, 201, 0.30);
+  --sidebar-ring: rgba(23, 120, 156, 0.35);
 
   /* Typography & Status Tokens */
-  --text-2: #526775;
-  --text-3: #8296a3;
+  --text-2: #475c69;
+  --text-3: #5a6f7d;
   --text-shadow-media: 0 1px 2px rgba(242, 247, 250, 0.85);
   --score-star: #d9895c;
   --score-bg: #e2a63e;
   --score-text: #16242c;
   --detail-star: #ff7a3d;
-  --detail-members: #526775;
-  --media-anime: #2b9ec9;
-  --media-manga: #d46529;
+  --detail-members: #475c69;
+  --media-anime: #17789c;
+  --media-manga: #c4561b;
 
   --st-plan: #2c7882;
-  --st-active: #2b9ec9;
+  --st-active: #17789c;
   --st-done: #2d7a45;
   --st-hold: #a65b38;
-  --st-drop: #cc495b;
+  --st-drop: #b83244;
 
   /* Palet Semantik Card & Modal Tracker */
   --st-plan-badge: #95cbd1;
@@ -397,10 +397,10 @@
 }
 
 .dark {
-  /* Realtime Colors - Softer, Eye-Friendly Dark Theme (Warna Asli Mojiji Lembut di Kanvas Charcoal) */
+  /* Realtime Colors - Softer, Eye-Friendly Dark Theme (WCAG AA Verified) */
   --text: #d4e4ed;
   --background: #16171b;
-  --primary: #2fa3d0;
+  --primary: #17789c;
   --secondary: #30427b;
   --accent: #bfa5c2;
 
@@ -414,19 +414,19 @@
   --surface: #1c1d22;
   --surface-2: #25262c;
   --surface-2-hover: #2e3037;
-  --border: rgba(212, 228, 237, 0.08);
-  --border-hover: rgba(212, 228, 237, 0.16);
-  --input: rgba(212, 228, 237, 0.09);
+  --border: rgba(212, 228, 237, 0.10);
+  --border-hover: rgba(212, 228, 237, 0.20);
+  --input: rgba(212, 228, 237, 0.12);
 
-  --primary-hover: #42b2de;
-  --primary-foreground: #eef5f9;
-  --primary-soft: rgba(47, 163, 208, 0.15);
-  --primary-text: #4fc3f0;
-  --primary-ring: rgba(47, 163, 208, 0.35);
+  --primary-hover: #126382;
+  --primary-foreground: #f7fbfe;
+  --primary-soft: rgba(23, 120, 156, 0.22);
+  --primary-text: #56c9f5;
+  --primary-ring: rgba(86, 201, 245, 0.45);
 
   --secondary-hover: #3b5194;
-  --secondary-foreground: #d4e4ed;
-  --secondary-text: #93aae6;
+  --secondary-foreground: #e4ecf5;
+  --secondary-text: #9fb4ec;
   --secondary-soft: rgba(48, 66, 123, 0.28);
 
   --accent-hover: #ceb6d1;
@@ -438,52 +438,52 @@
   /* Tag & Chip Lembut */
   --tag-soft-bg: rgba(212, 228, 237, 0.06);
   --tag-soft-border: transparent;
-  --tag-soft-text: #96abb7;
+  --tag-soft-text: #9eb3bf;
 
   /* Indikator Strip Banner (Aksen Pink Percilan Kecil) */
   --indicator-active: #bfa5c2;
-  --indicator-inactive: rgba(212, 228, 237, 0.12);
-  --indicator-inactive-hover: rgba(212, 228, 237, 0.20);
+  --indicator-inactive: rgba(212, 228, 237, 0.16);
+  --indicator-inactive-hover: rgba(212, 228, 237, 0.26);
 
   --switch-pill-bg: #30427b;
   --switch-pill-border: rgba(147, 170, 230, 0.30);
-  --switch-pill-text: #d4e4ed;
+  --switch-pill-text: #e4ecf5;
 
   --muted: #25262c;
-  --muted-foreground: #8aa0ad;
-  --destructive: #db586b;
-  --destructive-hover: #ca495c;
+  --muted-foreground: #8fa5b2;
+  --destructive: #be374b;
+  --destructive-hover: #a62c3e;
   --success: #389e72;
   --success-soft: rgba(56, 158, 114, 0.15);
   --success-border: rgba(56, 158, 114, 0.25);
-  --ring: rgba(47, 163, 208, 0.35);
+  --ring: rgba(86, 201, 245, 0.45);
 
   --sidebar: #1c1d22;
   --sidebar-foreground: #d4e4ed;
-  --sidebar-primary: #2fa3d0;
-  --sidebar-primary-foreground: #eef5f9;
+  --sidebar-primary: #17789c;
+  --sidebar-primary-foreground: #f7fbfe;
   --sidebar-accent: #25262c;
   --sidebar-accent-foreground: #d4e4ed;
-  --sidebar-border: rgba(212, 228, 237, 0.08);
-  --sidebar-ring: rgba(47, 163, 208, 0.35);
+  --sidebar-border: rgba(212, 228, 237, 0.10);
+  --sidebar-ring: rgba(86, 201, 245, 0.45);
 
   /* Typography & Status Tokens */
-  --text-2: #8aa0ad;
-  --text-3: #5b717d;
+  --text-2: #8fa5b2;
+  --text-3: #788e9b;
   --text-shadow-media: 0 1px 2px rgba(11, 13, 18, 0.65);
   --score-star: #d9895c;
   --score-bg: #e2a63e;
   --score-text: #07171f;
   --detail-star: #ff7a3d;
-  --detail-members: #8aa0ad;
-  --media-anime: #2fa3d0;
+  --detail-members: #8fa5b2;
+  --media-anime: #4fc3f0;
   --media-manga: #f08c42;
 
   --st-plan: #5daab4;
-  --st-active: #2fa3d0;
+  --st-active: #4fc3f0;
   --st-done: #5cb577;
   --st-hold: #cc8566;
-  --st-drop: #db586b;
+  --st-drop: #e56a7c;
 
   /* Palet Semantik Card & Modal Tracker */
   --st-plan-badge: #2a626b;
@@ -596,11 +596,11 @@
 }
 
 .light {
-  /* Realtime Colors - Softer, Eye-Friendly Light Theme (Warna Asli Mojiji Lembut) */
+  /* Realtime Colors - Softer, Eye-Friendly Light Theme (WCAG AA Verified) */
   --text: #16242c;
   --background: #f2f7fa;
-  --primary: #2b9ec9;
-  --secondary: #9685ed;
+  --primary: #17789c;
+  --secondary: #5d4ac9;
   --accent: #bfa5c2;
 
   --foreground: #16242c;
@@ -617,19 +617,19 @@
   --border-hover: #b8ccd6;
   --input: #d4e0e7;
 
-  --primary-hover: #1f89b0;
-  --primary-foreground: #eef5f9;
-  --primary-soft: rgba(43, 158, 201, 0.12);
-  --primary-text: #1f89b0;
-  --primary-ring: rgba(43, 158, 201, 0.30);
+  --primary-hover: #126382;
+  --primary-foreground: #f7fbfe;
+  --primary-soft: rgba(23, 120, 156, 0.12);
+  --primary-text: #146a8a;
+  --primary-ring: rgba(23, 120, 156, 0.35);
 
-  --secondary-hover: #8471e3;
-  --secondary-foreground: #eef5f9;
-  --secondary-text: #6a54d6;
-  --secondary-soft: rgba(150, 133, 237, 0.14);
+  --secondary-hover: #4d3bb5;
+  --secondary-foreground: #f7f5ff;
+  --secondary-text: #4d3bb5;
+  --secondary-soft: rgba(93, 74, 201, 0.13);
 
   --accent-hover: #b093b3;
-  --accent-text: #8e6394;
+  --accent-text: #6f4575;
   --accent-foreground: #241629;
   --accent-soft: rgba(191, 165, 194, 0.22);
   --accent-ring: rgba(191, 165, 194, 0.35);
@@ -641,48 +641,48 @@
 
   /* Indikator Strip Banner (Aksen Pink Percilan Kecil) */
   --indicator-active: #bfa5c2;
-  --indicator-inactive: rgba(22, 36, 44, 0.10);
-  --indicator-inactive-hover: rgba(22, 36, 44, 0.18);
+  --indicator-inactive: rgba(22, 36, 44, 0.14);
+  --indicator-inactive-hover: rgba(22, 36, 44, 0.24);
 
-  --switch-pill-bg: #9685ed;
-  --switch-pill-border: #9685ed;
-  --switch-pill-text: #eef5f9;
+  --switch-pill-bg: #5d4ac9;
+  --switch-pill-border: #5d4ac9;
+  --switch-pill-text: #f7f5ff;
 
   --muted: #e6edf2;
-  --muted-foreground: #556c7a;
-  --destructive: #cc495b;
-  --destructive-hover: #ba3d4e;
-  --success: #348a60;
-  --success-soft: rgba(52, 138, 96, 0.12);
-  --success-border: rgba(52, 138, 96, 0.22);
-  --ring: rgba(43, 158, 201, 0.30);
+  --muted-foreground: #4c6270;
+  --destructive: #b83244;
+  --destructive-hover: #9f2737;
+  --success: #2a7852;
+  --success-soft: rgba(42, 120, 82, 0.12);
+  --success-border: rgba(42, 120, 82, 0.24);
+  --ring: rgba(23, 120, 156, 0.35);
 
   --sidebar: #f8fbfd;
   --sidebar-foreground: #16242c;
-  --sidebar-primary: #2b9ec9;
-  --sidebar-primary-foreground: #eef5f9;
+  --sidebar-primary: #17789c;
+  --sidebar-primary-foreground: #f7fbfe;
   --sidebar-accent: #e6edf2;
   --sidebar-accent-foreground: #16242c;
   --sidebar-border: #d4e0e7;
-  --sidebar-ring: rgba(43, 158, 201, 0.30);
+  --sidebar-ring: rgba(23, 120, 156, 0.35);
 
   /* Typography & Status Tokens */
-  --text-2: #526775;
-  --text-3: #8296a3;
+  --text-2: #475c69;
+  --text-3: #5a6f7d;
   --text-shadow-media: 0 1px 2px rgba(242, 247, 250, 0.85);
   --score-star: #d9895c;
   --score-bg: #e2a63e;
   --score-text: #16242c;
   --detail-star: #ff7a3d;
-  --detail-members: #526775;
-  --media-anime: #2b9ec9;
-  --media-manga: #d46529;
+  --detail-members: #475c69;
+  --media-anime: #17789c;
+  --media-manga: #c4561b;
 
   --st-plan: #2c7882;
-  --st-active: #2b9ec9;
+  --st-active: #17789c;
   --st-done: #2d7a45;
   --st-hold: #a65b38;
-  --st-drop: #cc495b;
+  --st-drop: #b83244;
 
   /* Palet Semantik Card & Modal Tracker */
   --st-plan-badge: #95cbd1;
@@ -808,6 +808,27 @@
   body {
     @apply bg-background text-foreground;
     font-family: var(--font-jakarta-face), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"],
+  [role="switch"] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  textarea:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
   }
 }
 
@@ -939,10 +960,9 @@ div[data-nextjs-dev-tools-indicator] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .collage-col {
-    animation: none;
-  }
-
+  .collage-col,
+  .animate-modal-slide-up,
+  .animate-modal-slide-down,
   .animate-profile-slide-right,
   .animate-profile-slide-left {
     animation: none !important;
@@ -992,5 +1012,9 @@ body:has([data-not-found="true"]) > header {
 
   .text-shadow-backdrop {
     text-shadow: 0 1px 2px rgba(11, 13, 18, 0.65);
+  }
+
+  .safe-area-bottom {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
   }
 }

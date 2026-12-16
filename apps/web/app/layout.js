@@ -38,8 +38,8 @@ const outfit = localFont({
 
 export const metadata = {
   title: {
-    default: "Mojiji — Tracker Anime & Manga",
-    template: "%s — Mojiji",
+    default: "Mojiji: Tracker Anime & Manga",
+    template: "%s | Mojiji",
   },
   description:
     "Catat progres menonton Anime dan membaca Manga kamu dengan mudah dan cepat.",

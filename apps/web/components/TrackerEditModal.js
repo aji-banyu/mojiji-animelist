@@ -229,7 +229,7 @@ export default function TrackerEditModal({
         type="button"
         onClick={() => handleStatusSelect(opt.value)}
         disabled={isLoading}
-        className={`rounded-md border py-2 sm:py-2.5 px-2 sm:px-3 text-[11px] sm:text-[13px] text-center outline-none transition-all active:scale-95 cursor-pointer ${isSelected
+        className={`rounded-md border min-h-[40px] py-2 sm:py-2.5 px-2 sm:px-3 text-[11px] sm:text-[13px] text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring transition-all active:scale-95 cursor-pointer ${isSelected
           ? `border-transparent font-bold ${opt.optionActive}`
           : `border-border bg-transparent font-medium hover:border-border-hover hover:bg-surface-2/40 ${opt.inactiveText}`
           }`}
@@ -473,7 +473,7 @@ export default function TrackerEditModal({
                 type="button"
                 onClick={handleSaveAndClose}
                 disabled={isLoading}
-                className="flex-1 h-9 sm:h-10 inline-flex items-center justify-center rounded-md bg-primary hover:bg-primary-hover px-4 text-xs sm:text-sm font-bold text-primary-foreground shadow-sm shadow-primary/25 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
+                className="flex-1 h-10 inline-flex items-center justify-center rounded-md bg-primary hover:bg-primary-hover px-4 text-xs sm:text-sm font-bold text-primary-foreground shadow-xs active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring transition-colors cursor-pointer disabled:opacity-50"
               >
                 Simpan perubahan
               </button>

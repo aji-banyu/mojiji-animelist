@@ -172,11 +172,13 @@ function mapHomeItems(items = [], defaultType = "anime") {
       score:
         typeof item.score === "number"
           ? item.score
-          : parseFloat(item.score) || 8.5,
-      metaCount: item.episodes || item.metaCount || (defaultType === "anime" ? "24 Eps" : "Manga"),
-      episodes: item.episodes || item.metaCount || (defaultType === "anime" ? "24 Eps" : "Manga"),
-      views: item.views || "1.2m",
-      year: item.year || "2024",
+          : Number.isFinite(parseFloat(item.score))
+            ? parseFloat(item.score)
+            : null,
+      metaCount: item.episodes || item.metaCount || null,
+      episodes: item.episodes || item.metaCount || null,
+      views: item.views || null,
+      year: item.year || null,
       image: item.image,
       bannerImage: item.bannerImage || item.image,
       genres: normalizeGenres(item.genres),
@@ -633,7 +635,7 @@ export default function RootHomePage() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 max-w-[calc(100vw-2rem)] flex items-center gap-2 rounded-xl border border-border/60 bg-surface px-4 py-3 text-xs font-semibold text-text shadow-sm backdrop-blur-md animate-in fade-in slide-in-from-bottom-3 duration-200"
+          className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 max-w-[calc(100vw-2rem)] flex items-center gap-2 rounded-xl border border-border bg-surface px-4 py-3 text-xs font-semibold text-text shadow-md animate-in fade-in slide-in-from-bottom-3 duration-200"
         >
           <span className={`flex h-2 w-2 rounded-full ${toastDotClass}`} />
           <span>{toast.message}</span>

@@ -23,10 +23,10 @@ const Input = React.forwardRef(function Input(
         aria-invalid={error ? "true" : undefined}
         className={cn(
           "h-10 sm:h-11 w-full rounded-lg border border-border bg-surface px-3 sm:px-3.5 py-2 text-sm text-text placeholder:text-text-3 transition-colors outline-none",
-          "hover:border-border-hover focus:border-primary focus:outline-none focus:ring-0",
+          "hover:border-border-hover focus:border-primary focus-visible:ring-2 focus-visible:ring-primary-ring",
           "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-45",
           isPassword && "pr-10",
-          error && "border-destructive focus:border-destructive focus:ring-0",
+          error && "border-destructive focus:border-destructive focus-visible:ring-destructive/35",
           className
         )}
         {...props}

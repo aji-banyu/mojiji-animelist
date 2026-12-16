@@ -19,6 +19,7 @@ import useThemeStore from "@/store/themeStore";
 import useTrackerStore from "@/store/trackerStore";
 import { logoutApi } from "@/lib/api";
 import { clearHomeReturnState } from "@/lib/homeScrollState";
+import { getUserInitials, resolveProfileMediaUrl } from "@/lib/profilePresets";
 import NavbarSearch from "@/components/NavbarSearch";
 
 const NAV_ITEMS = [
@@ -32,7 +33,7 @@ const MOBILE_NAV_ITEMS = [
   { label: "Jelajah", href: "/explore/", aliases: ["/explore", "/detail"], icon: Compass },
   { label: "Tracker", href: "/tracker/", aliases: ["/tracker"], icon: BookMarked },
   {
-    label: "Profile",
+    label: "Profil",
     href: "/profile/",
     guestHref: "/login/?redirect=/profile/",
     aliases: ["/profile"],
@@ -65,7 +66,15 @@ export default function Navbar() {
 
   // State Avatar Dropdown Menu
   const [avatarMenuOpen, setAvatarMenuOpen] = useState(false);
+  const [avatarImgFailed, setAvatarImgFailed] = useState(false);
   const avatarRef = useRef(null);
+
+  const resolvedAvatarUrl = resolveProfileMediaUrl(user?.avatarUrl);
+  const avatarInitials = getUserInitials(user?.displayName, user?.username);
+
+  useEffect(() => {
+    setAvatarImgFailed(false);
+  }, [resolvedAvatarUrl]);
 
   // State Konfirmasi Modal Logout
   const [showLogoutModal, setShowLogoutModal] = useState(false);
@@ -77,7 +86,7 @@ export default function Navbar() {
   const toggleTheme = useThemeStore((s) => s.toggleTheme);
   const isDark = theme === "dark";
 
-  // State Scroll untuk Efek Transparan Halus Header di Beranda & Detail
+  // State Scroll untuk Efek Transparan Halus Header di Beranda, Detail, & Profil
   const [isScrolled, setIsScrolled] = useState(false);
 
   // Normalisasi rute halaman aktif
@@ -86,7 +95,8 @@ export default function Navbar() {
     normalizedPath === "/" ||
     normalizedPath === "/home" ||
     normalizedPath === "/dashboard" ||
-    normalizedPath === "/detail";
+    normalizedPath === "/detail" ||
+    normalizedPath === "/profile";
 
   // Hangatkan prefetch rute navigasi utama agar transisi lebih responsif
   useEffect(() => {
@@ -306,12 +316,12 @@ export default function Navbar() {
             type="button"
             onClick={handleToggleTheme}
             aria-label="Ganti tema"
-            className="flex h-7 w-7 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-border bg-surface text-text-2 hover:bg-surface-2 hover:text-text shadow-none outline-none focus:outline-none transition-colors duration-150 cursor-pointer shrink-0"
+            className="flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-border bg-surface text-text-2 hover:bg-surface-2 hover:text-text shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring transition-colors duration-150 cursor-pointer shrink-0"
           >
             {isDark ? (
-              <Moon size={13} className="sm:h-[15px] sm:w-[15px]" />
+              <Moon size={15} aria-hidden="true" />
             ) : (
-              <Sun size={13} className="sm:h-[15px] sm:w-[15px]" />
+              <Sun size={15} aria-hidden="true" />
             )}
           </button>
 
@@ -321,17 +331,17 @@ export default function Navbar() {
               href="/reminder/"
               aria-label="Pengingat Jadwal"
               title="Pengingat Jadwal"
-              className={`hidden md:flex h-9 w-9 items-center justify-center rounded-full border shadow-none outline-none focus:outline-none transition-colors duration-150 cursor-pointer shrink-0 select-none ${
+              className={`hidden md:flex h-9 w-9 items-center justify-center rounded-full border shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring transition-colors duration-150 cursor-pointer shrink-0 select-none ${
                 normalizedPath === "/reminder"
-                  ? "border-primary/60 bg-primary/15 text-primary-text dark:text-primary"
+                  ? "border-primary/60 bg-primary/15 text-primary-text"
                   : "border-border bg-surface text-text-2 hover:bg-surface-2 hover:text-text active:scale-95"
               }`}
             >
-              <Bell size={15} />
+              <Bell size={15} aria-hidden="true" />
             </Link>
           )}
 
-          {/* Autentikasi Pengguna: Avatar & Dropdown hanya di >= md (mobile sudah ada tab Profile di bawah), atau Tombol Masuk jika tamu */}
+          {/* Autentikasi Pengguna: Avatar & Dropdown hanya di >= md (mobile sudah ada tab Profil di bawah), atau Tombol Masuk jika tamu */}
           {user ? (
             <div className="relative hidden md:block shrink-0" ref={avatarRef}>
               <button
@@ -339,25 +349,58 @@ export default function Navbar() {
                 onClick={() => setAvatarMenuOpen((prev) => !prev)}
                 aria-label="Menu profil pengguna"
                 aria-expanded={avatarMenuOpen}
-                className={`flex h-9 w-9 items-center justify-center rounded-full border bg-surface shadow-none outline-none focus:outline-none transition-colors duration-150 cursor-pointer select-none ${
+                className={`flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border bg-surface shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring transition-colors duration-150 cursor-pointer select-none ${
                   avatarMenuOpen
-                    ? "border-border-hover text-text bg-surface-2"
+                    ? "border-primary text-text bg-surface-2"
                     : "border-border text-text-2 hover:bg-surface-2 hover:text-text active:scale-95"
                 }`}
               >
-                <User size={16} />
+                {resolvedAvatarUrl && !avatarImgFailed ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={resolvedAvatarUrl}
+                    alt={user?.displayName || user?.username || "Foto profil"}
+                    width={36}
+                    height={36}
+                    onError={() => setAvatarImgFailed(true)}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <span className="text-[11px] font-bold tracking-tight text-primary-text">
+                    {avatarInitials}
+                  </span>
+                )}
               </button>
 
-              {/* Menu Dropdown Avatar */}
+              {/* Menu Dropdown Avatar (solid surface sesuai batas dosis R-10) */}
               {avatarMenuOpen && (
-                <div className="absolute right-0 top-[44px] z-50 w-52 rounded-xl border border-border bg-surface/95 backdrop-blur-md p-1.5 shadow-xl origin-top-right animate-in fade-in zoom-in-95 slide-in-from-top-2 duration-200 ease-out">
-                  <div className="border-b border-border px-3 py-2">
-                    <p className="truncate text-xs font-bold text-text">
-                      {user?.username}
-                    </p>
-                    <p className="truncate text-[11px] text-text-2">
-                      {user?.email}
-                    </p>
+                <div className="absolute right-0 top-[44px] z-50 w-56 rounded-xl border border-border bg-surface p-1.5 shadow-xl origin-top-right animate-in fade-in zoom-in-95 slide-in-from-top-2 duration-200 ease-out">
+                  <div className="flex items-center gap-2.5 border-b border-border px-2.5 py-2">
+                    <div className="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-border bg-surface-2 flex items-center justify-center select-none">
+                      {resolvedAvatarUrl && !avatarImgFailed ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={resolvedAvatarUrl}
+                          alt=""
+                          width={32}
+                          height={32}
+                          onError={() => setAvatarImgFailed(true)}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <span className="text-[10px] font-bold text-primary-text">
+                          {avatarInitials}
+                        </span>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-bold text-text">
+                        {user?.displayName || user?.username}
+                      </p>
+                      <p className="truncate text-[11px] text-text-2">
+                        {user?.email}
+                      </p>
+                    </div>
                   </div>
 
                   <div className="py-1">
@@ -408,12 +451,12 @@ export default function Navbar() {
           ) : (
             <Link
               href="/login/"
-              className="inline-flex h-7 sm:h-9 min-w-[68px] sm:min-w-[96px] items-center justify-center gap-1 sm:gap-1.5 rounded-[4px] bg-[#2FA3D0] hover:bg-[#258BB3] active:bg-[#1E7598] active:scale-[0.98] shadow-sm shadow-[#2FA3D0]/20 outline-none focus-visible:ring-2 focus-visible:ring-primary-ring px-2.5 sm:px-4 text-[11px] sm:text-sm font-bold text-primary-foreground transition-all duration-150 select-none shrink-0 cursor-pointer"
+              className="inline-flex h-10 sm:h-9 min-w-[76px] sm:min-w-[96px] items-center justify-center gap-1.5 rounded-md bg-primary hover:bg-primary-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring px-3 sm:px-4 text-xs sm:text-sm font-bold text-primary-foreground transition-colors duration-150 select-none shrink-0 cursor-pointer"
             >
               <User
-                size={12}
+                size={14}
                 strokeWidth={2.35}
-                className="shrink-0 sm:h-[15px] sm:w-[15px]"
+                className="shrink-0"
                 aria-hidden="true"
               />
               <span>Masuk</span>
@@ -428,7 +471,7 @@ export default function Navbar() {
     {/* ========================================================================= */}
     <nav
       aria-label="Navigasi Mobile"
-      className="md:hidden fixed bottom-0 inset-x-0 z-50 border-t border-border bg-bg/95 backdrop-blur-lg px-2 py-2 grid grid-cols-4 items-center safe-area-bottom"
+      className="md:hidden fixed bottom-0 inset-x-0 z-50 border-t border-border bg-bg px-2 pt-1.5 grid grid-cols-4 items-center safe-area-bottom"
     >
       {MOBILE_NAV_ITEMS.map((item) => {
         const Icon = item.icon;
@@ -446,11 +489,26 @@ export default function Navbar() {
                 clearHomeReturnState();
               }
             }}
-            className={`flex flex-col items-center justify-center gap-1 py-0.5 text-[11px] font-medium transition-colors ${
+            aria-current={isActive ? "page" : undefined}
+            className={`flex min-h-[44px] flex-col items-center justify-center gap-1 py-1 rounded-md text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring ${
               isActive ? "text-primary-text font-semibold" : "text-text-2"
             }`}
           >
-            <Icon size={18} />
+            {item.href === "/profile/" && user && resolvedAvatarUrl && !avatarImgFailed ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={resolvedAvatarUrl}
+                alt=""
+                width={20}
+                height={20}
+                onError={() => setAvatarImgFailed(true)}
+                className={`h-5 w-5 rounded-full object-cover border ${
+                  isActive ? "border-primary" : "border-border"
+                }`}
+              />
+            ) : (
+              <Icon size={18} aria-hidden="true" />
+            )}
             <span className="truncate max-w-full leading-none">{item.label}</span>
           </Link>
         );

@@ -82,7 +82,7 @@ export default function Footer() {
   return (
     <footer
       aria-label="Footer Mojiji"
-      className="hidden md:block relative z-10 mt-auto w-full shrink-0 border-t border-border bg-surface/90 backdrop-blur-sm text-text select-none"
+      className="hidden md:block relative z-10 mt-auto w-full shrink-0 border-t border-border bg-surface text-text select-none"
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-5 pb-4">
         <div className="grid grid-cols-1 gap-5 md:gap-6 lg:grid-cols-12 lg:gap-8 items-start">
@@ -181,11 +181,32 @@ export default function Footer() {
           </div>
         </div>
 
-        {/* Baris Bawah: Hak Cipta di Pojok Kiri */}
-        <div className="mt-4 pt-3 border-t border-border/70 flex justify-start text-[11px] text-text-2">
+        {/* Baris Bawah: Hak Cipta & Kredit Sumber Data */}
+        <div className="mt-4 pt-3 border-t border-border/70 flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between text-[11px] text-text-2">
           <p className="text-left">
             &copy; <span suppressHydrationWarning>{new Date().getFullYear()}</span>{" "}
             <span className="font-semibold text-text">Mojiji</span>. Tracker &amp; Katalog Anime &amp; Manga.
+          </p>
+          <p className="text-left sm:text-right">
+            Sumber data katalog:{" "}
+            <a
+              href="https://tenrai.org"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-text hover:text-primary-text transition-colors underline decoration-border underline-offset-2"
+            >
+              Tenrai API
+            </a>{" "}
+            &amp;{" "}
+            <a
+              href="https://myanimelist.net"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-text hover:text-primary-text transition-colors underline decoration-border underline-offset-2"
+            >
+              MyAnimeList
+            </a>
+            .
           </p>
         </div>
       </div>

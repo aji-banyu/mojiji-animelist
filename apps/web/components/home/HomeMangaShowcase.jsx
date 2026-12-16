@@ -141,12 +141,12 @@ function formatYear(item) {
     if (match) return match[0];
     return String(item.year).trim();
   }
-  return "2024";
+  return null;
 }
 
 function formatViews(item) {
   if (item?.views) return String(item.views).trim();
-  return "1.2m";
+  return null;
 }
 
 function BentoCardMedia({ item, title, variant }) {
@@ -283,10 +283,10 @@ function MangaBentoCard({ item, slotClass, variant = "poster", stretchLandscape 
           title={isTracked ? "Sudah di Tracker" : "Tambah ke Tracker"}
           disabled={isSubmitting}
           className={[
-            "absolute bottom-2 right-2 z-10",
-            "flex h-7 w-7 sm:h-[30px] sm:w-[30px] items-center justify-center rounded-md",
-            "bg-[#2FA3D0] hover:bg-[#258BB3] active:bg-[#1E7598] active:scale-95",
-            "text-primary-foreground border border-[#d4e4ed]/20 shadow-md shadow-black/25",
+            "absolute bottom-2 right-2 z-10 before:content-[''] before:absolute before:-inset-2 md:before:-inset-1",
+            "flex h-8 w-8 sm:h-[30px] sm:w-[30px] items-center justify-center rounded-md",
+            "bg-primary hover:bg-primary-hover active:scale-95",
+            "text-primary-foreground border border-border/30 shadow-sm",
             "transition-all duration-200 ease-out outline-none focus-visible:ring-2 focus-visible:ring-primary-ring cursor-pointer",
             isSubmitting ? "opacity-80 cursor-wait !translate-y-0 !opacity-100" : "",
             "translate-y-0 opacity-100 md:translate-y-2 md:opacity-0 md:group-hover:translate-y-0 md:group-hover:opacity-100 md:group-focus-within:translate-y-0 md:group-focus-within:opacity-100",
@@ -310,7 +310,7 @@ function MangaBentoCard({ item, slotClass, variant = "poster", stretchLandscape 
       >
         <h3
           title={title}
-          className="text-xs sm:text-[13px] font-bold text-text line-clamp-1 group-hover:text-[#2FA3D0] transition-colors leading-snug tracking-tight"
+          className="text-xs sm:text-[13px] font-bold text-text line-clamp-1 group-hover:text-primary-text transition-colors leading-snug tracking-tight"
         >
           {title}
         </h3>
@@ -318,13 +318,19 @@ function MangaBentoCard({ item, slotClass, variant = "poster", stretchLandscape 
         <div className="flex items-center justify-between text-[11px] text-text-2 font-medium">
           <div className="flex items-center gap-1.5 truncate">
             <span className="font-semibold text-text/90">{countLabel}</span>
-            <span className="text-text-3 text-[9px]">•</span>
-            <span>{year}</span>
+            {year && (
+              <>
+                <span aria-hidden="true" className="text-text-3 text-[9px]">•</span>
+                <span>{year}</span>
+              </>
+            )}
           </div>
-          <div className="flex items-center gap-1 text-[11px] text-text-2 shrink-0 pl-1">
-            <Eye size={11} className="text-text-3" />
-            <span className="tabular-nums font-mono">{views}</span>
-          </div>
+          {views && (
+            <div className="flex items-center gap-1 text-[11px] text-text-2 shrink-0 pl-1">
+              <Eye size={11} aria-hidden="true" className="text-text-3" />
+              <span className="tabular-nums font-mono">{views}</span>
+            </div>
+          )}
         </div>
       </Link>
     </article>

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Check, Loader2, Plus } from "lucide-react";
+import { Check, Loader2, Pause, Play, Plus } from "lucide-react";
 import RatingBadge from "@/components/ui/RatingBadge";
 import TrackerAuthModal from "@/components/ui/TrackerAuthModal";
 import useAuthStore from "@/store/authStore";
@@ -21,6 +21,17 @@ export default function HeroBanner({ heroItems = [], onNotify }) {
 
   const [submittingId, setSubmittingId] = useState(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setPrefersReducedMotion(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   const trackedKeys = useMemo(() => {
     const keys = new Set();
@@ -35,14 +46,14 @@ export default function HeroBanner({ heroItems = [], onNotify }) {
     return keys;
   }, [trackerItems]);
 
-  // Auto-slide 6 detik sinkron dengan timer animasi progress bar (Opsi 1)
+  // Auto-slide 6 detik sinkron dengan timer animasi progress bar (berhenti saat dijeda / reduced motion)
   useEffect(() => {
-    if (heroItems.length <= 1) return;
+    if (heroItems.length <= 1 || isPaused || prefersReducedMotion) return;
     const timer = setTimeout(() => {
       setCurrentHeroIndex((prev) => (prev + 1) % heroItems.length);
     }, 6000);
     return () => clearTimeout(timer);
-  }, [heroItems.length, currentHeroIndex, setCurrentHeroIndex]);
+  }, [heroItems.length, currentHeroIndex, setCurrentHeroIndex, isPaused, prefersReducedMotion]);
 
   const safeHeroIndex =
     heroItems.length > 0 ? currentHeroIndex % heroItems.length : 0;
@@ -115,6 +126,9 @@ export default function HeroBanner({ heroItems = [], onNotify }) {
         <img
           src={activeHero.bannerImage || activeHero.image}
           alt={activeHero.title}
+          width={1920}
+          height={1080}
+          fetchPriority="high"
           className="absolute inset-0 h-full w-full object-cover object-top sm:object-center select-none scale-[1.03] sm:scale-105"
         />
       ) : (
@@ -194,11 +208,11 @@ export default function HeroBanner({ heroItems = [], onNotify }) {
             {activeHero.synopsis}
           </p>
 
-          {/* Tombol Aksi Hero */}
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3 pt-1 sm:pt-2">
+          {/* Tombol Aksi Hero (min 44px touch target di mobile, tanpa colored glow) */}
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-1 sm:pt-2">
             <Link
               href={`/detail/?type=${heroType}&id=${activeHero.id}`}
-              className="inline-flex h-8 sm:h-auto items-center justify-center px-3.5 sm:px-6 py-1.5 sm:py-2.5 rounded-[4px] bg-primary hover:bg-primary-hover text-primary-foreground font-bold text-[11px] sm:text-sm shadow-sm shadow-primary/25 transition-all active:scale-95 cursor-pointer"
+              className="inline-flex min-h-[44px] sm:min-h-[42px] items-center justify-center px-4 sm:px-6 py-2 sm:py-2.5 rounded-md bg-primary hover:bg-primary-hover text-primary-foreground font-bold text-xs sm:text-sm transition-colors active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring cursor-pointer"
             >
               Lihat detail
             </Link>
@@ -207,29 +221,29 @@ export default function HeroBanner({ heroItems = [], onNotify }) {
               type="button"
               onClick={() => handleQuickAdd(activeHero)}
               disabled={isSubmitting}
-              className="inline-flex h-8 sm:h-auto items-center gap-1 sm:gap-1.5 px-3 sm:px-5 py-1.5 sm:py-2.5 rounded-[4px] text-[11px] sm:text-sm font-bold bg-secondary hover:bg-secondary-hover text-secondary-foreground transition-all active:scale-95 cursor-pointer shadow-sm shadow-secondary/25 disabled:opacity-70"
+              className="inline-flex min-h-[44px] sm:min-h-[42px] items-center gap-1.5 px-4 sm:px-5 py-2 sm:py-2.5 rounded-md text-xs sm:text-sm font-bold bg-secondary hover:bg-secondary-hover text-secondary-foreground transition-colors active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring cursor-pointer disabled:opacity-70"
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 size={12} strokeWidth={2.5} className="animate-spin sm:h-3.5 sm:w-3.5" />
+                  <Loader2 size={14} strokeWidth={2.5} aria-hidden="true" className="animate-spin" />
                   <span>Menyimpan...</span>
                 </>
               ) : isTracked ? (
                 <>
-                  <Check size={12} strokeWidth={2.5} className="sm:h-3.5 sm:w-3.5" />
+                  <Check size={14} strokeWidth={2.5} aria-hidden="true" />
                   <span>Di Tracker</span>
                 </>
               ) : (
                 <>
-                  <Plus size={12} strokeWidth={2.5} className="sm:h-3.5 sm:w-3.5" />
+                  <Plus size={14} strokeWidth={2.5} aria-hidden="true" />
                   <span>Tracker</span>
                 </>
               )}
             </button>
           </div>
 
-          {/* Indikator Banner (6 Strip dengan Animasi Progress Bar Aksen Pink Pengisi Waktu 6 Detik) */}
-          <div className="flex items-center gap-1.5 sm:gap-2 pt-4 sm:pt-6 pb-1">
+          {/* Indikator Banner dengan target sentuh lega + tombol Jeda (R-03 & R-39) */}
+          <div className="flex items-center gap-1 sm:gap-1.5 pt-2 sm:pt-4">
             {heroItems.map((_, idx) => {
               const isActive = safeHeroIndex === idx;
               return (
@@ -238,23 +252,47 @@ export default function HeroBanner({ heroItems = [], onNotify }) {
                   type="button"
                   onClick={() => setCurrentHeroIndex(idx)}
                   aria-label={`Pindah ke slide ${idx + 1}`}
-                  className={`relative h-1.5 w-6 sm:w-8 rounded-full overflow-hidden transition-colors duration-300 cursor-pointer ${isActive
-                    ? "bg-indicator-inactive shadow-xs"
-                    : "bg-indicator-inactive hover:bg-indicator-inactive-hover"
-                    }`}
+                  aria-current={isActive ? "true" : undefined}
+                  className="group relative flex min-h-[44px] items-center px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring rounded cursor-pointer"
                 >
-                  {isActive && (
-                    <span
-                      key={safeHeroIndex}
-                      className="absolute inset-y-0 left-0 rounded-full bg-accent shadow-xs"
-                      style={{
-                        animation: "heroProgressBar 6s linear forwards",
-                      }}
-                    />
-                  )}
+                  <span
+                    className={`relative block h-1.5 w-6 sm:w-8 rounded-full overflow-hidden transition-colors duration-300 ${
+                      isActive
+                        ? "bg-indicator-inactive"
+                        : "bg-indicator-inactive group-hover:bg-indicator-inactive-hover"
+                    }`}
+                  >
+                    {isActive && (
+                      <span
+                        key={`${safeHeroIndex}-${isPaused ? "paused" : "play"}`}
+                        className="absolute inset-y-0 left-0 rounded-full bg-accent"
+                        style={
+                          isPaused || prefersReducedMotion
+                            ? { width: "100%" }
+                            : { animation: "heroProgressBar 6s linear forwards" }
+                        }
+                      />
+                    )}
+                  </span>
                 </button>
               );
             })}
+
+            {heroItems.length > 1 && !prefersReducedMotion && (
+              <button
+                type="button"
+                onClick={() => setIsPaused((prev) => !prev)}
+                aria-label={isPaused ? "Lanjutkan slide otomatis" : "Jeda slide otomatis"}
+                title={isPaused ? "Lanjutkan slide" : "Jeda slide"}
+                className="ml-1 inline-flex h-11 w-11 sm:h-8 sm:w-8 items-center justify-center rounded-md text-text-2 hover:bg-surface-2 hover:text-text transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring cursor-pointer"
+              >
+                {isPaused ? (
+                  <Play size={13} aria-hidden="true" />
+                ) : (
+                  <Pause size={13} aria-hidden="true" />
+                )}
+              </button>
+            )}
           </div>
         </div>
       </div>

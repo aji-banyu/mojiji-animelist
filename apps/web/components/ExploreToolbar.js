@@ -49,7 +49,8 @@ function ActiveBadgeChip({
 export default function ExploreToolbar({
   headerContent = null,
   leftMeta = null,
-  searchQuery = "",
+  searchInput = "",
+  appliedSearchQuery = "",
   onSearchChange,
   onSearchSubmit,
   onClearSearch,
@@ -95,7 +96,7 @@ export default function ExploreToolbar({
     sortOptions.find((s) => s.value === sortBy)?.label || "Urutkan";
 
   const activeChips = [];
-  if (searchQuery.trim()) {
+  if (appliedSearchQuery.trim()) {
     activeChips.push({
       key: "search",
       icon: isLoading ? (
@@ -104,7 +105,7 @@ export default function ExploreToolbar({
         <Search size={13} className="shrink-0 opacity-90" />
       ),
       label: "Hasil",
-      value: searchQuery,
+      value: appliedSearchQuery,
       quoted: true,
       onClear: onClearSearch,
       clearLabel: "Hapus pencarian",
@@ -151,25 +152,31 @@ export default function ExploreToolbar({
         <header className="flex flex-col gap-2.5 lg:block">
           {headerContent}
 
-          {/* Pencarian Mobile (di bawah judul pada < md) */}
-          <div className="md:hidden">
+          {/* Pencarian Mobile (di bawah judul pada < md, submit lewat Enter atau tombol Cari) */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              onSearchSubmit?.();
+            }}
+            className="flex items-center gap-2 md:hidden"
+          >
             <SearchInput
-              value={searchQuery}
+              value={searchInput}
               onChange={(e) => onSearchChange?.(e.target.value)}
               onClear={onClearSearch}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  e.currentTarget.blur();
-                  onSearchSubmit?.();
-                }
-              }}
-              placeholder="Cari judul..."
+              placeholder="Cari judul lalu tekan Cari..."
               aria-label="Cari judul anime atau manga"
               variant="navbar"
-              className="h-9"
+              className="h-10 flex-1"
             />
-          </div>
+            <Button
+              type="submit"
+              size="none"
+              className="h-10 shrink-0 rounded-full bg-primary hover:bg-primary-hover px-4 text-xs font-bold text-primary-foreground shadow-xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring"
+            >
+              Cari
+            </Button>
+          </form>
         </header>
 
         {/* Bar Kontrol: Mobile Filter + Info Jumlah (kiri) & Sort Dropdown (pojok kanan) */}
