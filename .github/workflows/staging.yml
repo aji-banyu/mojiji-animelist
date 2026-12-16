@@ -127,4 +127,5 @@ jobs:
             docker compose --env-file .env -f infra/compose/docker-compose.server.yml pull
             docker compose --env-file .env -f infra/compose/docker-compose.server.yml run --rm -e DATABASE_URL="${{ secrets.STAGING_DATABASE_URL }}" migrate --migrations-dir /db/migrations up
             docker compose --env-file .env -f infra/compose/docker-compose.server.yml up -d --remove-orphans
-            docker exec mojiji_caddy_server_staging caddy reload --config /etc/caddy/Caddyfile 2>/dev/null || docker restart mojiji_caddy_server_staging
+            sleep 2
+            docker exec mojiji_caddy_server_staging caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile 2>/dev/null || docker restart mojiji_caddy_server_staging
