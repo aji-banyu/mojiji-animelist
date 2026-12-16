@@ -55,7 +55,7 @@ export function DetailSynopsis({ synopsis }) {
             type="button"
             aria-expanded={isSynopsisExpanded}
             onClick={() => setIsSynopsisExpanded((prev) => !prev)}
-            className="inline-flex items-center gap-1 text-accent-text font-bold text-xs sm:text-sm hover:text-accent transition-colors cursor-pointer outline-none select-none"
+            className="inline-flex min-h-[36px] items-center gap-1 rounded text-accent-text font-bold text-xs sm:text-sm hover:text-accent transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring select-none"
           >
             <span>
               {isSynopsisExpanded

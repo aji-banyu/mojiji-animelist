@@ -6,7 +6,7 @@ export default function NotFound() {
   return (
     <div
       data-not-found="true"
-      className="flex min-h-screen flex-col items-center justify-center bg-bg px-4 text-text"
+      className="flex min-h-dvh flex-col items-center justify-center bg-bg px-4 text-text"
     >
       <div className="text-center space-y-5 max-w-md">
         <p className="text-7xl sm:text-8xl font-black tracking-tight font-heading text-text select-none">
@@ -18,7 +18,7 @@ export default function NotFound() {
         <div className="pt-1">
           <Link
             href="/"
-            className="inline-flex items-center justify-center rounded-full bg-primary hover:bg-primary-hover px-6 py-2.5 text-sm font-bold text-primary-foreground shadow-sm shadow-primary/25 transition-all active:scale-95"
+            className="inline-flex min-h-[44px] items-center justify-center rounded-lg bg-primary hover:bg-primary-hover px-6 py-2.5 text-sm font-bold text-primary-foreground shadow-xs transition-colors active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring"
           >
             Kembali ke Beranda
           </Link>

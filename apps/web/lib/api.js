@@ -221,6 +221,70 @@ export async function getMeApi() {
   return await apiClient.get("/api/users/me");
 }
 
+/**
+ * Unggah berkas gambar profil (avatar/banner) biner langsung ke server (maks 2MB)
+ * POST /api/users/me/media?kind=avatar|banner
+ */
+export async function uploadProfileMediaApi(fileBlob, kind = "avatar") {
+  const safeKind = kind === "banner" ? "banner" : "avatar";
+  if (USE_MOCK) {
+    await simulateNetworkDelay(250);
+    return {
+      success: true,
+      data: {
+        id: `mock_${safeKind}_${Date.now()}`,
+        kind: safeKind,
+        mimeType: fileBlob?.type || "image/jpeg",
+        url: `/api/users/media/00000000-0000-4000-8000-000000000001`,
+        user: mockMeSuccess.data,
+      },
+    };
+  }
+
+  return await apiClient.post(
+    `/api/users/me/media?kind=${encodeURIComponent(safeKind)}`,
+    fileBlob,
+    {
+      headers: {
+        "Content-Type": fileBlob?.type || "image/jpeg",
+      },
+      timeout: 20000,
+    }
+  );
+}
+
+/**
+ * Perbarui profil pengguna yang sedang login di backend (tanpa localStorage)
+ * PATCH /api/users/me
+ */
+export async function updateUserProfileApi({
+  displayName = null,
+  bio = null,
+  avatarUrl = null,
+  bannerUrl = null,
+}) {
+  if (USE_MOCK) {
+    await simulateNetworkDelay(250);
+    return {
+      success: true,
+      data: {
+        ...mockMeSuccess.data,
+        displayName,
+        bio,
+        avatarUrl,
+        bannerUrl,
+      },
+    };
+  }
+
+  return await apiClient.patch("/api/users/me", {
+    displayName,
+    bio,
+    avatarUrl,
+    bannerUrl,
+  });
+}
+
 // ============================================================
 // 2. CATALOG (SEARCH & DETAIL ANIME/MANGA)
 // ============================================================
@@ -312,17 +376,28 @@ export async function getTrackerItemApi(type, malId) {
     const res = await getTrackerListApi();
     if (res && res.success && Array.isArray(res.data)) {
       const numericId = Number(malId);
+      const targetType = String(type || "anime").toLowerCase();
       const found = res.data.find((item) => {
-        const itemMalId = Number(item.malId || item.mal_id);
-        const itemType = (item.mediaType || item.media_type || "").toLowerCase();
-        return itemMalId === numericId && (!itemType || itemType === String(type).toLowerCase());
+        const itemMalId = Number(item.malId ?? item.mal_id);
+        const itemType = String(item.mediaType || item.media_type || "").toLowerCase();
+        return itemMalId === numericId && (!itemType || itemType === targetType);
       });
-      return found || null;
+      return {
+        success: true,
+        data: found || null,
+        items: res.data,
+      };
     }
   } catch {
-    return null;
+    return {
+      success: false,
+      data: null,
+    };
   }
-  return null;
+  return {
+    success: false,
+    data: null,
+  };
 }
 
 /**
@@ -410,6 +485,45 @@ export async function deleteTrackerApi(id) {
   return await apiClient.delete(`/api/tracker/${id}`);
 }
 
+/**
+ * Ambil log aktivitas tracking lengkap milik pengguna
+ * GET /api/tracker/activities?page=1&limit=50&order=desc
+ */
+export async function getTrackerActivitiesApi(
+  { page = 1, limit = 50, order = "desc" } = {},
+  signal = null
+) {
+  if (USE_MOCK) {
+    await simulateNetworkDelay(200);
+    return {
+      success: true,
+      data: {
+        activities: [],
+        pagination: { page: 1, limit, total: 0, totalPages: 0 },
+        source: "activity_log",
+      },
+    };
+  }
+
+  return await apiClient.get("/api/tracker/activities", {
+    params: { page, limit, order },
+    signal: signal || undefined,
+  });
+}
+
+/**
+ * Hapus log aktivitas tracking pengguna di backend (tanpa menghapus koleksi tracker)
+ * DELETE /api/tracker/activities
+ */
+export async function clearTrackerActivitiesApi() {
+  if (USE_MOCK) {
+    await simulateNetworkDelay(200);
+    return { success: true, data: { deletedCount: 0 } };
+  }
+
+  return await apiClient.delete("/api/tracker/activities");
+}
+
 // ============================================================
 // 4. INTERACTION / COMMENTS (MJ-131 - US-005)
 // ============================================================
@@ -447,6 +561,37 @@ async function deleteResourceById(basePath, resourceId, emptyIdMessage) {
   return res && typeof res === "object" ? res : { success: true };
 }
 
+export function getCommentStreamUrl(type = "anime", malId) {
+  const { mediaType, numericId } = normalizeMediaTarget(type, malId, "komentar");
+  const base = API_BASE_URL.replace(/\/+$/, "");
+  return `${base}/api/comments/${encodeURIComponent(mediaType)}/${numericId}/stream`;
+}
+
+/**
+ * Ambil seluruh riwayat komentar milik pengguna yang sedang login (Halaman Profil)
+ * GET /api/comments/me?page=1&limit=50
+ */
+export async function getMyCommentsApi(
+  { page = 1, limit = 50 } = {},
+  signal = null
+) {
+  if (USE_MOCK) {
+    await simulateNetworkDelay(200);
+    return {
+      success: true,
+      data: {
+        comments: [],
+        pagination: { page: 1, limit, total: 0, totalPages: 0 },
+      },
+    };
+  }
+
+  return await apiClient.get("/api/comments/me", {
+    params: { page, limit },
+    signal: signal || undefined,
+  });
+}
+
 /**
  * Ambil daftar komentar publik per judul anime/manga
  * GET /api/comments/:mediaType/:malId?page=1&limit=20
@@ -467,16 +612,25 @@ export async function getCommentsApi(
 }
 
 /**
- * Kirim komentar baru pada judul anime/manga (Wajib login)
+ * Kirim komentar baru atau balasan pada judul anime/manga (Wajib login)
  * POST /api/comments/:mediaType/:malId
  */
-export async function createCommentApi({ type = "anime", malId, content }) {
+export async function createCommentApi({
+  type = "anime",
+  malId,
+  content,
+  parentId = null,
+}) {
   const { mediaType, numericId } = normalizeMediaTarget(type, malId, "komentar");
   const trimmedContent = typeof content === "string" ? content.trim() : "";
+  const payload = { content: trimmedContent };
+  if (parentId) {
+    payload.parentId = String(parentId).trim();
+  }
 
   return await apiClient.post(
     `/api/comments/${encodeURIComponent(mediaType)}/${numericId}`,
-    { content: trimmedContent }
+    payload
   );
 }
 

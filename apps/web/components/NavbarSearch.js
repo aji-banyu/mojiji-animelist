@@ -32,15 +32,24 @@ export default function NavbarSearch() {
     setQuery(params.get("q") || "");
   }, [isExplorePage]);
 
-  // Sinkronkan saat user navigasi back/forward di halaman Explore
+  // Sinkronkan saat user navigasi back/forward atau reset pencarian dari halaman Explore
   useEffect(() => {
-    if (!isExplorePage) return;
-    const sync = () => {
+    if (!isExplorePage) return undefined;
+    const syncFromUrl = () => {
       const params = new URLSearchParams(window.location.search);
       setQuery(params.get("q") || "");
     };
-    window.addEventListener("popstate", sync);
-    return () => window.removeEventListener("popstate", sync);
+    const syncFromEvent = (e) => {
+      if (e?.detail && typeof e.detail.q === "string") {
+        setQuery(e.detail.q);
+      }
+    };
+    window.addEventListener("popstate", syncFromUrl);
+    window.addEventListener("mojiji:explore-query-sync", syncFromEvent);
+    return () => {
+      window.removeEventListener("popstate", syncFromUrl);
+      window.removeEventListener("mojiji:explore-query-sync", syncFromEvent);
+    };
   }, [isExplorePage]);
 
   // Alihkan pencarian ke halaman Explore saat enter ditekan atau panah diklik
@@ -157,7 +166,8 @@ export default function NavbarSearch() {
     }
   }, []);
 
-  // Handler input dengan jeda debounce 280ms
+  // Handler input: di halaman Jelajah tidak request per huruf (submit lewat Enter/tombol panah),
+  // sedangkan di halaman Home & lainnya tetap mempertahankan autocomplete debounce 280ms.
   const handleInputChange = (e) => {
     const val = e.target.value;
     setQuery(val);
@@ -166,21 +176,17 @@ export default function NavbarSearch() {
       clearTimeout(timerRef.current);
     }
 
+    if (isExplorePage) {
+      setIsOpen(false);
+      setIsLoading(false);
+      return;
+    }
+
     if (!val.trim()) {
       setResults([]);
       setIsOpen(false);
       setIsLoading(false);
       setHasSearched(false);
-      // Hapus ?q= dari URL saat input dikosongkan di halaman Explore
-      if (isExplorePage && typeof window !== "undefined") {
-        const current = new URLSearchParams(window.location.search);
-        if (current.has("q")) {
-          current.delete("q");
-          current.delete("page");
-          const qs = current.toString();
-          router.replace(qs ? `/explore/?${qs}` : "/explore/", { scroll: false });
-        }
-      }
       return;
     }
 
@@ -214,14 +220,14 @@ export default function NavbarSearch() {
         e.preventDefault();
         inputRef.current?.focus();
         setIsFocused(true);
-        if (query.trim()) {
+        if (!isExplorePage && query.trim()) {
           setIsOpen(true);
         }
       }
     };
     window.addEventListener("keydown", handleGlobalKeyDown);
     return () => window.removeEventListener("keydown", handleGlobalKeyDown);
-  }, [query]);
+  }, [query, isExplorePage]);
 
   // Event listener klik di luar komponen untuk menutup dropdown popup
   useEffect(() => {
@@ -258,7 +264,7 @@ export default function NavbarSearch() {
           onChange={handleInputChange}
           onFocus={() => {
             setIsFocused(true);
-            if (query.trim()) setIsOpen(true);
+            if (!isExplorePage && query.trim()) setIsOpen(true);
           }}
           onBlur={() => {
             setIsFocused(false);
@@ -299,8 +305,8 @@ export default function NavbarSearch() {
       {/* ========================================================================= */}
       {/* 2. DROPDOWN POPUP HASIL PENCARIAN (Sesuai Gambar 2)                        */}
       {/* ========================================================================= */}
-      {isOpen && query.trim().length > 0 && (
-        <div className="absolute right-0 top-full mt-2 w-[280px] sm:w-[320px] md:w-[340px] z-50 rounded-2xl border border-border bg-surface shadow-2xl overflow-hidden backdrop-blur-xl animate-in fade-in slide-in-from-top-2 duration-150">
+      {!isExplorePage && isOpen && query.trim().length > 0 && (
+        <div className="absolute right-0 top-full mt-2 w-[280px] sm:w-[320px] md:w-[340px] z-50 rounded-2xl border border-border bg-surface shadow-xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-150">
           {isLoading ? (
             /* State Loading dengan Animasi Halus */
             <div className="p-6 flex items-center justify-center gap-2.5 text-text-2 text-xs sm:text-sm">

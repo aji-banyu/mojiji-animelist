@@ -47,7 +47,7 @@ function formatEpisodes(item) {
   return str;
 }
 
-// Format tahun (misal: "2024")
+// Format tahun (misal: "2024"); kembalikan null jika sumber tidak menyediakan tahun
 function formatYear(item) {
   if (item.year) {
     const str = String(item.year).trim();
@@ -55,13 +55,13 @@ function formatYear(item) {
     if (match) return match[0];
     return str;
   }
-  return "2024";
+  return null;
 }
 
-// Format total watch / views (misal: "2.1m", "850k")
+// Format total watch / views (misal: "2.1m", "850k"); kembalikan null jika tidak tersedia
 function formatViews(item) {
   if (item.views) return String(item.views).trim();
-  return "1.2m";
+  return null;
 }
 
 export default function CatalogCard({
@@ -188,14 +188,13 @@ export default function CatalogCard({
           </div>
 
           {isLandscape && item.statusBadge && (
-            <span className="absolute bottom-1.5 left-1.5 sm:bottom-2 sm:left-2 z-10 inline-flex items-center gap-1 sm:gap-1.5 rounded-[4px] bg-[#0b0d12]/80 border border-[#d4e4ed]/15 px-1.5 sm:px-2 py-0.5 text-[8.5px] sm:text-[10px] font-semibold text-[#e6f0f5] backdrop-blur-sm pointer-events-none">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#2FA3D0]" />
+            <span className="absolute bottom-1.5 left-1.5 sm:bottom-2 sm:left-2 z-10 inline-flex items-center rounded-[4px] bg-[#0b0d12]/85 border border-[#d4e4ed]/15 px-1.5 sm:px-2 py-0.5 text-[8.5px] sm:text-[10px] font-semibold text-[#e6f0f5] pointer-events-none">
               <span>{item.statusBadge}</span>
             </span>
           )}
         </Link>
 
-        {/* Tombol Quick-Add Tracker: kotak sedikit rounded, biru #2FA3D0, slide-up saat hover desktop, selalu tampil di mobile */}
+        {/* Tombol Quick-Add Tracker: area sentuh diperluas via pseudo-element agar nyaman di mobile */}
         <button
           type="button"
           onClick={handleQuickAdd}
@@ -203,12 +202,12 @@ export default function CatalogCard({
           title={isTracked ? "Sudah di Tracker" : "Tambah ke Tracker"}
           disabled={isSubmitting}
           className={[
-            "absolute z-10",
+            "absolute z-10 before:content-[''] before:absolute before:-inset-2 md:before:-inset-1",
             compactMobile
-              ? "bottom-1.5 right-1.5 sm:bottom-2 sm:right-2 flex h-6 w-6 sm:h-[30px] sm:w-[30px] items-center justify-center rounded-md"
-              : "bottom-2 right-2 flex h-7 w-7 sm:h-[30px] sm:w-[30px] items-center justify-center rounded-md",
-            "bg-[#2FA3D0] hover:bg-[#258BB3] active:bg-[#1E7598] active:scale-95",
-            "text-primary-foreground border border-[#d4e4ed]/20 shadow-md shadow-black/25",
+              ? "bottom-1.5 right-1.5 sm:bottom-2 sm:right-2 flex h-7 w-7 sm:h-[30px] sm:w-[30px] items-center justify-center rounded-md"
+              : "bottom-2 right-2 flex h-8 w-8 sm:h-[30px] sm:w-[30px] items-center justify-center rounded-md",
+            "bg-primary hover:bg-primary-hover active:scale-95",
+            "text-primary-foreground border border-border/30 shadow-sm",
             "transition-all duration-200 ease-out outline-none focus-visible:ring-2 focus-visible:ring-primary-ring cursor-pointer",
             isSubmitting ? "opacity-80 cursor-wait !translate-y-0 !opacity-100" : "",
             "translate-y-0 opacity-100 md:translate-y-2 md:opacity-0 md:group-hover:translate-y-0 md:group-hover:opacity-100 md:group-focus-within:translate-y-0 md:group-focus-within:opacity-100",
@@ -238,7 +237,7 @@ export default function CatalogCard({
       >
         <h3
           title={title}
-          className={`font-bold text-text group-hover:text-[#2FA3D0] transition-colors leading-snug tracking-tight ${
+          className={`font-bold text-text group-hover:text-primary-text transition-colors leading-snug tracking-tight ${
             compactMobile && !isLandscape
               ? "text-[11px] sm:text-[13px] line-clamp-2 sm:line-clamp-1 min-h-[2.75em] sm:min-h-0"
               : isLandscape
@@ -249,7 +248,7 @@ export default function CatalogCard({
           {title}
         </h3>
 
-        {/* Metadata Baris: [12 Eps • 2024] [👁 2.1m] */}
+        {/* Metadata Baris: hanya tampilkan tahun & views yang tersedia dari sumber asli */}
         <div
           className={`flex items-center justify-between gap-1 text-text-2 font-medium pt-0.5 min-w-0 ${
             compactMobile
@@ -261,29 +260,36 @@ export default function CatalogCard({
         >
           <div className="flex items-center gap-1 sm:gap-1.5 truncate min-w-0">
             <span className="font-semibold text-text/90 truncate">{eps}</span>
-            <span
-              className={`text-text-3 text-[9px] shrink-0 ${
-                compactMobile && !isLandscape ? "hidden sm:inline" : ""
+            {year && (
+              <>
+                <span
+                  aria-hidden="true"
+                  className={`text-text-3 text-[9px] shrink-0 ${
+                    compactMobile && !isLandscape ? "hidden sm:inline" : ""
+                  }`}
+                >
+                  •
+                </span>
+                <span className={`shrink-0 ${compactMobile && !isLandscape ? "hidden sm:inline" : ""}`}>
+                  {year}
+                </span>
+              </>
+            )}
+          </div>
+          {views && (
+            <div
+              className={`flex items-center gap-0.5 sm:gap-1 text-text-2 shrink-0 pl-0.5 ${
+                compactMobile
+                  ? isLandscape
+                    ? "text-[9.5px] sm:text-[11px]"
+                    : "text-[9px] sm:text-[11px]"
+                  : "text-[10px] sm:text-[11px]"
               }`}
             >
-              •
-            </span>
-            <span className={`shrink-0 ${compactMobile && !isLandscape ? "hidden sm:inline" : ""}`}>
-              {year}
-            </span>
-          </div>
-          <div
-            className={`flex items-center gap-0.5 sm:gap-1 text-text-2 shrink-0 pl-0.5 ${
-              compactMobile
-                ? isLandscape
-                  ? "text-[9.5px] sm:text-[11px]"
-                  : "text-[9px] sm:text-[11px]"
-                : "text-[10px] sm:text-[11px]"
-            }`}
-          >
-            <Eye size={compactMobile ? 10 : 11} className="text-text-3 sm:h-[11px] sm:w-[11px]" />
-            <span className="tabular-nums font-mono">{views}</span>
-          </div>
+              <Eye size={compactMobile ? 10 : 11} aria-hidden="true" className="text-text-3 sm:h-[11px] sm:w-[11px]" />
+              <span className="tabular-nums font-mono">{views}</span>
+            </div>
+          )}
         </div>
       </Link>
     </div>

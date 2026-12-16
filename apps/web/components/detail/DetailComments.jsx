@@ -7,17 +7,21 @@ import {
   Send,
   User,
   ChevronDown,
+  ChevronUp,
   Check,
   ArrowUpDown,
   Trash2,
   AlertCircle,
   RotateCcw,
   Loader2,
+  Reply,
+  X,
 } from "lucide-react";
 import useAuthStore from "@/store/authStore";
 import { Button } from "@/components/ui/button";
 import {
   getCommentsApi,
+  getCommentStreamUrl,
   createCommentApi,
   deleteCommentApi,
 } from "@/lib/api";
@@ -25,6 +29,10 @@ import {
   extractApiErrorMessage,
   isCanceledRequest,
 } from "@/lib/apiError";
+import {
+  getUserInitials,
+  resolveProfileMediaUrl,
+} from "@/lib/profilePresets";
 import { cn } from "@/lib/utils";
 
 const MAX_COMMENT_LENGTH = 500;
@@ -60,15 +68,21 @@ function normalizeComment(raw) {
   const id = raw.id ?? raw._id;
   if (!id) return null;
 
+  const rawReplies = Array.isArray(raw.replies) ? raw.replies : [];
+
   return {
     id: String(id),
     userId: raw.userId ?? raw.user_id ?? null,
     username: raw.username || "Pengguna",
+    displayName: raw.displayName ?? raw.display_name ?? null,
+    avatarUrl: raw.avatarUrl ?? raw.avatar_url ?? null,
     mediaType: raw.mediaType ?? raw.media_type ?? "",
     malId: Number(raw.malId ?? raw.mal_id) || null,
+    parentId: raw.parentId ?? raw.parent_id ?? null,
     content: decodeCommentEntities(raw.content ?? ""),
     createdAt: raw.createdAt ?? raw.created_at ?? new Date().toISOString(),
     updatedAt: raw.updatedAt ?? raw.updated_at ?? raw.createdAt ?? raw.created_at ?? "",
+    replies: rawReplies.map(normalizeComment).filter(Boolean),
   };
 }
 
@@ -117,20 +131,44 @@ function autoResizeTextarea(el, maxHeight) {
   el.style.overflowY = el.scrollHeight > maxHeight ? "auto" : "hidden";
 }
 
-/* ─── Avatar (Ikon Profil Default Ringkas) ───────────────── */
-function Avatar({ size = "md", className = "" }) {
+/* ─── Avatar (Foto Profil User atau Inisial/Ikon Ringkas) ─── */
+function Avatar({ size = "md", avatarUrl = "", label = "", className = "" }) {
   const isSmall = size === "sm";
+  const [imgFailed, setImgFailed] = useState(false);
+  const resolvedUrl = resolveProfileMediaUrl(avatarUrl);
+  const initials = label ? getUserInitials(label, label) : "";
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [resolvedUrl]);
+
   return (
     <span
       aria-hidden="true"
       className={`${
         isSmall ? "h-5 w-5 sm:h-7 sm:w-7" : "h-6 w-6 sm:h-8 sm:w-8"
-      } shrink-0 rounded-full bg-surface-2 border border-border text-text-2 flex items-center justify-center select-none ${className}`}
+      } shrink-0 overflow-hidden rounded-full bg-surface-2 border border-border text-text-2 flex items-center justify-center select-none ${className}`}
     >
-      <User
-        size={isSmall ? 11 : 12}
-        className={isSmall ? "sm:h-[13px] sm:w-[13px]" : "sm:h-[15px] sm:w-[15px]"}
-      />
+      {resolvedUrl && !imgFailed ? (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img
+          src={resolvedUrl}
+          alt=""
+          width={32}
+          height={32}
+          onError={() => setImgFailed(true)}
+          className="h-full w-full object-cover"
+        />
+      ) : initials ? (
+        <span className={isSmall ? "text-[9px] sm:text-[10px] font-bold" : "text-[10px] sm:text-xs font-bold"}>
+          {initials}
+        </span>
+      ) : (
+        <User
+          size={isSmall ? 11 : 12}
+          className={isSmall ? "sm:h-[13px] sm:w-[13px]" : "sm:h-[15px] sm:w-[15px]"}
+        />
+      )}
     </span>
   );
 }
@@ -178,27 +216,39 @@ function CommentSkeletonList() {
   );
 }
 
-/* ─── Single Comment (Komentar Biasa Tanpa Like/Reply/Profil) ─── */
+/* ─── Single Comment Item (Mendukung Balas & Hapus Pemilik) ── */
 function CommentItem({
   comment,
+  avatarUrl = "",
+  displayLabel = "",
   nowMs,
   isOwner,
+  isReply = false,
+  isAuthenticated,
+  redirectPath,
   isConfirmingDelete,
   isDeleting,
+  onStartReply,
   onRequestDelete,
   onCancelDelete,
   onConfirmDelete,
 }) {
+  const authorName = displayLabel || comment.displayName || comment.username;
   return (
     <div className="flex gap-2 sm:gap-3 group">
-      <Avatar className="mt-0.5 sm:mt-0" />
+      <Avatar
+        size={isReply ? "sm" : "md"}
+        avatarUrl={avatarUrl}
+        label={authorName}
+        className="mt-0.5 sm:mt-0"
+      />
 
       <div className="flex-1 min-w-0">
         {/* Meta & Aksi Hapus Khusus Pemilik */}
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
             <span className="text-xs sm:text-sm font-bold text-text leading-none">
-              {comment.username}
+              {authorName}
             </span>
             <time
               dateTime={comment.createdAt}
@@ -220,16 +270,16 @@ function CommentItem({
                     type="button"
                     disabled={isDeleting}
                     onClick={() => onConfirmDelete(comment.id)}
-                    className="rounded px-1.5 py-0.5 text-[10px] sm:text-[11px] font-bold bg-destructive text-white hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1"
+                    className="rounded px-1.5 py-0.5 text-[10px] sm:text-[11px] font-bold bg-destructive text-white hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring"
                   >
-                    {isDeleting && <Loader2 size={10} className="animate-spin" />}
+                    {isDeleting && <Loader2 size={10} className="animate-spin" aria-hidden="true" />}
                     <span>Ya</span>
                   </button>
                   <button
                     type="button"
                     disabled={isDeleting}
                     onClick={onCancelDelete}
-                    className="rounded px-1.5 py-0.5 text-[10px] sm:text-[11px] font-semibold text-text-2 hover:text-text hover:bg-surface transition-colors cursor-pointer disabled:opacity-50"
+                    className="rounded px-1.5 py-0.5 text-[10px] sm:text-[11px] font-semibold text-text-2 hover:text-text hover:bg-surface transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring"
                   >
                     Batal
                   </button>
@@ -240,9 +290,9 @@ function CommentItem({
                   onClick={() => onRequestDelete(comment.id)}
                   aria-label="Hapus komentar"
                   title="Hapus komentar"
-                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] text-text-3 hover:text-destructive hover:bg-surface-2 transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] text-text-3 hover:text-destructive hover:bg-surface-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring"
                 >
-                  <Trash2 size={12} className="sm:h-[13px] sm:w-[13px]" />
+                  <Trash2 size={12} className="sm:h-[13px] sm:w-[13px]" aria-hidden="true" />
                   <span className="hidden sm:inline text-[11px] font-medium">Hapus</span>
                 </button>
               )}
@@ -254,6 +304,28 @@ function CommentItem({
         <p className="mt-1 text-xs sm:text-sm text-text leading-snug sm:leading-relaxed whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
           {comment.content}
         </p>
+
+        {/* Baris Aksi Balas */}
+        <div className="mt-1.5 flex items-center gap-3">
+          {isAuthenticated ? (
+            <button
+              type="button"
+              onClick={() => onStartReply(comment)}
+              className="inline-flex min-h-[28px] items-center gap-1 rounded-md px-1.5 py-0.5 -ml-1.5 text-[11px] font-semibold text-text-3 hover:text-primary-text hover:bg-surface-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring"
+            >
+              <Reply size={12} aria-hidden="true" />
+              <span>Balas</span>
+            </button>
+          ) : (
+            <Link
+              href={redirectPath}
+              className="inline-flex min-h-[28px] items-center gap-1 rounded-md px-1.5 py-0.5 -ml-1.5 text-[11px] font-semibold text-text-3 hover:text-primary-text hover:bg-surface-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring"
+            >
+              <Reply size={12} aria-hidden="true" />
+              <span>Balas</span>
+            </Link>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -283,14 +355,24 @@ export default function DetailComments({ type, malId }) {
   const [deletingId, setDeletingId] = useState(null);
   const [actionError, setActionError] = useState(null);
 
+  // State untuk fitur Balas Komentar
+  const [replyTarget, setReplyTarget] = useState(null); // { rootId, targetUsername }
+  const [replyValue, setReplyValue] = useState("");
+  const [isSubmittingReply, setIsSubmittingReply] = useState(false);
+  const [replyError, setReplyError] = useState(null);
+  const [expandedThreads, setExpandedThreads] = useState({});
+
   const [sortBy, setSortBy] = useState("newest");
   const [sortOpen, setSortOpen] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [reloadNonce, setReloadNonce] = useState(0);
 
   const textareaRef = useRef(null);
+  const replyTextareaRef = useRef(null);
   const sortRef = useRef(null);
   const fetchSeqRef = useRef(0);
+  const loadedPageRef = useRef(1);
+  const isSyncingRef = useRef(false);
 
   const normalizedType = String(type || "").trim().toLowerCase();
   const numericMalId = Number(malId);
@@ -367,6 +449,7 @@ export default function DetailComments({ type, malId }) {
         const pag = payload.pagination || {};
 
         setComments(normalized);
+        loadedPageRef.current = Number(pag.page) || 1;
         setPagination({
           page: Number(pag.page) || 1,
           limit: Number(pag.limit) || COMMENTS_PAGE_LIMIT,
@@ -407,6 +490,104 @@ export default function DetailComments({ type, malId }) {
     };
   }, [hasValidTarget, normalizedType, numericMalId, reloadNonce]);
 
+  /* ── Sinkronisasi senyap komentar & balasan (dipakai SSE, tab fokus, & fallback interval) ── */
+  const syncLatestComments = useCallback(async () => {
+    if (!hasValidTarget || isSyncingRef.current) return;
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+
+    isSyncingRef.current = true;
+    try {
+      const fetchLimit = Math.min(
+        50,
+        Math.max(COMMENTS_PAGE_LIMIT, loadedPageRef.current * COMMENTS_PAGE_LIMIT)
+      );
+      const res = await getCommentsApi({
+        type: normalizedType,
+        malId: numericMalId,
+        page: 1,
+        limit: fetchLimit,
+      });
+      const payload = res?.data || res || {};
+      const rawList = Array.isArray(payload.comments) ? payload.comments : [];
+      const freshTop = rawList.map(normalizeComment).filter(Boolean);
+      const pag = payload.pagination || {};
+
+      setComments((prev) => {
+        if (loadedPageRef.current <= 1) {
+          return freshTop;
+        }
+        const freshMap = new Map(freshTop.map((item) => [item.id, item]));
+        const extraOlder = prev.filter((item) => !freshMap.has(item.id));
+        return [...freshTop, ...extraOlder];
+      });
+
+      setPagination((prev) => ({
+        ...prev,
+        total: typeof pag.total === "number" ? pag.total : prev.total,
+        totalPages:
+          typeof pag.totalPages === "number"
+            ? Math.max(pag.totalPages, loadedPageRef.current)
+            : prev.totalPages,
+      }));
+      setNowMs(Date.now());
+    } catch {
+      // Abaikan kegagalan sinkronisasi latar belakang agar UX tetap tenang
+    } finally {
+      isSyncingRef.current = false;
+    }
+  }, [hasValidTarget, normalizedType, numericMalId]);
+
+  /* ── Realtime SSE Stream + Focus Sync + Fallback Polling ── */
+  useEffect(() => {
+    if (!hasValidTarget || typeof window === "undefined") return undefined;
+
+    let eventSource = null;
+    let sseOpen = false;
+    let closed = false;
+
+    if (typeof EventSource !== "undefined") {
+      try {
+        eventSource = new EventSource(getCommentStreamUrl(normalizedType, numericMalId));
+        eventSource.addEventListener("connected", () => {
+          sseOpen = true;
+        });
+        eventSource.addEventListener("comment_update", () => {
+          if (!closed) syncLatestComments();
+        });
+        eventSource.onerror = () => {
+          sseOpen = false;
+        };
+      } catch {
+        sseOpen = false;
+      }
+    }
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === "visible") {
+        syncLatestComments();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+    window.addEventListener("focus", handleVisibilityOrFocus);
+
+    const fallbackInterval = setInterval(() => {
+      if (!sseOpen && document.visibilityState === "visible") {
+        syncLatestComments();
+      }
+    }, 8000);
+
+    return () => {
+      closed = true;
+      clearInterval(fallbackInterval);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      if (eventSource) {
+        eventSource.close();
+      }
+    };
+  }, [hasValidTarget, normalizedType, numericMalId, syncLatestComments]);
+
   /* ── Muat halaman berikutnya ── */
   const handleLoadMore = useCallback(async () => {
     if (!hasValidTarget || isLoadingMore) return;
@@ -439,6 +620,7 @@ export default function DetailComments({ type, malId }) {
         }
         return merged;
       });
+      loadedPageRef.current = Number(pag.page) || nextPage;
       setPagination((prev) => ({
         page: Number(pag.page) || nextPage,
         limit: Number(pag.limit) || prev.limit,
@@ -567,7 +749,112 @@ export default function DetailComments({ type, malId }) {
     [handleSubmit, inputValue, isSubmitting]
   );
 
-  /* ── Hapus komentar milik sendiri ── */
+  /* ── Fokus otomatis pada kotak balasan saat dibuka ── */
+  useEffect(() => {
+    if (replyTarget && replyTextareaRef.current) {
+      replyTextareaRef.current.focus();
+      const len = replyTextareaRef.current.value.length;
+      replyTextareaRef.current.setSelectionRange(len, len);
+    }
+  }, [replyTarget]);
+
+  const handleStartReply = useCallback((rootComment, clickedComment) => {
+    const isNestedReply = clickedComment.id !== rootComment.id;
+    setReplyError(null);
+    setActionError(null);
+    setReplyTarget({
+      rootId: rootComment.id,
+      targetUsername: clickedComment.username,
+    });
+    setReplyValue(isNestedReply ? `@${clickedComment.username} ` : "");
+    setExpandedThreads((prev) => ({ ...prev, [rootComment.id]: true }));
+  }, []);
+
+  const handleCancelReply = useCallback(() => {
+    setReplyTarget(null);
+    setReplyValue("");
+    setReplyError(null);
+  }, []);
+
+  /* ── Kirim balasan komentar ke API (dengan parentId) ── */
+  const handleSubmitReply = useCallback(async () => {
+    const trimmed = replyValue.trim();
+    if (!trimmed || !user || !hasValidTarget || !replyTarget?.rootId || isSubmittingReply) {
+      return;
+    }
+
+    const content = trimmed.slice(0, MAX_COMMENT_LENGTH);
+    const parentId = replyTarget.rootId;
+
+    setIsSubmittingReply(true);
+    setReplyError(null);
+
+    try {
+      const res = await createCommentApi({
+        type: normalizedType,
+        malId: numericMalId,
+        content,
+        parentId,
+      });
+
+      const rawCreated = res?.data?.comment || res?.data || res;
+      const createdReply = normalizeComment(rawCreated) || {
+        id: `temp_reply_${Date.now()}`,
+        userId: user.id,
+        username: user.username,
+        mediaType: normalizedType,
+        malId: numericMalId,
+        parentId,
+        content,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        replies: [],
+      };
+
+      setNowMs(Date.now());
+      setComments((prev) =>
+        prev.map((item) => {
+          if (item.id !== parentId) return item;
+          const existingReplies = Array.isArray(item.replies) ? item.replies : [];
+          if (existingReplies.some((r) => r.id === createdReply.id)) return item;
+          return {
+            ...item,
+            replies: [...existingReplies, createdReply],
+          };
+        })
+      );
+      setExpandedThreads((prev) => ({ ...prev, [parentId]: true }));
+      setPagination((prev) => ({
+        ...prev,
+        total: prev.total + 1,
+      }));
+      setReplyTarget(null);
+      setReplyValue("");
+    } catch (err) {
+      if (err?.status === 401) {
+        logout();
+      }
+      setReplyError(
+        extractErrorMessage(
+          err,
+          "Gagal mengirim balasan komentar. Silakan coba lagi."
+        )
+      );
+    } finally {
+      setIsSubmittingReply(false);
+    }
+  }, [
+    hasValidTarget,
+    isSubmittingReply,
+    logout,
+    normalizedType,
+    numericMalId,
+    replyTarget,
+    replyValue,
+    user,
+  ]);
+
+  /* ── Hapus komentar atau balasan milik sendiri ── */
   const handleConfirmDelete = useCallback(
     async (commentId) => {
       if (!commentId || deletingId) return;
@@ -576,10 +863,29 @@ export default function DetailComments({ type, malId }) {
 
       try {
         await deleteCommentApi(commentId);
-        setComments((prev) => prev.filter((item) => item.id !== commentId));
+        let removedCount = 1;
+        setComments((prev) => {
+          const targetParent = prev.find((item) => item.id === commentId);
+          if (targetParent) {
+            removedCount = 1 + (Array.isArray(targetParent.replies) ? targetParent.replies.length : 0);
+            return prev.filter((item) => item.id !== commentId);
+          }
+          return prev.map((item) => {
+            const replies = Array.isArray(item.replies) ? item.replies : [];
+            if (!replies.some((r) => r.id === commentId)) return item;
+            return {
+              ...item,
+              replies: replies.filter((r) => r.id !== commentId),
+            };
+          });
+        });
+        if (replyTarget?.rootId === commentId) {
+          setReplyTarget(null);
+          setReplyValue("");
+        }
         setPagination((prev) => ({
           ...prev,
-          total: Math.max(0, prev.total - 1),
+          total: Math.max(0, prev.total - removedCount),
         }));
         setConfirmDeleteId(null);
       } catch (err) {
@@ -596,7 +902,7 @@ export default function DetailComments({ type, malId }) {
         setDeletingId(null);
       }
     },
-    [deletingId, logout]
+    [deletingId, logout, replyTarget?.rootId]
   );
 
   const canSubmit = Boolean(inputValue.trim()) && !isSubmitting && hasValidTarget;
@@ -687,7 +993,11 @@ export default function DetailComments({ type, malId }) {
 
         {user ? (
           <div className="flex gap-2 sm:gap-3 items-start">
-            <Avatar className="mt-0.5 sm:mt-1" />
+            <Avatar
+              avatarUrl={user?.avatarUrl}
+              label={user?.displayName || user?.username}
+              className="mt-0.5 sm:mt-1"
+            />
             <div
               onClick={() => {
                 if (!isSubmitting) textareaRef.current?.focus();
@@ -815,14 +1125,36 @@ export default function DetailComments({ type, malId }) {
                     comment.userId &&
                     String(user.id) === String(comment.userId)
                 );
+                const replies = Array.isArray(comment.replies) ? comment.replies : [];
+                const isThreadExpanded = Boolean(expandedThreads[comment.id]);
+                const visibleReplies =
+                  replies.length > 2 && !isThreadExpanded
+                    ? replies.slice(0, 2)
+                    : replies;
+                const hiddenReplyCount = Math.max(0, replies.length - visibleReplies.length);
+                const isReplyingHere = replyTarget?.rootId === comment.id;
+
                 return (
-                  <div key={comment.id} className="py-3 sm:py-5 first:pt-0 last:pb-0">
+                  <div key={comment.id} className="py-3.5 sm:py-5 first:pt-0 last:pb-0">
                     <CommentItem
                       comment={comment}
+                      avatarUrl={
+                        isOwner
+                          ? user?.avatarUrl || comment.avatarUrl || ""
+                          : comment.avatarUrl || ""
+                      }
+                      displayLabel={
+                        isOwner
+                          ? user?.displayName || comment.displayName || comment.username
+                          : comment.displayName || comment.username
+                      }
                       nowMs={nowMs}
                       isOwner={isOwner}
+                      isAuthenticated={Boolean(user)}
+                      redirectPath={redirectPath}
                       isConfirmingDelete={confirmDeleteId === comment.id}
                       isDeleting={deletingId === comment.id}
+                      onStartReply={(clicked) => handleStartReply(comment, clicked)}
                       onRequestDelete={(id) => {
                         setActionError(null);
                         setConfirmDeleteId(id);
@@ -830,6 +1162,161 @@ export default function DetailComments({ type, malId }) {
                       onCancelDelete={() => setConfirmDeleteId(null)}
                       onConfirmDelete={handleConfirmDelete}
                     />
+
+                    {/* Daftar Balasan Bertingkat (1 Level) */}
+                    {replies.length > 0 && (
+                      <div className="ml-6 sm:ml-10 mt-3 border-l-2 border-border/80 pl-3 sm:pl-4 space-y-3">
+                        {visibleReplies.map((reply) => {
+                          const isReplyOwner = Boolean(
+                            user?.id &&
+                              reply.userId &&
+                              String(user.id) === String(reply.userId)
+                          );
+                          return (
+                            <CommentItem
+                              key={reply.id}
+                              comment={reply}
+                              avatarUrl={
+                                isReplyOwner
+                                  ? user?.avatarUrl || reply.avatarUrl || ""
+                                  : reply.avatarUrl || ""
+                              }
+                              displayLabel={
+                                isReplyOwner
+                                  ? user?.displayName || reply.displayName || reply.username
+                                  : reply.displayName || reply.username
+                              }
+                              nowMs={nowMs}
+                              isOwner={isReplyOwner}
+                              isReply
+                              isAuthenticated={Boolean(user)}
+                              redirectPath={redirectPath}
+                              isConfirmingDelete={confirmDeleteId === reply.id}
+                              isDeleting={deletingId === reply.id}
+                              onStartReply={(clicked) => handleStartReply(comment, clicked)}
+                              onRequestDelete={(id) => {
+                                setActionError(null);
+                                setConfirmDeleteId(id);
+                              }}
+                              onCancelDelete={() => setConfirmDeleteId(null)}
+                              onConfirmDelete={handleConfirmDelete}
+                            />
+                          );
+                        })}
+
+                        {replies.length > 2 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpandedThreads((prev) => ({
+                                ...prev,
+                                [comment.id]: !isThreadExpanded,
+                              }))
+                            }
+                            className="inline-flex min-h-[32px] items-center gap-1 text-xs font-semibold text-primary-text hover:underline cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring rounded"
+                          >
+                            {isThreadExpanded ? (
+                              <>
+                                <ChevronUp size={13} aria-hidden="true" />
+                                <span>Sembunyikan balasan</span>
+                              </>
+                            ) : (
+                              <>
+                                <ChevronDown size={13} aria-hidden="true" />
+                                <span>Lihat {hiddenReplyCount} balasan lainnya</span>
+                              </>
+                            )}
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Kotak Tulis Balasan Inline */}
+                    {isReplyingHere && user && (
+                      <div className="ml-6 sm:ml-10 mt-3 space-y-2 rounded-lg border border-border bg-bg p-2.5 sm:p-3">
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-text-2">
+                          <span>
+                            Membalas{" "}
+                            <strong className="font-semibold text-text">
+                              @{replyTarget.targetUsername}
+                            </strong>
+                          </span>
+                          <button
+                            type="button"
+                            disabled={isSubmittingReply}
+                            onClick={handleCancelReply}
+                            aria-label="Batalkan balasan"
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-text-3 hover:bg-surface-2 hover:text-text transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring"
+                          >
+                            <X size={13} aria-hidden="true" />
+                          </button>
+                        </div>
+
+                        {replyError && (
+                          <div
+                            role="alert"
+                            className="flex items-start gap-1.5 rounded-md border border-destructive/30 bg-destructive/10 px-2.5 py-1.5 text-[11px] text-destructive"
+                          >
+                            <AlertCircle size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
+                            <span>{replyError}</span>
+                          </div>
+                        )}
+
+                        <textarea
+                          ref={replyTextareaRef}
+                          value={replyValue}
+                          disabled={isSubmittingReply}
+                          maxLength={MAX_COMMENT_LENGTH}
+                          onChange={(e) => {
+                            if (replyError) setReplyError(null);
+                            setReplyValue(e.target.value.slice(0, MAX_COMMENT_LENGTH));
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Escape" && !isSubmittingReply) {
+                              handleCancelReply();
+                            } else if (
+                              e.key === "Enter" &&
+                              !e.shiftKey &&
+                              replyValue.trim() &&
+                              !isSubmittingReply
+                            ) {
+                              e.preventDefault();
+                              handleSubmitReply();
+                            }
+                          }}
+                          placeholder={`Tulis balasan untuk @${replyTarget.targetUsername}...`}
+                          rows={2}
+                          className="w-full resize-none rounded-md border border-border bg-surface px-2.5 py-2 text-xs sm:text-sm text-text placeholder:text-text-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring"
+                        />
+
+                        <div className="flex items-center justify-between gap-2">
+                          <CharacterCounter length={replyValue.length} />
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={isSubmittingReply}
+                              onClick={handleCancelReply}
+                              className="inline-flex min-h-[34px] items-center rounded-md border border-border bg-surface px-2.5 py-1 text-[11px] font-semibold text-text-2 hover:text-text hover:bg-surface-2 transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring"
+                            >
+                              Batal
+                            </button>
+                            <button
+                              type="button"
+                              disabled={!replyValue.trim() || isSubmittingReply}
+                              onClick={handleSubmitReply}
+                              className="inline-flex min-h-[34px] items-center gap-1 rounded-md bg-primary hover:bg-primary-hover px-3 py-1 text-[11px] font-bold text-primary-foreground shadow-xs transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring"
+                            >
+                              {isSubmittingReply ? (
+                                <Loader2 size={12} className="animate-spin" aria-hidden="true" />
+                              ) : (
+                                <Send size={12} aria-hidden="true" />
+                              )}
+                              <span>{isSubmittingReply ? "Mengirim..." : "Kirim Balasan"}</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               })}

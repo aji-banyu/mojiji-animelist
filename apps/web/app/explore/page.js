@@ -159,7 +159,7 @@ function ExploreContent() {
     (state) => state.setExploreCatalogCache
   );
 
-  // State Filter Sidebar
+  // State Filter Diterapkan (sumber request katalog & URL)
   const [selectedType, setSelectedType] = useState(() => {
     if (typeParam === "anime" || typeParam === "manga") return typeParam;
     return "all";
@@ -174,7 +174,20 @@ function ExploreContent() {
     String(sourceParam || "").trim()
   );
 
-  // State Pencarian & Sorting
+  // State Draft Filter Sidebar (tidak memicu request sebelum tombol "Terapkan Filter" ditekan)
+  const [draftType, setDraftType] = useState(() => {
+    if (typeParam === "anime" || typeParam === "manga") return typeParam;
+    return "all";
+  });
+  const [draftGenres, setDraftGenres] = useState(() =>
+    parseGenreParam(genreParam)
+  );
+  const [draftFormat, setDraftFormat] = useState(() =>
+    parseFormatParam(formatParam)
+  );
+
+  // State Pencarian (searchInput = ketikan lokal, searchQuery = pencarian yang sudah dikirim)
+  const [searchInput, setSearchInput] = useState(qParam);
   const [searchQuery, setSearchQuery] = useState(qParam);
   const [sortBy, setSortBy] = useState(() => parseSortParam(sortParam));
 
@@ -329,21 +342,33 @@ function ExploreContent() {
     };
 
     if (prev.qParam !== qParam) {
+      setSearchInput(qParam);
       setSearchQuery(qParam);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("mojiji:explore-query-sync", { detail: { q: qParam } })
+        );
+      }
     }
     if (prev.typeParam !== typeParam) {
-      setSelectedType(
-        typeParam === "anime" || typeParam === "manga" ? typeParam : "all"
-      );
+      const nextType =
+        typeParam === "anime" || typeParam === "manga" ? typeParam : "all";
+      setSelectedType(nextType);
+      setDraftType(nextType);
     }
     if (prev.genreParam !== genreParam) {
       const nextGenres = parseGenreParam(genreParam);
       setSelectedGenres((curr) =>
         sameStringArray(curr, nextGenres) ? curr : nextGenres
       );
+      setDraftGenres((curr) =>
+        sameStringArray(curr, nextGenres) ? curr : nextGenres
+      );
     }
     if (prev.formatParam !== formatParam) {
-      setSelectedFormat(parseFormatParam(formatParam));
+      const nextFmt = parseFormatParam(formatParam);
+      setSelectedFormat(nextFmt);
+      setDraftFormat(nextFmt);
     }
     if (prev.sourceParam !== sourceParam) {
       setSelectedSource(String(sourceParam || "").trim());
@@ -438,20 +463,15 @@ function ExploreContent() {
       }
     };
 
-    const delayMs = trimmedQuery && trimmedQuery !== qParam ? 350 : 0;
-    const timer = setTimeout(() => {
-      loadCatalogData();
-    }, delayMs);
+    loadCatalogData();
 
     return () => {
       isMounted = false;
       controller.abort();
-      clearTimeout(timer);
     };
   }, [
     activeCacheKey,
     searchQuery,
-    qParam,
     selectedType,
     selectedGenres,
     selectedFormat,
@@ -512,6 +532,13 @@ function ExploreContent() {
 
   const handleClearSearch = useCallback(() => {
     pendingPopScrollRef.current = false;
+    setSearchInput("");
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("mojiji:explore-query-sync", { detail: { q: "" } })
+      );
+    }
+    if (!searchQuery.trim() && !qParam) return;
     setSearchQuery("");
     setCurrentPage(1);
     router.push(
@@ -525,7 +552,16 @@ function ExploreContent() {
         page: 1,
       })
     );
-  }, [router, selectedType, selectedGenres, selectedFormat, selectedSource, sortBy]);
+  }, [
+    router,
+    searchQuery,
+    qParam,
+    selectedType,
+    selectedGenres,
+    selectedFormat,
+    selectedSource,
+    sortBy,
+  ]);
 
   const handleClearSource = useCallback(() => {
     pendingPopScrollRef.current = false;
@@ -544,29 +580,23 @@ function ExploreContent() {
     );
   }, [router, searchQuery, selectedType, selectedGenres, selectedFormat, sortBy]);
 
+  // Ketikan pada searchbar Jelajah hanya memperbarui input lokal (tanpa request per huruf)
   const handleSearchChange = (value) => {
-    setSearchQuery(value);
-    setCurrentPage(1);
-    if (!value.trim() && qParam) {
-      pendingPopScrollRef.current = false;
-      router.push(
-        buildExploreUrl({
-          q: "",
-          type: selectedType,
-          genres: selectedGenres,
-          format: selectedFormat,
-          source: selectedSource,
-          sort: sortBy,
-          page: 1,
-        })
-      );
-    }
+    setSearchInput(value);
   };
 
+  // Request pencarian baru dikirim saat Enter ditekan atau tombol Cari diklik
   const handleSearchSubmit = () => {
     pendingPopScrollRef.current = false;
-    const trimmed = searchQuery.trim();
+    const trimmed = searchInput.trim();
+    if (trimmed === searchQuery.trim() && trimmed === qParam.trim()) return;
+    setSearchQuery(trimmed);
     setCurrentPage(1);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("mojiji:explore-query-sync", { detail: { q: trimmed } })
+      );
+    }
     router.push(
       buildExploreUrl({
         q: trimmed,
@@ -580,12 +610,19 @@ function ExploreContent() {
     );
   };
 
-  const toggleGenre = (genre) => {
+  // Toggle genre hanya memperbarui draft lokal sidebar (tanpa request)
+  const handleDraftToggleGenre = (genre) => {
+    setDraftGenres((prev) =>
+      prev.includes(genre) ? prev.filter((g) => g !== genre) : [...prev, genre]
+    );
+  };
+
+  // Hapus 1 chip genre aktif langsung dari toolbar atas
+  const handleRemoveAppliedGenre = (genre) => {
     pendingPopScrollRef.current = false;
-    const nextGenres = selectedGenres.includes(genre)
-      ? selectedGenres.filter((g) => g !== genre)
-      : [...selectedGenres, genre];
+    const nextGenres = selectedGenres.filter((g) => g !== genre);
     setSelectedGenres(nextGenres);
+    setDraftGenres(nextGenres);
     setCurrentPage(1);
     router.replace(
       buildExploreUrl({
@@ -601,37 +638,46 @@ function ExploreContent() {
     );
   };
 
-  // Format yang tersedia sesuai Tipe yang dipilih
+  // Format yang tersedia sesuai draft Tipe yang sedang dipilih di sidebar
   const availableFormats = useMemo(() => {
-    if (selectedType === "anime") return FORMAT_OPTIONS_ANIME;
-    if (selectedType === "manga") return FORMAT_OPTIONS_MANGA;
+    if (draftType === "anime") return FORMAT_OPTIONS_ANIME;
+    if (draftType === "manga") return FORMAT_OPTIONS_MANGA;
     return FORMAT_OPTIONS_ALL;
-  }, [selectedType]);
+  }, [draftType]);
 
-  // Handler ganti Tipe dengan auto-reset format & sinkronisasi URL agar bertahan saat kembali
-  const handleTypeChange = (newType) => {
-    pendingPopScrollRef.current = false;
-    setSelectedType(newType);
-    setCurrentPage(1);
-    let nextFormat = selectedFormat;
-    if (selectedFormat !== "Semua") {
+  // Ganti draft Tipe di sidebar (tanpa langsung request; auto-sesuaikan draftFormat)
+  const handleDraftTypeChange = (newType) => {
+    setDraftType(newType);
+    if (draftFormat !== "Semua") {
       const allowed =
         newType === "anime"
           ? FORMAT_OPTIONS_ANIME
           : newType === "manga"
             ? FORMAT_OPTIONS_MANGA
             : FORMAT_OPTIONS_ALL;
-      if (!allowed.includes(selectedFormat)) {
-        nextFormat = "Semua";
-        setSelectedFormat("Semua");
+      if (!allowed.includes(draftFormat)) {
+        setDraftFormat("Semua");
       }
     }
+  };
+
+  // Pilih draft Format di sidebar (tanpa langsung request)
+  const handleDraftSelectFormat = (fmt) => {
+    setDraftFormat((prev) => (prev === fmt ? "Semua" : fmt));
+  };
+
+  // Hapus chip Format aktif langsung dari toolbar atas
+  const handleClearAppliedFormat = () => {
+    pendingPopScrollRef.current = false;
+    setSelectedFormat("Semua");
+    setDraftFormat("Semua");
+    setCurrentPage(1);
     router.replace(
       buildExploreUrl({
         q: searchQuery.trim(),
-        type: newType,
+        type: selectedType,
         genres: selectedGenres,
-        format: nextFormat,
+        format: "Semua",
         source: selectedSource,
         sort: sortBy,
         page: 1,
@@ -640,17 +686,19 @@ function ExploreContent() {
     );
   };
 
-  const handleSelectFormat = (fmt) => {
+  // Terapkan seluruh filter draft dalam 1 kali request tunggal
+  const handleApplyFilters = () => {
     pendingPopScrollRef.current = false;
-    const nextFormat = selectedFormat === fmt ? "Semua" : fmt;
-    setSelectedFormat(nextFormat);
+    setSelectedType(draftType);
+    setSelectedGenres(draftGenres);
+    setSelectedFormat(draftFormat);
     setCurrentPage(1);
     router.replace(
       buildExploreUrl({
         q: searchQuery.trim(),
-        type: selectedType,
-        genres: selectedGenres,
-        format: nextFormat,
+        type: draftType,
+        genres: draftGenres,
+        format: draftFormat,
         source: selectedSource,
         sort: sortBy,
         page: 1,
@@ -665,9 +713,18 @@ function ExploreContent() {
     setSelectedGenres([]);
     setSelectedFormat("Semua");
     setSelectedSource("");
+    setDraftType("all");
+    setDraftGenres([]);
+    setDraftFormat("Semua");
     setSortBy("popularity");
+    setSearchInput("");
     setSearchQuery("");
     setCurrentPage(1);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("mojiji:explore-query-sync", { detail: { q: "" } })
+      );
+    }
     router.push("/explore/");
   };
 
@@ -704,20 +761,34 @@ function ExploreContent() {
     (selectedFormat !== "Semua" ? 1 : 0) +
     (selectedSource ? 1 : 0);
 
+  const draftFilterCount =
+    (draftType !== "all" ? 1 : 0) +
+    draftGenres.length +
+    (draftFormat !== "Semua" ? 1 : 0) +
+    (selectedSource ? 1 : 0);
+
+  const hasPendingFilterChanges =
+    draftType !== selectedType ||
+    draftFormat !== selectedFormat ||
+    !sameStringArray([...draftGenres].sort(), [...selectedGenres].sort());
+
   return (
     <div className="flex-1 min-w-0 bg-bg text-text min-h-[calc(100dvh-4rem)] selection:bg-accent/30 selection:text-text pb-24 md:pb-80 lg:pb-96">
       <div className="mx-auto w-full max-w-7xl px-3 py-5 sm:px-6 sm:py-8 lg:px-8 lg:flex lg:items-start lg:gap-7 xl:gap-8">
-        {/* Sidebar Filter Kiri (Card Sticky Sejajar max-w-7xl & Terpisah dari Footer) */}
+        {/* Sidebar Filter Kiri (Mode Staged dengan Tombol Terapkan Filter) */}
         <ExploreFilterSidebar
-          selectedType={selectedType}
-          onTypeChange={handleTypeChange}
+          selectedType={draftType}
+          onTypeChange={handleDraftTypeChange}
           genres={ALL_GENRES}
-          selectedGenres={selectedGenres}
-          onToggleGenre={toggleGenre}
+          selectedGenres={draftGenres}
+          onToggleGenre={handleDraftToggleGenre}
           formats={availableFormats}
-          selectedFormat={selectedFormat}
-          onSelectFormat={handleSelectFormat}
+          selectedFormat={draftFormat}
+          onSelectFormat={handleDraftSelectFormat}
           activeFilterCount={activeFilterCount}
+          draftFilterCount={draftFilterCount}
+          hasPendingChanges={hasPendingFilterChanges}
+          onApply={handleApplyFilters}
           onReset={resetAll}
           mobileOpen={sidebarOpen}
           onCloseMobile={() => setSidebarOpen(false)}
@@ -737,16 +808,17 @@ function ExploreContent() {
                   Menampilkan {sortedItems.length} judul
                 </span>
               }
-              searchQuery={searchQuery}
+              searchInput={searchInput}
+              appliedSearchQuery={searchQuery}
               onSearchChange={handleSearchChange}
               onSearchSubmit={handleSearchSubmit}
               onClearSearch={handleClearSearch}
               sourceFilter={selectedSource}
               onClearSource={handleClearSource}
               selectedGenres={selectedGenres}
-              onRemoveGenre={toggleGenre}
+              onRemoveGenre={handleRemoveAppliedGenre}
               selectedFormat={selectedFormat}
-              onClearFormat={() => handleSelectFormat(selectedFormat)}
+              onClearFormat={handleClearAppliedFormat}
               onResetFilters={resetAll}
               sortBy={sortBy}
               sortOptions={SORT_OPTIONS}

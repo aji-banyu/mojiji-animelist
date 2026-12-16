@@ -29,6 +29,14 @@ export function extractApiErrorMessage(
     return err?.error?.message || rateLimitFallback;
   }
 
+  // Jangan tampilkan pesan teknis internal (skema DB / nomor migrasi / 5xx non-offline) ke pengguna
+  if (
+    err?.error?.code === "SCHEMA_NOT_MIGRATED" ||
+    (typeof err?.status === "number" && err.status >= 500 && !err?.isOffline)
+  ) {
+    return fallbackMessage;
+  }
+
   const details = err?.error?.details;
   if (Array.isArray(details) && details.length > 0) {
     const first = details[0];
@@ -39,6 +47,9 @@ export function extractApiErrorMessage(
   }
 
   if (typeof err?.error?.message === "string" && err.error.message.trim()) {
+    if (/(skema|migrasi\s+\d+|postgres|sql)/i.test(err.error.message)) {
+      return fallbackMessage;
+    }
     return err.error.message;
   }
 

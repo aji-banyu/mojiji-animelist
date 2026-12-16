@@ -6,7 +6,7 @@ import { PosterCollage } from "@/components/auth/poster-collage";
 // Layout ini tidak dimuat ulang saat pindah Masuk <-> Daftar, jadi penanda tab bisa bergeser halus.
 export default function AuthLayout({ children }) {
   return (
-    <main className="grid min-h-dvh md:grid-cols-2 bg-bg text-text selection:bg-accent/30 selection:text-text font-sans">
+    <div className="grid min-h-dvh md:grid-cols-2 bg-bg text-text selection:bg-accent/30 selection:text-text font-sans">
       <aside className="relative hidden overflow-hidden border-r border-border bg-bg md:block select-none">
         <PosterCollage />
 
@@ -40,7 +40,7 @@ export default function AuthLayout({ children }) {
             Lupa kemarin nonton sampai mana?
           </h2>
           <p className="mt-3 text-base text-text-2 drop-shadow">
-            Catat di Mojiji. Tinggal klik, langsung beres!
+            Catat di Mojiji. Simpan progres dalam satu klik.
           </p>
         </div>
       </aside>
@@ -66,6 +66,6 @@ export default function AuthLayout({ children }) {
           {children}
         </div>
       </section>
-    </main>
+    </div>
   );
 }

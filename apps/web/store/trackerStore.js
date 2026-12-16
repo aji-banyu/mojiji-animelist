@@ -4,6 +4,7 @@ import {
   deleteTrackerApi,
   getTrackerItemApi,
   getTrackerListApi,
+  incrementProgressApi,
   updateTrackerStatusApi,
 } from "@/lib/api";
 
@@ -125,22 +126,33 @@ const useTrackerStore = create((set, get) => ({
   },
 
   checkTrackerItem: async (type, malId) => {
-    const cached = get().findItem(type, malId);
-    if (cached && get().hasFetched) {
+    const state = get();
+    const cached = state.findItem(type, malId);
+    const isFresh =
+      state.hasFetched && Date.now() - state.lastFetchedAt < CACHE_TTL_MS;
+    if (isFresh) {
       return cached;
     }
 
     try {
       const response = await getTrackerItemApi(type, malId);
+      if (response?.success && Array.isArray(response.items)) {
+        set({
+          items: response.items,
+          hasFetched: true,
+          lastFetchedAt: Date.now(),
+        });
+        return response.data || get().findItem(type, malId);
+      }
       if (response?.success && response?.data) {
         const normalized = response.data;
-        set((state) => ({
-          items: upsertItemInList(state.items, normalized),
+        set((prev) => ({
+          items: upsertItemInList(prev.items, normalized),
         }));
         return normalized;
       }
     } catch {
-      // Abaikan jika 404 (belum ada di tracker) atau error jaringan
+      // Abaikan jika 401/404 atau gangguan jaringan saat cek di halaman publik
     }
     return cached;
   },
@@ -259,6 +271,88 @@ const useTrackerStore = create((set, get) => ({
           items: state.items.map((it) => (String(it.id) === String(id) ? prevItem : it)),
         }));
       }
+      throw err;
+    }
+  },
+
+  incrementTrackerItem: async (id, resolvedTotal = null) => {
+    const prevItems = get().items;
+    const prevItem = prevItems.find((it) => String(it.id) === String(id));
+    if (!prevItem) {
+      return null;
+    }
+
+    const currentProgress = Number(prevItem.progress) || 0;
+    const total = Number(resolvedTotal || prevItem.total) || 0;
+    if (total > 0 && currentProgress >= total) {
+      return { success: true, data: prevItem, reachedLimit: true };
+    }
+
+    const mediaType = getItemMediaType(prevItem);
+    const currentStatus = String(prevItem.status || "").toLowerCase();
+    const nextProgress = currentProgress + 1;
+    let nextStatus = currentStatus || (mediaType === "manga" ? "reading" : "watching");
+
+    if (["plan", "plan_to_watch", "plan_to_read", "planned"].includes(currentStatus)) {
+      nextStatus = mediaType === "manga" ? "reading" : "watching";
+    }
+    if (total > 0 && nextProgress >= total) {
+      nextStatus = "completed";
+    }
+
+    const nowIso = new Date().toISOString();
+
+    // 1. Pembaruan optimistik di state lokal seketika (US-004)
+    set((state) => ({
+      items: state.items.map((it) =>
+        String(it.id) === String(id)
+          ? {
+            ...it,
+            progress: nextProgress,
+            status: nextStatus,
+            total: total > 0 ? total : it.total,
+            updatedAt: nowIso,
+            updated_at: nowIso,
+          }
+          : it
+      ),
+    }));
+
+    try {
+      const response = await incrementProgressApi(id);
+      if (response?.data && typeof response.data === "object") {
+        const serverData = response.data;
+        const safeProgress =
+          typeof serverData.progress === "number" ? serverData.progress : nextProgress;
+        const resolvedUpdatedAt =
+          serverData.updatedAt || serverData.updated_at || nowIso;
+
+        set((state) => ({
+          items: state.items.map((it) =>
+            String(it.id) === String(id)
+              ? {
+                ...it,
+                ...serverData,
+                progress: safeProgress,
+                status: serverData.status || nextStatus,
+                total: total > 0 ? total : serverData.total || it.total,
+                updatedAt: resolvedUpdatedAt,
+                updated_at: resolvedUpdatedAt,
+              }
+              : it
+          ),
+        }));
+      }
+      return {
+        ...response,
+        nextProgress,
+        nextStatus,
+        reachedLimit: total > 0 && nextProgress >= total,
+      };
+    } catch (err) {
+      set((state) => ({
+        items: state.items.map((it) => (String(it.id) === String(id) ? prevItem : it)),
+      }));
       throw err;
     }
   },

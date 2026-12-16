@@ -635,7 +635,7 @@ function DetailContent({ type = "anime", id = null }) {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 max-w-[calc(100vw-2rem)] flex items-center gap-3 rounded-lg border border-border/60 bg-surface px-4 py-3 text-xs sm:text-sm font-semibold text-text shadow-sm backdrop-blur-md transition-all animate-in fade-in slide-in-from-bottom-3 duration-200"
+          className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 max-w-[calc(100vw-2rem)] flex items-center gap-3 rounded-lg border border-border bg-surface px-4 py-3 text-xs sm:text-sm font-semibold text-text shadow-md transition-all animate-in fade-in slide-in-from-bottom-3 duration-200"
         >
           {toast.type === "success" ? (
             <CheckCircle2 size={17} className="text-secondary shrink-0" />
@@ -696,7 +696,7 @@ function DetailContent({ type = "anime", id = null }) {
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
               <Link
                 href="/explore/"
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-primary hover:bg-primary-hover px-5 text-xs sm:text-sm font-bold text-primary-foreground shadow-sm shadow-primary/25 transition-all active:scale-95"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-primary hover:bg-primary-hover px-5 text-xs sm:text-sm font-bold text-primary-foreground shadow-xs transition-colors active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring"
               >
                 <Search size={15} />
                 <span>Jelajahi Katalog Lainnya</span>

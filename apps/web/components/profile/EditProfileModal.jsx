@@ -2,261 +2,570 @@
 
 import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { Camera, Trash2, X } from "lucide-react";
+import {
+  AlertCircle,
+  Check,
+  ImagePlus,
+  Loader2,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { fileToCompressedDataUrl } from "@/lib/profileImage";
-import useProfileStore from "@/store/profileStore";
+import ProfileBannerArt from "@/components/profile/ProfileBannerArt";
+import { extractApiErrorMessage } from "@/lib/apiError";
+import {
+  PROFILE_BANNER_PRESETS,
+  compressImageFileToBlob,
+  getUserInitials,
+  isPresetBanner,
+  normalizeBannerPresetId,
+  resolveProfileMediaUrl,
+} from "@/lib/profilePresets";
+import useAuthStore from "@/store/authStore";
+import { cn } from "@/lib/utils";
 
 const MAX_NAME_LENGTH = 50;
-const MAX_BIO_LENGTH = 70;
+const MAX_BIO_LENGTH = 160;
 
 /**
- * EditProfileModal — Modal untuk mengubah banner, nama tampilan (lokal),
- * bio, serta melihat username.
+ * EditProfileModal - Modal pembaruan profil terintegrasi penuh ke backend.
+ * Mendukung unggah berkas gambar lokal (JPEG/PNG/WebP) langsung ke server (/api/users/me/media)
+ * serta 5 preset banner grafis bergaya anime/manga tanpa menyimpan gambar di localStorage.
  */
-export default function EditProfileModal({ open, onClose, user }) {
-  const displayName = useProfileStore((s) => s.displayName);
-  const bio = useProfileStore((s) => s.bio);
-  const bannerUrl = useProfileStore((s) => s.bannerUrl);
-  const setDisplayName = useProfileStore((s) => s.setDisplayName);
-  const setBio = useProfileStore((s) => s.setBio);
-  const setBannerUrl = useProfileStore((s) => s.setBannerUrl);
+export default function EditProfileModal({ open, onClose, user, onSaved }) {
+  const updateProfile = useAuthStore((s) => s.updateProfile);
+  const uploadProfileMedia = useAuthStore((s) => s.uploadProfileMedia);
 
+  const avatarInputRef = useRef(null);
   const bannerInputRef = useRef(null);
-  const [bannerLoading, setBannerLoading] = useState(false);
 
-  const [localDisplayName, setLocalDisplayName] = useState(() =>
-    (displayName || "").slice(0, MAX_NAME_LENGTH)
-  );
-  const [localUsername, setLocalUsername] = useState(user?.username || "");
-  const [localBio, setLocalBio] = useState(() =>
-    (bio || "").slice(0, MAX_BIO_LENGTH)
-  );
-  const [localBannerUrl, setLocalBannerUrl] = useState(() => bannerUrl || "");
+  const [displayName, setDisplayName] = useState("");
+  const [bio, setBio] = useState("");
+
+  // State foto profil (bisa dari server atau berkas lokal staged sebelum Simpan)
+  const [existingAvatarUrl, setExistingAvatarUrl] = useState("");
+  const [pendingAvatarBlob, setPendingAvatarBlob] = useState(null);
+  const [pendingAvatarPreview, setPendingAvatarPreview] = useState("");
+  const [removeAvatar, setRemoveAvatar] = useState(false);
+
+  // State banner profil ("preset" atau "upload")
+  const [bannerMode, setBannerMode] = useState("preset");
+  const [bannerPresetId, setBannerPresetId] = useState("preset:seigaiha");
+  const [existingBannerUrl, setExistingBannerUrl] = useState("");
+  const [pendingBannerBlob, setPendingBannerBlob] = useState(null);
+  const [pendingBannerPreview, setPendingBannerPreview] = useState("");
+
+  const [isProcessingFile, setIsProcessingFile] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+
+  // Bersihkan Object URL sementara agar tidak bocor di memori browser
+  useEffect(() => {
+    return () => {
+      if (pendingAvatarPreview) URL.revokeObjectURL(pendingAvatarPreview);
+    };
+  }, [pendingAvatarPreview]);
 
   useEffect(() => {
-    if (open) {
-      setLocalDisplayName((displayName || "").slice(0, MAX_NAME_LENGTH));
-      setLocalUsername(user?.username || "");
-      setLocalBio((bio || "").slice(0, MAX_BIO_LENGTH));
-      setLocalBannerUrl(bannerUrl || "");
-    }
-  }, [open, user, displayName, bio, bannerUrl]);
+    return () => {
+      if (pendingBannerPreview) URL.revokeObjectURL(pendingBannerPreview);
+    };
+  }, [pendingBannerPreview]);
 
-  // Tutup saat tekan Escape
   useEffect(() => {
     if (!open) return;
+    setDisplayName((user?.displayName || "").slice(0, MAX_NAME_LENGTH));
+    setBio((user?.bio || "").slice(0, MAX_BIO_LENGTH));
+
+    setExistingAvatarUrl(user?.avatarUrl || "");
+    setPendingAvatarBlob(null);
+    setPendingAvatarPreview("");
+    setRemoveAvatar(false);
+
+    const currentBanner = user?.bannerUrl || "";
+    if (currentBanner && !isPresetBanner(currentBanner)) {
+      setBannerMode("upload");
+      setExistingBannerUrl(currentBanner);
+      setBannerPresetId("preset:seigaiha");
+    } else {
+      setBannerMode("preset");
+      setExistingBannerUrl("");
+      setBannerPresetId(normalizeBannerPresetId(currentBanner));
+    }
+    setPendingBannerBlob(null);
+    setPendingBannerPreview("");
+    setErrorMsg("");
+  }, [open, user]);
+
+  useEffect(() => {
+    if (!open) return undefined;
     const handler = (e) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !isSaving) onClose();
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [open, onClose]);
+  }, [open, isSaving, onClose]);
 
-  const handleBannerFileChange = async (e) => {
+  const handleAvatarFileSelect = async (e) => {
     const file = e.target.files?.[0];
+    if (avatarInputRef.current) avatarInputRef.current.value = "";
     if (!file) return;
-    setBannerLoading(true);
+
+    setErrorMsg("");
+    setIsProcessingFile(true);
     try {
-      const compressed = await fileToCompressedDataUrl(file, 1200);
-      setLocalBannerUrl(compressed);
-    } catch {
-      // Abaikan jika gagal membaca gambar
+      const blob = await compressImageFileToBlob(file, {
+        maxWidth: 640,
+        maxHeight: 640,
+        quality: 0.86,
+      });
+      const previewUrl = URL.createObjectURL(blob);
+      setPendingAvatarBlob(blob);
+      setPendingAvatarPreview(previewUrl);
+      setRemoveAvatar(false);
+    } catch (err) {
+      setErrorMsg(err?.message || "Gagal memproses foto profil.");
     } finally {
-      setBannerLoading(false);
-      if (bannerInputRef.current) bannerInputRef.current.value = "";
+      setIsProcessingFile(false);
     }
   };
 
-  const handleSave = (e) => {
+  const handleBannerFileSelect = async (e) => {
+    const file = e.target.files?.[0];
+    if (bannerInputRef.current) bannerInputRef.current.value = "";
+    if (!file) return;
+
+    setErrorMsg("");
+    setIsProcessingFile(true);
+    try {
+      const blob = await compressImageFileToBlob(file, {
+        maxWidth: 1400,
+        maxHeight: 520,
+        quality: 0.84,
+      });
+      const previewUrl = URL.createObjectURL(blob);
+      setBannerMode("upload");
+      setPendingBannerBlob(blob);
+      setPendingBannerPreview(previewUrl);
+    } catch (err) {
+      setErrorMsg(err?.message || "Gagal memproses gambar banner.");
+    } finally {
+      setIsProcessingFile(false);
+    }
+  };
+
+  const handleSave = async (e) => {
     e?.preventDefault();
-    setDisplayName(localDisplayName.trim().slice(0, MAX_NAME_LENGTH));
-    setBio(localBio.trim().slice(0, MAX_BIO_LENGTH));
-    setBannerUrl(localBannerUrl);
-    // Username belum bisa diubah di backend; nama, bio, & banner disimpan di localStorage
-    onClose();
+    setErrorMsg("");
+    setIsSaving(true);
+
+    try {
+      let finalAvatarUrl = removeAvatar ? null : existingAvatarUrl || null;
+      let finalBannerUrl =
+        bannerMode === "preset" ? bannerPresetId : existingBannerUrl || bannerPresetId;
+
+      // 1. Unggah berkas lokal ke server terlebih dahulu jika ada yang dipilih
+      if (pendingAvatarBlob) {
+        const uploadedAvatar = await uploadProfileMedia(pendingAvatarBlob, "avatar");
+        if (uploadedAvatar?.url) {
+          finalAvatarUrl = uploadedAvatar.url;
+        }
+      }
+
+      if (bannerMode === "upload" && pendingBannerBlob) {
+        const uploadedBanner = await uploadProfileMedia(pendingBannerBlob, "banner");
+        if (uploadedBanner?.url) {
+          finalBannerUrl = uploadedBanner.url;
+        }
+      }
+
+      // 2. Simpan metadata profil (nama tampilan, bio, preset/penghapusan gambar) ke PATCH /api/users/me
+      const updated = await updateProfile({
+        displayName: displayName.trim().slice(0, MAX_NAME_LENGTH) || null,
+        bio: bio.trim().slice(0, MAX_BIO_LENGTH) || null,
+        avatarUrl: finalAvatarUrl,
+        bannerUrl: finalBannerUrl,
+      });
+
+      if (onSaved) onSaved(updated);
+      onClose();
+    } catch (err) {
+      setErrorMsg(
+        extractApiErrorMessage(
+          err,
+          "Gagal menyimpan perubahan profil. Coba lagi beberapa saat."
+        )
+      );
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   if (!open || typeof document === "undefined") return null;
+
+  const activeAvatarPreview = removeAvatar
+    ? ""
+    : pendingAvatarPreview || resolveProfileMediaUrl(existingAvatarUrl);
+
+  const activeBannerPreview =
+    bannerMode === "upload"
+      ? pendingBannerPreview || resolveProfileMediaUrl(existingBannerUrl)
+      : "";
+
+  const previewInitials = getUserInitials(displayName, user?.username);
+  const busy = isSaving || isProcessingFile;
 
   return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="edit-profile-modal-title"
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !busy) onClose();
+      }}
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm p-3 sm:p-4"
     >
-      <div className="relative w-full max-w-[330px] sm:max-w-md animate-in fade-in zoom-in-95 duration-200">
-        {/* Tombol close ✕ polos di luar box pop-up */}
-        <button
-          type="button"
-          onClick={onClose}
-          className="absolute -top-9 right-0 sm:top-0 sm:-right-10 z-10 flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center text-white hover:opacity-75 transition-opacity cursor-pointer"
-          aria-label="Tutup"
-        >
-          <X size={18} strokeWidth={2.5} className="sm:h-5 sm:w-5" />
-        </button>
-
-        <div className="w-full max-h-[82vh] overflow-y-auto rounded-lg border border-border bg-surface p-4 sm:p-6 shadow-2xl">
-          <div className="mb-3 sm:mb-5">
-            <h2
-              id="edit-profile-modal-title"
-              className="text-base sm:text-lg font-bold text-text font-heading tracking-tight"
+      <div className="relative w-full max-w-lg animate-in fade-in zoom-in-95 duration-200">
+        <div className="w-full max-h-[88dvh] overflow-y-auto rounded-xl border border-border bg-surface shadow-xl">
+          <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-border bg-surface px-4 py-3.5 sm:px-6 sm:py-4">
+            <div className="min-w-0">
+              <h2
+                id="edit-profile-modal-title"
+                className="text-base sm:text-lg font-bold text-text font-heading tracking-tight"
+              >
+                Edit Profil
+              </h2>
+              <p className="mt-0.5 text-xs text-text-2">
+                Foto dan banner tersimpan di akun Anda dan tampil di seluruh perangkat.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => !busy && onClose()}
+              disabled={busy}
+              className="flex h-11 w-11 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-surface-2 text-text-2 hover:bg-surface-2-hover hover:text-text transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring cursor-pointer disabled:opacity-40"
+              aria-label="Tutup dialog edit profil"
             >
-              Edit Profil
-            </h2>
+              <X size={18} strokeWidth={2.2} aria-hidden="true" />
+            </button>
           </div>
 
-          <form onSubmit={handleSave}>
-            <div className="space-y-3 sm:space-y-4">
-              {/* Banner Profil */}
-              <div>
-                <span className="block text-[11px] sm:text-xs font-semibold text-text-2 mb-1 sm:mb-1.5">
-                  Banner Profil
-                </span>
-                <div className="relative h-20 sm:h-28 w-full overflow-hidden rounded-md border border-border bg-gradient-to-br from-secondary via-accent/60 to-primary/40">
-                  {localBannerUrl && (
-                    /* eslint-disable-next-line @next/next/no-img-element */
-                    <img
-                      src={localBannerUrl}
-                      alt="Pratinjau banner profil"
-                      className="h-full w-full object-cover"
-                    />
-                  )}
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" />
+          <div className="p-4 sm:p-6">
+            {errorMsg && (
+              <div
+                role="alert"
+                className="mb-4 flex items-start gap-2 rounded-lg border border-destructive/35 bg-st-drop-soft px-3 py-2.5 text-xs font-medium text-st-drop-soft-text"
+              >
+                <AlertCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
 
-                  <div className="absolute bottom-1.5 right-1.5 sm:bottom-2 sm:right-2 flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => bannerInputRef.current?.click()}
-                      disabled={bannerLoading}
-                      aria-label="Ubah banner profil"
-                      title="Ubah banner profil"
-                      className={`inline-flex h-7 w-7 items-center justify-center rounded-full border border-border bg-surface/90 text-text shadow-sm backdrop-blur-sm hover:bg-surface-2 transition-colors cursor-pointer disabled:opacity-50 ${
-                        bannerLoading ? "animate-pulse" : ""
-                      }`}
-                    >
-                      <Camera size={13} />
-                    </button>
-
-                    {localBannerUrl && (
+            <form onSubmit={handleSave}>
+              <div className="space-y-4">
+                {/* Banner Profil: Preset Grafis Editorial atau Unggah File Lokal */}
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-text-2">
+                      Banner Profil
+                    </span>
+                    <div className="inline-flex rounded-lg border border-border bg-surface-2 p-1 gap-1">
                       <button
                         type="button"
-                        onClick={() => setLocalBannerUrl("")}
-                        aria-label="Hapus banner profil"
-                        title="Hapus banner profil"
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-border bg-surface/90 text-text-2 shadow-sm backdrop-blur-sm hover:bg-surface-2 hover:text-text transition-colors cursor-pointer"
+                        onClick={() => setBannerMode("preset")}
+                        className={cn(
+                          "min-h-[40px] sm:min-h-[34px] rounded-md px-3 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring",
+                          bannerMode === "preset"
+                            ? "bg-primary text-primary-foreground"
+                            : "text-text-2 hover:text-text"
+                        )}
                       >
-                        <Trash2 size={13} />
+                        Preset Grafis
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => setBannerMode("upload")}
+                        className={cn(
+                          "min-h-[40px] sm:min-h-[34px] rounded-md px-3 text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring",
+                          bannerMode === "upload"
+                            ? "bg-primary text-primary-foreground"
+                            : "text-text-2 hover:text-text"
+                        )}
+                      >
+                        Unggah Gambar
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Pratinjau Banner */}
+                  <div className="relative h-24 sm:h-28 w-full overflow-hidden rounded-lg border border-border bg-surface-2">
+                    {activeBannerPreview ? (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={activeBannerPreview}
+                        alt="Pratinjau banner profil"
+                        width={600}
+                        height={160}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <ProfileBannerArt presetId={bannerPresetId} compact />
                     )}
                   </div>
+
+                  {bannerMode === "preset" ? (
+                    <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                      {PROFILE_BANNER_PRESETS.map((preset) => {
+                        const selected = bannerPresetId === preset.id;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => setBannerPresetId(preset.id)}
+                            aria-pressed={selected}
+                            aria-label={`Pilih preset banner ${preset.label} (${preset.subtitle})`}
+                            className={cn(
+                              "group flex flex-col overflow-hidden rounded-lg border text-left transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring",
+                              selected
+                                ? "border-primary ring-2 ring-primary/45"
+                                : "border-border hover:border-border-hover"
+                            )}
+                            title={`${preset.label} (${preset.subtitle})`}
+                          >
+                            <div className="relative h-11 w-full overflow-hidden">
+                              <ProfileBannerArt presetId={preset.id} compact />
+                              {selected && (
+                                <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs">
+                                  <Check size={10} strokeWidth={3} aria-hidden="true" />
+                                </span>
+                              )}
+                            </div>
+                            <span className="truncate bg-surface-2 px-1.5 py-1.5 text-center text-[11px] sm:text-[10px] font-semibold text-text">
+                              {preset.label}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => bannerInputRef.current?.click()}
+                        className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-2 rounded-lg border border-primary/25 bg-primary-soft hover:bg-primary hover:text-primary-foreground px-3.5 py-2 text-xs font-semibold text-primary-text transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring"
+                      >
+                        <Upload size={14} aria-hidden="true" />
+                        <span>
+                          {pendingBannerBlob || existingBannerUrl
+                            ? "Ganti File Banner"
+                            : "Pilih File Banner"}
+                        </span>
+                      </button>
+                      {(pendingBannerBlob || existingBannerUrl) && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            setPendingBannerBlob(null);
+                            setPendingBannerPreview("");
+                            setExistingBannerUrl("");
+                            setBannerMode("preset");
+                          }}
+                          className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 rounded-lg border border-destructive/30 bg-surface px-3 py-2 text-xs font-semibold text-destructive dark:text-st-drop-muted hover:bg-st-drop-soft transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring"
+                        >
+                          <Trash2 size={13} aria-hidden="true" />
+                          <span>Pakai Preset</span>
+                        </button>
+                      )}
+                      <span className="text-[11px] text-text-3">
+                        JPEG, PNG, WebP (maks 2 MB)
+                      </span>
+                      <input
+                        ref={bannerInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        className="hidden"
+                        onChange={handleBannerFileSelect}
+                      />
+                    </div>
+                  )}
                 </div>
-                <input
-                  ref={bannerInputRef}
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={handleBannerFileChange}
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="edit-profile-display-name"
-                  className="block text-[11px] sm:text-xs font-semibold text-text-2 mb-1 sm:mb-1.5"
-                >
-                  Nama
-                </label>
-                <input
-                  id="edit-profile-display-name"
-                  type="text"
-                  value={localDisplayName}
-                  onChange={(e) =>
-                    setLocalDisplayName(e.target.value.slice(0, MAX_NAME_LENGTH))
-                  }
-                  placeholder="Masukkan nama tampilan Anda..."
-                  maxLength={MAX_NAME_LENGTH}
-                  className="w-full h-9 sm:h-10 rounded-md border border-border bg-bg px-2.5 sm:px-3 text-xs sm:text-sm text-text placeholder:text-text-3 outline-none focus:border-primary transition-colors"
-                />
-                <p
-                  className={`mt-0.5 text-right text-[10px] sm:text-[11px] tabular-nums ${
-                    localDisplayName.length >= MAX_NAME_LENGTH
-                      ? "font-medium text-destructive"
-                      : "text-text-3"
-                  }`}
-                >
-                  {localDisplayName.length}/{MAX_NAME_LENGTH}
-                </p>
+
+                {/* Foto Profil (Unggah File Lokal ke Server) */}
+                <div className="space-y-1.5">
+                  <span className="block text-xs font-semibold text-text-2">
+                    Foto Profil
+                  </span>
+                  <div className="flex items-center gap-3">
+                    <div className="h-14 w-14 shrink-0 rounded-full border border-border bg-surface-2 overflow-hidden flex items-center justify-center select-none">
+                      {activeAvatarPreview ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={activeAvatarPreview}
+                          alt="Pratinjau foto profil"
+                          width={56}
+                          height={56}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <span className="text-sm font-black text-primary-text font-heading">
+                          {previewInitials}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => avatarInputRef.current?.click()}
+                        className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 rounded-lg border border-primary/25 bg-primary-soft hover:bg-primary hover:text-primary-foreground px-3.5 py-2 text-xs font-semibold text-primary-text transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring"
+                      >
+                        <ImagePlus size={14} aria-hidden="true" />
+                        <span>
+                          {activeAvatarPreview ? "Ganti Foto" : "Unggah Foto"}
+                        </span>
+                      </button>
+
+                      {activeAvatarPreview && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            setPendingAvatarBlob(null);
+                            setPendingAvatarPreview("");
+                            setRemoveAvatar(true);
+                          }}
+                          className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 rounded-lg border border-destructive/30 bg-surface px-3 py-2 text-xs font-semibold text-destructive dark:text-st-drop-muted hover:bg-st-drop-soft transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring"
+                        >
+                          <Trash2 size={13} aria-hidden="true" />
+                          <span>Hapus</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <input
+                      ref={avatarInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      onChange={handleAvatarFileSelect}
+                    />
+                  </div>
+                </div>
+
+                {/* Nama Tampilan */}
+                <div>
+                  <label
+                    htmlFor="edit-profile-display-name"
+                    className="block text-xs font-semibold text-text-2 mb-1.5"
+                  >
+                    Nama Tampilan
+                  </label>
+                  <input
+                    id="edit-profile-display-name"
+                    type="text"
+                    value={displayName}
+                    onChange={(e) =>
+                      setDisplayName(e.target.value.slice(0, MAX_NAME_LENGTH))
+                    }
+                    placeholder="Nama tampilan"
+                    maxLength={MAX_NAME_LENGTH}
+                    className="w-full h-11 sm:h-10 rounded-lg border border-border bg-bg px-3 text-sm text-text placeholder:text-text-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring focus:border-primary transition-colors"
+                  />
+                  <p
+                    className={cn(
+                      "mt-1 text-right text-[11px] tabular-nums",
+                      displayName.length >= MAX_NAME_LENGTH
+                        ? "font-semibold text-destructive dark:text-st-drop-muted"
+                        : "text-text-3"
+                    )}
+                  >
+                    {displayName.length}/{MAX_NAME_LENGTH}
+                  </p>
+                </div>
+
+                {/* Username (read-only) */}
+                <div>
+                  <label
+                    htmlFor="edit-profile-username"
+                    className="block text-xs font-semibold text-text-2 mb-1.5"
+                  >
+                    Username
+                  </label>
+                  <input
+                    id="edit-profile-username"
+                    type="text"
+                    value={user?.username || ""}
+                    disabled
+                    className="w-full h-11 sm:h-10 rounded-lg border border-border bg-surface-2/60 px-3 text-sm text-text-3 cursor-not-allowed"
+                  />
+                  <p className="mt-1 text-[11px] text-text-3">
+                    Username tidak dapat diubah.
+                  </p>
+                </div>
+
+                {/* Bio */}
+                <div>
+                  <label
+                    htmlFor="edit-profile-bio"
+                    className="block text-xs font-semibold text-text-2 mb-1.5"
+                  >
+                    Bio
+                  </label>
+                  <textarea
+                    id="edit-profile-bio"
+                    value={bio}
+                    onChange={(e) => setBio(e.target.value.slice(0, MAX_BIO_LENGTH))}
+                    placeholder="Tulis bio singkat tentang anime atau manga favorit"
+                    maxLength={MAX_BIO_LENGTH}
+                    rows={3}
+                    className="w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-text placeholder:text-text-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring focus:border-primary resize-none transition-colors"
+                  />
+                  <p
+                    className={cn(
+                      "mt-1 text-right text-[11px] tabular-nums",
+                      bio.length >= MAX_BIO_LENGTH
+                        ? "font-semibold text-destructive dark:text-st-drop-muted"
+                        : "text-text-3"
+                    )}
+                  >
+                    {bio.length}/{MAX_BIO_LENGTH}
+                  </p>
+                </div>
               </div>
 
-              <div>
-                <label
-                  htmlFor="edit-profile-username"
-                  className="block text-[11px] sm:text-xs font-semibold text-text-2 mb-1 sm:mb-1.5"
+              <div className="mt-5 flex gap-2.5 justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="none"
+                  disabled={busy}
+                  onClick={onClose}
+                  className="min-h-[44px] sm:min-h-[40px] px-4 text-xs font-semibold rounded-lg"
                 >
-                  Username
-                </label>
-                <input
-                  id="edit-profile-username"
-                  type="text"
-                  value={localUsername}
-                  disabled
-                  className="w-full h-9 sm:h-10 rounded-md border border-border bg-surface-2/50 px-2.5 sm:px-3 text-xs sm:text-sm text-text-3 cursor-not-allowed"
-                />
-                <p className="mt-0.5 sm:mt-1 text-[10px] sm:text-[11px] text-text-3">
-                  Username belum dapat diubah saat ini.
-                </p>
+                  Batal
+                </Button>
+                <Button
+                  type="submit"
+                  size="none"
+                  disabled={busy}
+                  className="min-h-[44px] sm:min-h-[40px] px-5 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5"
+                >
+                  {busy && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
+                  <span>
+                    {isProcessingFile
+                      ? "Memproses gambar..."
+                      : isSaving
+                        ? "Menyimpan..."
+                        : "Simpan Perubahan"}
+                  </span>
+                </Button>
               </div>
-
-              <div>
-                <label
-                  htmlFor="edit-profile-bio"
-                  className="block text-[11px] sm:text-xs font-semibold text-text-2 mb-1 sm:mb-1.5"
-                >
-                  Bio
-                </label>
-                <textarea
-                  id="edit-profile-bio"
-                  value={localBio}
-                  onChange={(e) =>
-                    setLocalBio(e.target.value.slice(0, MAX_BIO_LENGTH))
-                  }
-                  placeholder="Tulis bio singkat tentang diri Anda..."
-                  maxLength={MAX_BIO_LENGTH}
-                  rows={2}
-                  className="w-full sm:min-h-[76px] rounded-md border border-border bg-bg px-2.5 sm:px-3 py-2 text-xs sm:text-sm text-text placeholder:text-text-3 outline-none focus:border-primary resize-none transition-colors"
-                />
-                <p
-                  className={`mt-0.5 text-right text-[10px] sm:text-[11px] tabular-nums ${
-                    localBio.length >= MAX_BIO_LENGTH
-                      ? "font-medium text-destructive"
-                      : "text-text-3"
-                  }`}
-                >
-                  {localBio.length}/{MAX_BIO_LENGTH}
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-4 sm:mt-5 flex gap-2 justify-end">
-              <Button
-                type="button"
-                variant="outline"
-                size="none"
-                onClick={onClose}
-                className="h-8 sm:h-9 px-3 sm:px-3.5 text-[11px] sm:text-xs font-semibold rounded-md"
-              >
-                Batal
-              </Button>
-              <Button
-                type="submit"
-                size="none"
-                className="h-8 sm:h-9 px-3.5 sm:px-4 text-[11px] sm:text-xs font-semibold rounded-md"
-              >
-                Simpan
-              </Button>
-            </div>
-          </form>
+            </form>
+          </div>
         </div>
       </div>
     </div>,

@@ -84,6 +84,79 @@ function formatTrackerItem(row) {
 }
 
 /**
+ * Format baris log aktivitas tracker dari PostgreSQL ke format respons API
+ */
+function formatTrackerActivity(row) {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    trackerId: row.tracker_id || null,
+    mediaType: row.media_type,
+    malId: row.mal_id,
+    title: row.title,
+    imageUrl: row.image_url || null,
+    actionType: row.action_type,
+    status: toApiStatus(row.status, row.media_type),
+    previousStatus: row.previous_status
+      ? toApiStatus(row.previous_status, row.media_type)
+      : null,
+    progress: Number(row.progress) || 0,
+    previousProgress:
+      row.previous_progress !== null && row.previous_progress !== undefined
+        ? Number(row.previous_progress)
+        : null,
+    total: Number(row.total) || 0,
+    createdAt: row.created_at,
+  };
+}
+
+/**
+ * Catat log historis aktivitas tracking ke tracker_service.tracker_activities (best-effort)
+ */
+async function recordTrackerActivity({
+  userId,
+  trackerId = null,
+  mediaType,
+  malId,
+  title,
+  imageUrl = null,
+  actionType,
+  status,
+  previousStatus = null,
+  progress = 0,
+  previousProgress = null,
+  total = 0,
+}) {
+  try {
+    const insertActivityQuery = `
+      INSERT INTO tracker_service.tracker_activities
+        (user_id, tracker_id, media_type, mal_id, title, image_url, action_type, status, previous_status, progress, previous_progress, total, created_at)
+      VALUES
+        ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW());
+    `;
+    await pool.query(insertActivityQuery, [
+      userId,
+      trackerId,
+      mediaType,
+      malId,
+      title || "Untitled",
+      imageUrl,
+      actionType,
+      status,
+      previousStatus,
+      Number(progress) || 0,
+      previousProgress !== null && previousProgress !== undefined ? Number(previousProgress) : null,
+      Number(total) || 0,
+    ]);
+  } catch (err) {
+    // Jangan gagalkan mutasi utama jika tabel tracker_activities belum dimigrasi di env lokal
+    if (err && err.code !== "42P01") {
+      console.warn("[Tracker Service] Gagal mencatat log aktivitas tracker:", err.message);
+    }
+  }
+}
+
+/**
  * POST /api/tracker
  * Menambahkan anime/manga ke daftar pelacakan pengguna
  */
@@ -198,7 +271,21 @@ async function createTracker(req, res) {
     ];
 
     const result = await pool.query(insertQuery, values);
-    const createdItem = formatTrackerItem(result.rows[0]);
+    const createdRow = result.rows[0];
+    const createdItem = formatTrackerItem(createdRow);
+
+    await recordTrackerActivity({
+      userId,
+      trackerId: createdRow.id,
+      mediaType: createdRow.media_type,
+      malId: createdRow.mal_id,
+      title: createdRow.title,
+      imageUrl: createdRow.image_url,
+      actionType: dbStatus === "completed" ? "completed" : "added",
+      status: dbStatus,
+      progress: createdRow.progress,
+      total: createdRow.total,
+    });
 
     return res.status(201).json({
       success: true,
@@ -402,10 +489,40 @@ async function updateTrackerStatus(req, res) {
       RETURNING id, user_id, media_type, mal_id, title, image_url, total, status, progress, created_at, updated_at;
     `;
     const updateResult = await pool.query(updateQuery, [dbStatus, newProgress, trackerId, userId]);
+    const updatedRow = updateResult.rows[0];
+
+    const prevDbStatus = toDbStatus(currentTracker.status, currentTracker.media_type);
+    const prevProgress = Number(currentTracker.progress) || 0;
+    const statusChanged = prevDbStatus !== dbStatus;
+    const progressChanged = prevProgress !== Number(updatedRow.progress);
+
+    if (statusChanged || progressChanged) {
+      let actionType = "progress_updated";
+      if (dbStatus === "completed" && prevDbStatus !== "completed") {
+        actionType = "completed";
+      } else if (statusChanged) {
+        actionType = "status_changed";
+      }
+
+      await recordTrackerActivity({
+        userId,
+        trackerId: updatedRow.id,
+        mediaType: updatedRow.media_type,
+        malId: updatedRow.mal_id,
+        title: updatedRow.title,
+        imageUrl: updatedRow.image_url,
+        actionType,
+        status: dbStatus,
+        previousStatus: prevDbStatus,
+        progress: updatedRow.progress,
+        previousProgress: prevProgress,
+        total: updatedRow.total,
+      });
+    }
 
     return res.status(200).json({
       success: true,
-      data: formatTrackerItem(updateResult.rows[0]),
+      data: formatTrackerItem(updatedRow),
     });
   } catch (error) {
     console.error("[Tracker Service] Error updateTrackerStatus:", error);
@@ -511,10 +628,32 @@ async function incrementTrackerProgress(req, res) {
       RETURNING id, user_id, media_type, mal_id, title, image_url, total, status, progress, created_at, updated_at;
     `;
     const updateResult = await pool.query(updateQuery, [nextProgress, nextDbStatus, trackerId, userId]);
+    const updatedRow = updateResult.rows[0];
+
+    const prevDbStatus = toDbStatus(currentTracker.status, currentTracker.media_type);
+    const actionType =
+      nextDbStatus === "completed" && prevDbStatus !== "completed"
+        ? "completed"
+        : "progress_incremented";
+
+    await recordTrackerActivity({
+      userId,
+      trackerId: updatedRow.id,
+      mediaType: updatedRow.media_type,
+      malId: updatedRow.mal_id,
+      title: updatedRow.title,
+      imageUrl: updatedRow.image_url,
+      actionType,
+      status: nextDbStatus,
+      previousStatus: prevDbStatus,
+      progress: updatedRow.progress,
+      previousProgress: Number(currentTracker.progress) || 0,
+      total: updatedRow.total,
+    });
 
     return res.status(200).json({
       success: true,
-      data: formatTrackerItem(updateResult.rows[0]),
+      data: formatTrackerItem(updatedRow),
     });
   } catch (error) {
     console.error("[Tracker Service] Error incrementTrackerProgress:", error);
@@ -567,7 +706,7 @@ async function deleteTracker(req, res) {
     const deleteQuery = `
       DELETE FROM tracker_service.trackers
       WHERE id = $1 AND user_id = $2
-      RETURNING id;
+      RETURNING id, user_id, media_type, mal_id, title, image_url, total, status, progress;
     `;
     const result = await pool.query(deleteQuery, [trackerId, userId]);
 
@@ -580,6 +719,22 @@ async function deleteTracker(req, res) {
           message: "Item tracker tidak ditemukan atau bukan milik Anda.",
           details: [],
         },
+      });
+    }
+
+    const deletedRow = result.rows && result.rows[0];
+    if (deletedRow && deletedRow.media_type && deletedRow.mal_id) {
+      await recordTrackerActivity({
+        userId,
+        trackerId: deletedRow.id,
+        mediaType: deletedRow.media_type,
+        malId: deletedRow.mal_id,
+        title: deletedRow.title,
+        imageUrl: deletedRow.image_url,
+        actionType: "deleted",
+        status: toDbStatus(deletedRow.status, deletedRow.media_type),
+        progress: deletedRow.progress,
+        total: deletedRow.total,
       });
     }
 
@@ -598,12 +753,209 @@ async function deleteTracker(req, res) {
   }
 }
 
+/**
+ * GET /api/tracker/activities?page=1&limit=30&order=desc
+ * Mengambil riwayat aktivitas pelacakan lengkap milik pengguna yang sedang login
+ */
+async function getTrackerActivities(req, res) {
+  try {
+    const userId = req.headers["x-user-id"];
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        error: {
+          code: "UNAUTHORIZED",
+          message: "Sesi tidak ditemukan atau telah berakhir. Silakan login kembali.",
+          details: [],
+        },
+      });
+    }
+
+    const rawPage = Number(req.query && req.query.page) || 1;
+    const rawLimit = Number(req.query && req.query.limit) || 30;
+    const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
+    const limit = Number.isInteger(rawLimit) ? Math.min(Math.max(rawLimit, 1), 100) : 30;
+    const orderDirection =
+      String((req.query && req.query.order) || "desc").toLowerCase() === "asc"
+        ? "ASC"
+        : "DESC";
+    const offset = (page - 1) * limit;
+
+    try {
+      const countRes = await pool.query(
+        `SELECT COUNT(*) AS total FROM tracker_service.tracker_activities WHERE user_id = $1;`,
+        [userId]
+      );
+      const total = parseInt(countRes.rows[0]?.total, 10) || 0;
+
+      if (total > 0) {
+        const selectRes = await pool.query(
+          `
+          SELECT
+            id, user_id, tracker_id, media_type, mal_id, title, image_url,
+            action_type, status, previous_status, progress, previous_progress, total, created_at
+          FROM tracker_service.tracker_activities
+          WHERE user_id = $1
+          ORDER BY created_at ${orderDirection}
+          LIMIT $2 OFFSET $3;
+          `,
+          [userId, limit, offset]
+        );
+
+        return res.status(200).json({
+          success: true,
+          data: {
+            activities: selectRes.rows.map(formatTrackerActivity),
+            pagination: {
+              page,
+              limit,
+              total,
+              totalPages: Math.ceil(total / limit),
+            },
+            source: "activity_log",
+          },
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        data: {
+          activities: [],
+          pagination: {
+            page,
+            limit,
+            total: 0,
+            totalPages: 0,
+          },
+          source: "activity_log",
+        },
+      });
+    } catch (dbErr) {
+      // Fallback aman apabila tabel tracker_activities belum dimigrasi (kode 42P01)
+      if (dbErr && dbErr.code === "42P01") {
+        const legacyRes = await pool.query(
+          `
+          SELECT id, user_id, media_type, mal_id, title, image_url, total, status, progress, created_at, updated_at
+          FROM tracker_service.trackers
+          WHERE user_id = $1
+          ORDER BY updated_at ${orderDirection}
+          LIMIT $2 OFFSET $3;
+          `,
+          [userId, limit, offset]
+        );
+        const synthesized = legacyRes.rows.map((row) =>
+          formatTrackerActivity({
+            id: `legacy_${row.id}`,
+            user_id: row.user_id,
+            tracker_id: row.id,
+            media_type: row.media_type,
+            mal_id: row.mal_id,
+            title: row.title,
+            image_url: row.image_url,
+            action_type:
+              toApiStatus(row.status, row.media_type) === "completed"
+                ? "completed"
+                : Number(row.progress) > 0
+                  ? "progress_updated"
+                  : "added",
+            status: row.status,
+            previous_status: null,
+            progress: row.progress,
+            previous_progress: null,
+            total: row.total,
+            created_at: row.updated_at || row.created_at,
+          })
+        );
+        return res.status(200).json({
+          success: true,
+          data: {
+            activities: synthesized,
+            pagination: {
+              page,
+              limit,
+              total: synthesized.length,
+              totalPages: synthesized.length > 0 ? 1 : 0,
+            },
+            source: "tracker_snapshot",
+          },
+        });
+      }
+      throw dbErr;
+    }
+  } catch (error) {
+    console.error("[Tracker Service] Error getTrackerActivities:", error);
+    return res.status(500).json({
+      success: false,
+      error: {
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Terjadi kesalahan internal saat mengambil riwayat aktivitas tracker.",
+        details: [],
+      },
+    });
+  }
+}
+
+/**
+ * DELETE /api/tracker/activities
+ * Menghapus log aktivitas tracking milik pengguna tanpa menghapus daftar koleksi tracker
+ */
+async function clearTrackerActivities(req, res) {
+  try {
+    const userId = req.headers["x-user-id"];
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        error: {
+          code: "UNAUTHORIZED",
+          message: "Sesi tidak ditemukan atau telah berakhir. Silakan login kembali.",
+          details: [],
+        },
+      });
+    }
+
+    try {
+      const delRes = await pool.query(
+        `DELETE FROM tracker_service.tracker_activities WHERE user_id = $1 RETURNING id;`,
+        [userId]
+      );
+      return res.status(200).json({
+        success: true,
+        data: {
+          deletedCount: delRes.rowCount || 0,
+        },
+      });
+    } catch (dbErr) {
+      if (dbErr && dbErr.code === "42P01") {
+        return res.status(200).json({
+          success: true,
+          data: {
+            deletedCount: 0,
+          },
+        });
+      }
+      throw dbErr;
+    }
+  } catch (error) {
+    console.error("[Tracker Service] Error clearTrackerActivities:", error);
+    return res.status(500).json({
+      success: false,
+      error: {
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Terjadi kesalahan internal saat menghapus riwayat aktivitas tracker.",
+        details: [],
+      },
+    });
+  }
+}
+
 module.exports = {
   createTracker,
   getTrackers,
   updateTrackerStatus,
   incrementTrackerProgress,
   deleteTracker,
+  getTrackerActivities,
+  clearTrackerActivities,
   toDbStatus,
   toApiStatus,
 };

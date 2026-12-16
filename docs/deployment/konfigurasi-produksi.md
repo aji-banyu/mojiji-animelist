@@ -36,13 +36,13 @@ sequenceDiagram
     participant GH as GitHub Actions (production.yml)
 
     BE->>DevOps: Serahkan konfigurasi produksi 6 service + VAPID + logging dasar (MJ-099 & MJ-171)
-    DBA->>DevOps: Verifikasi migrasi 001-007 siap dijalankan otomatis oleh pipeline (MJ-156 & MJ-174)
+    DBA->>DevOps: Verifikasi migrasi 001-008 siap dijalankan otomatis oleh pipeline (MJ-156 & MJ-174)
 
     activate DevOps
     DevOps->>GH: Pastikan GitHub Secrets PROD_* (DB, Redis, JWT, INTERNAL_KEY, VAPID_*) terisi (MJ-145)
     GH->>VPS: Build 6 image GHCR + transfer infra/, database/, frontend-build-prod/
     GH->>VPS: Tulis /home/aji/mojiji-production/.env (chmod 600)
-    GH->>VPS: Pre-migration pg_dump + dbmate up (001-007)
+    GH->>VPS: Pre-migration pg_dump + dbmate up (001-008)
     GH->>VPS: docker compose -p mojiji-prod up -d (port internal 5000-5005)
     deactivate DevOps
 

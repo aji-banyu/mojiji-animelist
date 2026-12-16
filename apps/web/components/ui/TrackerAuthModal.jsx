@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { X } from "lucide-react";
+import RatingBadge from "@/components/ui/RatingBadge";
 import { getCatalogDetailApi } from "@/lib/api";
 import {
   HERO_TRAILER_BANNERS,
@@ -252,9 +253,9 @@ export default function TrackerAuthModal({
           type="button"
           onClick={onClose}
           aria-label="Tutup"
-          className="absolute -top-9 right-3 sm:top-0 sm:-right-10 z-10 flex h-8 w-8 items-center justify-center text-text hover:opacity-75 transition-opacity cursor-pointer"
+          className="absolute -top-11 right-2 sm:top-0 sm:-right-11 z-10 flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-md text-text hover:opacity-75 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring cursor-pointer"
         >
-          <X size={20} strokeWidth={2.5} />
+          <X size={20} strokeWidth={2.5} aria-hidden="true" />
         </button>
 
         <div className="w-full rounded-t-xl sm:rounded-xl overflow-hidden shadow-2xl text-text bg-surface border border-border">
@@ -303,11 +304,7 @@ export default function TrackerAuthModal({
 
               {/* Badge kapsul metadata: Skor Kuning • Tahun • Format • Tipe */}
               <div className="flex flex-wrap items-center gap-2">
-                {displayScore ? (
-                  <span className="rounded-md bg-score-bg border border-score-bg px-2 py-0.5 text-[11px] font-bold text-score-text">
-                    ★ {displayScore}
-                  </span>
-                ) : null}
+                {displayScore ? <RatingBadge score={displayScore} /> : null}
                 {displayYear ? (
                   <span className="rounded-md bg-surface-2 border border-border/80 px-2 py-0.5 text-[11px] font-semibold text-text dark:text-[#e6f0f5]">
                     {displayYear}

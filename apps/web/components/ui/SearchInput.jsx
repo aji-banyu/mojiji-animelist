@@ -73,7 +73,7 @@ const SearchInput = React.forwardRef(function SearchInput(
         placeholder={placeholder}
         title={title}
         className={cn(
-          "h-full w-full border text-text outline-none transition-colors focus:outline-none",
+          "h-full w-full border text-text outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary-ring",
           "disabled:opacity-40 disabled:cursor-not-allowed disabled:bg-surface-2/40",
           variantStyles.input,
           inputClassName

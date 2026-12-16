@@ -4290,7 +4290,7 @@ function createRequestSignal(externalSignal, timeoutMs = 8000) {
 }
 
 function formatStatViews(num) {
-  if (!num) return "1.2m";
+  if (!num) return null;
   if (typeof num === "string") return num;
   if (num >= 1000000) return (num / 1000000).toFixed(1).replace(/\.0$/, "") + "m";
   if (num >= 1000) return (num / 1000).toFixed(0) + "k";
@@ -4349,7 +4349,10 @@ export async function fetchHomeCategoryData(category, mediaType, page = 1, limit
         const json = await res.json();
         if (json && Array.isArray(json.data) && json.data.length > 0) {
           const normalized = json.data.map((item, idx) => {
-            const score = typeof item.score === "number" ? item.score.toFixed(1) : "8.2";
+            const score =
+              typeof item.score === "number" && item.score > 0
+                ? item.score.toFixed(1)
+                : null;
             const views = formatStatViews(item.members || item.scored_by);
             const count =
               mediaType === "anime"
@@ -4377,7 +4380,7 @@ export async function fetchHomeCategoryData(category, mediaType, page = 1, limit
 
             let badge = `#${idx + 1 + (page - 1) * limit}`;
             if (category === "latest" || category === "newest") badge = mediaType === "anime" ? "Musim Baru" : "Update";
-            else if (category === "top_rated") badge = `⭐ ${score}`;
+            else if (category === "top_rated") badge = score ? `Skor ${score}` : `#${idx + 1 + (page - 1) * limit}`;
             else if (category === "trending" || category === "airing") badge = mediaType === "anime" ? "Tayang" : "Rilis";
             else if (category === "popular" || category === "recommended") badge = "Populer";
 
@@ -4390,12 +4393,11 @@ export async function fetchHomeCategoryData(category, mediaType, page = 1, limit
               metaCount: count,
               format: item.type || (mediaType === "anime" ? "TV" : "Manga"),
               statusBadge: badge,
-              country: "🇯🇵",
               image: poster,
               bannerImage,
               synopsis: item.synopsis || item.background || "",
               genres: Array.isArray(item.genres) ? item.genres.map(g => typeof g === "object" ? g.name : g).filter(Boolean) : [],
-              year: item.year || (item.aired?.from ? String(new Date(item.aired.from).getFullYear()) : (item.published?.from ? String(new Date(item.published.from).getFullYear()) : "")),
+              year: item.year || (item.aired?.from ? String(new Date(item.aired.from).getFullYear()) : (item.published?.from ? String(new Date(item.published.from).getFullYear()) : null)),
             };
           });
 
@@ -4432,15 +4434,10 @@ export async function fetchHomeCategoryData(category, mediaType, page = 1, limit
       const item = rawList[(startIdx + i) % rawList.length];
       items.push({
         ...item,
-        synopsis:
-          item.synopsis ||
-          "Follow an unforgettable journey filled with action, mystery, and compelling characters.",
-        genres:
-          Array.isArray(item.genres) && item.genres.length > 0
-            ? item.genres
-            : ["Action", "Adventure"],
-        year: item.year || "2023",
-        format: mediaType === "anime" ? "TV" : "Manga",
+        synopsis: item.synopsis || "",
+        genres: Array.isArray(item.genres) ? item.genres : [],
+        year: item.year || null,
+        format: item.format || (mediaType === "anime" ? "TV" : "Manga"),
         cardKey: `${item.id}_p${page}_${i}`,
       });
     }
@@ -4646,14 +4643,10 @@ export async function fetchExploreCatalog({
 
   // Helper untuk normalize item dari Tenrai API response
   const normalizeItem = (item, mediaType) => {
-    let score = 8.5;
-    if (typeof item.score === "number" && item.score > 0) {
-      score = Number(item.score.toFixed(1));
-    } else if (item.scored_by && item.scored_by > 100000) {
-      score = 8.7;
-    } else if (item.scored_by && item.scored_by > 10000) {
-      score = 8.4;
-    }
+    const score =
+      typeof item.score === "number" && item.score > 0
+        ? Number(item.score.toFixed(1))
+        : null;
     const views = formatStatViews(item.members || item.scored_by);
     const episodes =
       mediaType === "anime"
@@ -4711,11 +4704,11 @@ export async function fetchExploreCatalog({
       image: poster,
       bannerImage,
       synopsis: item.synopsis || item.background || "",
-      year: item.year || (item.aired?.from ? String(new Date(item.aired.from).getFullYear()) : (item.published?.from ? String(new Date(item.published.from).getFullYear()) : "2024")),
+      year: item.year || (item.aired?.from ? String(new Date(item.aired.from).getFullYear()) : (item.published?.from ? String(new Date(item.published.from).getFullYear()) : null)),
     };
   };
 
-  // Build URL Tenrai API — Selaras dengan endpoint Beranda saat tanpa filter, dan mendukung query/filter penuh
+  // Build URL Tenrai API: selaras dengan endpoint Beranda saat tanpa filter, dan mendukung query/filter penuh
   const buildUrl = (mediaType, count, targetPage = page) => {
     const safeLimit = Math.min(Math.max(1, Number(count) || 15), 25);
 
@@ -4955,18 +4948,24 @@ export async function fetchExploreCatalog({
     for (const it of orderedSources) {
       if (it && it.id && !seen.has(it.id)) {
         seen.add(it.id);
+        const parsedScore =
+          typeof it.score === "string"
+            ? parseFloat(it.score)
+            : typeof it.score === "number"
+              ? it.score
+              : null;
         unique.push({
           id: it.id,
           malId: it.malId || it.id,
           type: mType,
           title: it.title,
-          score: typeof it.score === "string" ? parseFloat(it.score) : it.score || 8.0,
-          episodes: it.metaCount || (mType === "anime" ? "24 Eps" : "Manga"),
-          views: it.views || "1.5m",
-          year: it.year || "2024",
-          genres: ["Action", "Adventure", "Drama"],
+          score: Number.isFinite(parsedScore) && parsedScore > 0 ? parsedScore : null,
+          episodes: it.metaCount || (mType === "anime" ? "TV" : "Manga"),
+          views: it.views || null,
+          year: it.year || null,
+          genres: Array.isArray(it.genres) ? it.genres : [],
           status: mType === "anime" ? "Finished Airing" : "Publishing",
-          format: mType === "anime" ? "TV" : "Manga",
+          format: it.format || (mType === "anime" ? "TV" : "Manga"),
           image: it.image,
         });
       }
