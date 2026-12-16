@@ -124,20 +124,20 @@ export default function ProfileHeader({ user, onEditProfile }) {
           }}
           aria-hidden="true"
         />
-        {/* Scrim Bawah Rendah: memudar ke --bg di bawah titik tengah avatar agar gambar banner lebih lega */}
+        {/* Scrim Bawah: memudar halus ke --bg agar teks identitas sejajar avatar selalu kontras */}
         <div
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-24 sm:h-28 md:h-32"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-32 sm:h-40 md:h-48"
           style={{
             background:
-              "linear-gradient(to top, var(--bg) 0%, color-mix(in srgb, var(--bg) 78%, transparent) 26%, color-mix(in srgb, var(--bg) 24%, transparent) 60%, transparent 100%)",
+              "linear-gradient(to top, var(--bg) 0%, var(--bg) 18%, color-mix(in srgb, var(--bg) 88%, transparent) 44%, color-mix(in srgb, var(--bg) 42%, transparent) 72%, transparent 100%)",
           }}
           aria-hidden="true"
         />
       </div>
 
-      {/* Avatar Overlap + Identitas di Sebelah Kanan Avatar + Tombol Aksi */}
+      {/* Avatar Overlap + Identitas Sejajar di Sebelah Kanan Avatar + Tombol Aksi */}
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="relative z-10 -mt-[82px] sm:-mt-[118px] md:-mt-[138px] flex items-start gap-3.5 sm:gap-6">
+        <div className="relative z-10 -mt-[78px] sm:-mt-[112px] md:-mt-[132px] flex items-center gap-3.5 sm:gap-6">
           <div className="relative shrink-0">
             {hasVisibleAvatar ? (
               <button
@@ -176,8 +176,8 @@ export default function ProfileHeader({ user, onEditProfile }) {
             </button>
           </div>
 
-          {/* Identitas (Tepat di Kanan Avatar pada permukaan solid --bg) + Aksi */}
-          <div className="min-w-0 flex-1 pt-[88px] sm:pt-[124px] md:pt-[144px] flex flex-col md:flex-row md:items-start md:justify-between gap-3 md:gap-4">
+          {/* Identitas (Sejajar Vertikal di Kanan Avatar) + Aksi */}
+          <div className="min-w-0 flex-1 pt-2 sm:pt-3 md:pt-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3 md:gap-4">
             <div className="flex items-start justify-between gap-2 min-w-0 flex-1">
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">

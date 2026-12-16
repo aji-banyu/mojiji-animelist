@@ -194,7 +194,7 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      - ../caddy/Caddyfile:/etc/caddy/Caddyfile
+      - ../caddy:/etc/caddy:ro
       - ../../frontend-build:/srv
       - caddy_data:/data
       - caddy_config:/config

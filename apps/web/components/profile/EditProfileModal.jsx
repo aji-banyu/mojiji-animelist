@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import {
   AlertCircle,
   Check,
+  Crop,
   ImagePlus,
   Loader2,
   Trash2,
@@ -12,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import AvatarCropper from "@/components/profile/AvatarCropper";
 import ProfileBannerArt from "@/components/profile/ProfileBannerArt";
 import { extractApiErrorMessage } from "@/lib/apiError";
 import {
@@ -49,6 +51,11 @@ export default function EditProfileModal({ open, onClose, user, onSaved }) {
   const [pendingAvatarPreview, setPendingAvatarPreview] = useState("");
   const [removeAvatar, setRemoveAvatar] = useState(false);
 
+  // State crop foto profil (aktif saat memilih berkas lokal atau menekan Atur Crop)
+  const [cropSourceUrl, setCropSourceUrl] = useState("");
+  const [cropSourceMime, setCropSourceMime] = useState("image/jpeg");
+  const [isCroppingAvatar, setIsCroppingAvatar] = useState(false);
+
   // State banner profil ("preset" atau "upload")
   const [bannerMode, setBannerMode] = useState("preset");
   const [bannerPresetId, setBannerPresetId] = useState("preset:seigaiha");
@@ -74,6 +81,12 @@ export default function EditProfileModal({ open, onClose, user, onSaved }) {
   }, [pendingBannerPreview]);
 
   useEffect(() => {
+    return () => {
+      if (cropSourceUrl) URL.revokeObjectURL(cropSourceUrl);
+    };
+  }, [cropSourceUrl]);
+
+  useEffect(() => {
     if (!open) return;
     setDisplayName((user?.displayName || "").slice(0, MAX_NAME_LENGTH));
     setBio((user?.bio || "").slice(0, MAX_BIO_LENGTH));
@@ -82,6 +95,9 @@ export default function EditProfileModal({ open, onClose, user, onSaved }) {
     setPendingAvatarBlob(null);
     setPendingAvatarPreview("");
     setRemoveAvatar(false);
+    setCropSourceUrl("");
+    setCropSourceMime("image/jpeg");
+    setIsCroppingAvatar(false);
 
     const currentBanner = user?.bannerUrl || "";
     if (currentBanner && !isPresetBanner(currentBanner)) {
@@ -101,34 +117,42 @@ export default function EditProfileModal({ open, onClose, user, onSaved }) {
   useEffect(() => {
     if (!open) return undefined;
     const handler = (e) => {
-      if (e.key === "Escape" && !isSaving) onClose();
+      if (e.key !== "Escape" || isSaving) return;
+      if (isCroppingAvatar) {
+        setIsCroppingAvatar(false);
+        return;
+      }
+      onClose();
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [open, isSaving, onClose]);
+  }, [open, isSaving, isCroppingAvatar, onClose]);
 
-  const handleAvatarFileSelect = async (e) => {
+  const handleAvatarFileSelect = (e) => {
     const file = e.target.files?.[0];
     if (avatarInputRef.current) avatarInputRef.current.value = "";
     if (!file) return;
 
-    setErrorMsg("");
-    setIsProcessingFile(true);
-    try {
-      const blob = await compressImageFileToBlob(file, {
-        maxWidth: 640,
-        maxHeight: 640,
-        quality: 0.86,
-      });
-      const previewUrl = URL.createObjectURL(blob);
-      setPendingAvatarBlob(blob);
-      setPendingAvatarPreview(previewUrl);
-      setRemoveAvatar(false);
-    } catch (err) {
-      setErrorMsg(err?.message || "Gagal memproses foto profil.");
-    } finally {
-      setIsProcessingFile(false);
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+    if (!allowedTypes.includes(file.type)) {
+      setErrorMsg("Format foto profil harus JPEG, PNG, atau WebP.");
+      return;
     }
+
+    setErrorMsg("");
+    const rawUrl = URL.createObjectURL(file);
+    setCropSourceUrl(rawUrl);
+    setCropSourceMime(file.type);
+    setIsCroppingAvatar(true);
+  };
+
+  const handleApplyAvatarCrop = (croppedBlob) => {
+    const previewUrl = URL.createObjectURL(croppedBlob);
+    setPendingAvatarBlob(croppedBlob);
+    setPendingAvatarPreview(previewUrl);
+    setRemoveAvatar(false);
+    setIsCroppingAvatar(false);
+    setErrorMsg("");
   };
 
   const handleBannerFileSelect = async (e) => {
@@ -252,6 +276,15 @@ export default function EditProfileModal({ open, onClose, user, onSaved }) {
           </div>
 
           <div className="p-4 sm:p-6">
+            {isCroppingAvatar && cropSourceUrl ? (
+              <AvatarCropper
+                imageSrc={cropSourceUrl}
+                sourceMime={cropSourceMime}
+                onCancel={() => setIsCroppingAvatar(false)}
+                onApply={handleApplyAvatarCrop}
+              />
+            ) : (
+            <>
             {errorMsg && (
               <div
                 role="alert"
@@ -429,6 +462,18 @@ export default function EditProfileModal({ open, onClose, user, onSaved }) {
                         </span>
                       </button>
 
+                      {cropSourceUrl && pendingAvatarBlob && !removeAvatar && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => setIsCroppingAvatar(true)}
+                          className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 rounded-lg border border-border bg-surface-2 hover:bg-surface-2-hover px-3 py-2 text-xs font-semibold text-text-2 hover:text-text transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring"
+                        >
+                          <Crop size={13} aria-hidden="true" />
+                          <span>Atur Crop</span>
+                        </button>
+                      )}
+
                       {activeAvatarPreview && (
                         <button
                           type="button"
@@ -436,6 +481,7 @@ export default function EditProfileModal({ open, onClose, user, onSaved }) {
                           onClick={() => {
                             setPendingAvatarBlob(null);
                             setPendingAvatarPreview("");
+                            setCropSourceUrl("");
                             setRemoveAvatar(true);
                           }}
                           className="inline-flex min-h-[44px] sm:min-h-[38px] items-center gap-1.5 rounded-lg border border-destructive/30 bg-surface px-3 py-2 text-xs font-semibold text-destructive dark:text-st-drop-muted hover:bg-st-drop-soft transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring"
@@ -565,6 +611,8 @@ export default function EditProfileModal({ open, onClose, user, onSaved }) {
                 </Button>
               </div>
             </form>
+            </>
+            )}
           </div>
         </div>
       </div>
