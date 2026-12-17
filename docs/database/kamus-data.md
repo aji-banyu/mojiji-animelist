@@ -17,7 +17,26 @@ Menyimpan data informasi pengguna aplikasi.
 | `username` | VARCHAR(50) | Tidak | - | Unik, nama pengguna |
 | `email` | VARCHAR(255) | Tidak | - | Unik, surel pengguna |
 | `password_hash` | VARCHAR(255) | Tidak | - | Hash kata sandi |
+| `display_name` | VARCHAR(50) | Ya | `NULL` | Nama tampilan kustom profil (`008`) |
+| `bio` | VARCHAR(160) | Ya | `NULL` | Bio singkat profil pengguna (`008`) |
+| `avatar_url` | TEXT | Ya | `NULL` | Tautan avatar server `/api/users/media/:id` atau eksternal (`008`) |
+| `banner_url` | TEXT | Ya | `NULL` | Tautan banner server atau preset grafis profil (`008`) |
 | `created_at` | TIMESTAMPTZ | Tidak | `NOW()` | Waktu pembuatan akun |
+| `updated_at` | TIMESTAMPTZ | Tidak | `NOW()` | Waktu pembaruan akun terakhir |
+
+---
+
+## 1B. Entitas USER_MEDIA (`user_service.user_media` — Migrasi `008`)
+Menyimpan biner gambar avatar dan banner pengguna secara terpusat di database agar tidak bergantung pada disk kontainer sementara atau `localStorage`.
+
+| Nama Kolom | Tipe Data | Boleh Kosong? (Nullable) | Nilai Awal (Default) | Keterangan |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | UUID | Tidak | `gen_random_uuid()` | Primary Key |
+| `user_id` | UUID | Tidak | - | Foreign Key ke `user_service.users(id)` (`ON DELETE CASCADE`) |
+| `kind` | VARCHAR(20) | Tidak | - | Jenis media (`'avatar'` atau `'banner'`) |
+| `mime_type` | VARCHAR(50) | Tidak | - | Format gambar valid (`'image/jpeg'`, `'image/png'`, `'image/webp'`) |
+| `data` | BYTEA | Tidak | - | Data biner gambar (dibatasi maksimal 2 MB di aplikasi) |
+| `created_at` | TIMESTAMPTZ | Tidak | `NOW()` | Waktu unggah berkas media |
 
 ---
 
@@ -39,6 +58,28 @@ Menyimpan daftar pantauan anime/manga pengguna yang bersumber dari MyAnimeList (
 
 ---
 
+## 2B. Entitas TRACKER_ACTIVITY (`tracker_service.tracker_activities` — Migrasi `008`)
+Menyimpan log historis aktivitas perubahan koleksi maupun progres menonton/membaca pengguna.
+
+| Nama Kolom | Tipe Data | Boleh Kosong? (Nullable) | Nilai Awal (Default) | Keterangan |
+| :--- | :--- | :--- | :--- | :--- |
+| `id` | UUID | Tidak | `gen_random_uuid()` | Primary Key |
+| `user_id` | UUID | Tidak | - | Referensi logis ke `user_service.users(id)` |
+| `tracker_id` | UUID | Ya | `NULL` | ID entri tracker terkait (nullable setelah item dihapus) |
+| `media_type` | VARCHAR(20) | Tidak | - | Jenis media (`'anime'` atau `'manga'`) |
+| `mal_id` | INT | Tidak | - | ID judul MyAnimeList |
+| `title` | VARCHAR(255) | Tidak | - | Judul anime/manga saat aktivitas dicatat |
+| `image_url` | TEXT | Ya | `NULL` | URL poster judul |
+| `action_type` | VARCHAR(40) | Tidak | - | Jenis aksi (`'added'`, `'progress_incremented'`, `'progress_updated'`, `'status_changed'`, `'completed'`, `'deleted'`) |
+| `status` | VARCHAR(50) | Tidak | - | Status tracker setelah aksi |
+| `previous_status` | VARCHAR(50) | Ya | `NULL` | Status sebelum aksi (jika ada perubahan) |
+| `progress` | INT | Tidak | `0` | Nilai episode/chapter setelah aksi |
+| `previous_progress` | INT | Ya | `NULL` | Nilai progres sebelum aksi |
+| `total` | INT | Tidak | `0` | Total episode/chapter judul |
+| `created_at` | TIMESTAMPTZ | Tidak | `NOW()` | Waktu pencatatan aktivitas |
+
+---
+
 ## 3. Entitas COMMENT
 Menyimpan ulasan atau komentar pengguna terhadap suatu judul anime/manga pada skema `interaction_service.comments`.
 
@@ -50,6 +91,7 @@ Menyimpan ulasan atau komentar pengguna terhadap suatu judul anime/manga pada sk
 | `media_type` | TEXT | Tidak | - | Jenis media (`'anime'` atau `'manga'`) |
 | `mal_id` | INT | Tidak | - | ID judul MyAnimeList (`> 0`) |
 | `content` | TEXT | Tidak | - | Isi komentar (1–500 karakter setelah trim) |
+| `parent_id` | UUID | Ya | `NULL` | Foreign Key ke `interaction_service.comments(id)` (`ON DELETE CASCADE`) untuk balasan komentar (`008`) |
 | `created_at` | TIMESTAMPTZ | Tidak | `NOW()` | Waktu komentar dibuat |
 | `updated_at` | TIMESTAMPTZ | Tidak | `NOW()` | Waktu komentar terakhir diperbarui |
 
