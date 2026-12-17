@@ -175,4 +175,5 @@ Respons yang diharapkan:
 - [x] Daftar variabel environment produksi untuk `interaction-service` & `notification-service` (`DATABASE_URL`, `REDIS_KEY_PREFIX=mojiji_prod:`, `INTERNAL_KEY`, `PORT_INTERACTION=5004`, `PORT_NOTIFICATION=5005`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`) selaras 100% dengan `.github/workflows/production.yml` dan `infra/compose/docker-compose.prod.yml`.
 - [x] Batas memori (`mem_limit: 96m`, `NODE_OPTIONS=--max-old-space-size=64`) dan batas pool DB (`max: 3`, total 12 koneksi) terverifikasi.
 - [x] Logging dasar aman dan nonaktifnya dev in-memory fallback di lingkungan produksi sudah diterapkan & teruji.
+- [x] Review migrasi Sprint 2 (`004–008`) & kesiapan pre-migration `pg_dump` + `dbmate up` otomatis di Production selesai (`MJ-174`, [`review-migrasi-production.md`](../database/review-migrasi-production.md)).
 - [ ] **Langkah DevOps (`MJ-180`):** Pastikan seluruh GitHub Secrets `PROD_*` (termasuk `PROD_VAPID_PUBLIC_KEY` & `PROD_VAPID_PRIVATE_KEY` yang terpisah dari Staging) sudah terisi, lalu jalankan deploy `main` setelah QA meluluskan RC (`MJ-159` & `MJ-163`).

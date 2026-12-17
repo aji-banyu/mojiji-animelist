@@ -8,7 +8,7 @@ tags: [database, sprint-2, schema, erd, migration, docusaurus]
 
 * **Tiket:** `MJ-157` — Update Dokumentasi Skema Sprint 2 (Minggu 11)
 * **Prasyarat:** `MJ-139` (Verifikasi migrasi `005`–`007` di Supabase Staging)
-* **Lingkup:** Seluruh 4 skema microservices (`user_service`, `tracker_service`, `interaction_service`, `notification_service`) yang mencakup 5 tabel utama beserta diagram ERD logis dan riwayat lengkap migrasi `001` s.d. `007`.
+* **Lingkup:** Seluruh 4 skema microservices (`user_service`, `tracker_service`, `interaction_service`, `notification_service`) yang mencakup 7 tabel resmi beserta diagram ERD logis dan riwayat lengkap migrasi `001` s.d. `008`.
 
 ---
 
@@ -18,8 +18,11 @@ Seluruh skema menerapkan **logical schema separation** tanpa *hard foreign key* 
 
 ```mermaid
 erDiagram
+    USERS ||--o{ USER_MEDIA : "has_media (FK user_id)"
     USERS ||--o{ TRACKERS : "logical_ref (user_id)"
+    USERS ||--o{ TRACKER_ACTIVITIES : "logical_ref (user_id)"
     USERS ||--o{ COMMENTS : "logical_ref (user_id)"
+    COMMENTS ||--o{ COMMENTS : "replies (FK parent_id)"
     USERS ||--o{ REMINDERS : "logical_ref (user_id)"
     USERS ||--o{ PUSH_SUBSCRIPTIONS : "logical_ref (user_id)"
 
@@ -28,8 +31,21 @@ erDiagram
         varchar username UK
         varchar email UK
         text password_hash
+        varchar display_name
+        varchar bio
+        text avatar_url
+        text banner_url
         timestamptz created_at
         timestamptz updated_at
+    }
+
+    USER_MEDIA {
+        uuid id PK
+        uuid user_id FK
+        varchar kind
+        varchar mime_type
+        bytea data
+        timestamptz created_at
     }
 
     TRACKERS {
@@ -46,9 +62,23 @@ erDiagram
         timestamptz updated_at
     }
 
+    TRACKER_ACTIVITIES {
+        uuid id PK
+        uuid user_id
+        uuid tracker_id
+        varchar media_type
+        int mal_id
+        varchar title
+        varchar action_type
+        varchar status
+        int progress
+        timestamptz created_at
+    }
+
     COMMENTS {
         uuid id PK
         uuid user_id
+        uuid parent_id FK
         text username
         text media_type
         int mal_id
@@ -85,21 +115,24 @@ erDiagram
 
 ## 2. Ringkasan Skema, Tabel, Constraint, & Index (Sprint 1 + Sprint 2)
 
-### A. `user_service.users`
-* **Primary Key:** `id UUID DEFAULT gen_random_uuid()`
+### A. `user_service.users` & `user_service.user_media`
+* **Primary Key (`users`):** `id UUID DEFAULT gen_random_uuid()`
 * **Unique Constraints:** `username` (`VARCHAR(50)`), `email` (`VARCHAR(255)`)
-* **Kolom Lain:** `password_hash TEXT NOT NULL`, `created_at TIMESTAMPTZ`, `updated_at TIMESTAMPTZ`
+* **Kolom Profil (`008`):** `display_name VARCHAR(50)`, `bio VARCHAR(160)`, `avatar_url TEXT`, `banner_url TEXT` (semua nullable)
+* **Tabel Media (`user_media` — `008`):** `user_id UUID REFERENCES user_service.users(id) ON DELETE CASCADE`, `kind IN ('avatar', 'banner')`, `mime_type IN ('image/jpeg', 'image/png', 'image/webp')`, `data BYTEA NOT NULL`, index `idx_user_media_user_kind (user_id, kind)`
 
-### B. `tracker_service.trackers`
-* **Primary Key:** `id UUID DEFAULT gen_random_uuid()`
+### B. `tracker_service.trackers` & `tracker_service.tracker_activities`
+* **Primary Key (`trackers`):** `id UUID DEFAULT gen_random_uuid()`
 * **Unique Constraint:** `unique_user_media_mal` pada `(user_id, media_type, mal_id)`
 * **Check Constraints:**
   * `chk_trackers_progress_non_negative`: `progress >= 0`
   * `chk_trackers_status_valid` (`005`): `status IN ('plan', 'watching', 'reading', 'completed', 'on_hold', 'dropped', 'plan_to_watch')`
-* **Index:** `idx_trackers_user_status (user_id, status)`
+* **Index (`trackers`):** `idx_trackers_user_status (user_id, status)`
+* **Tabel Log (`tracker_activities` — `008`):** `media_type IN ('anime', 'manga')`, `action_type IN ('added', 'progress_incremented', 'progress_updated', 'status_changed', 'completed', 'deleted')`, index `idx_tracker_activities_user_created (user_id, created_at DESC)`
 
-### C. `interaction_service.comments` *(Baru di Sprint 2 — `004` & `006`)*
+### C. `interaction_service.comments` *(Baru di Sprint 2 — `004`, `006`, & `008`)*
 * **Primary Key:** `id UUID DEFAULT gen_random_uuid()`
+* **Self-Referencing FK (`008`):** `parent_id UUID REFERENCES interaction_service.comments(id) ON DELETE CASCADE`
 * **Check Constraints:**
   * `char_length(btrim(username)) > 0`
   * `media_type IN ('anime', 'manga')`
@@ -109,6 +142,7 @@ erDiagram
 * **Index:**
   * `idx_comments_media_mal_created (media_type, mal_id, created_at DESC)`
   * `idx_comments_user_id (user_id)`
+  * `idx_comments_parent_id (parent_id)` (`008`)
 
 ### D. `notification_service.reminders` *(Baru di Sprint 2 — `007`)*
 * **Primary Key:** `id UUID DEFAULT gen_random_uuid()`
@@ -131,7 +165,7 @@ erDiagram
 
 ---
 
-## 3. Daftar Lengkap Migrasi Bernomor (`001` s.d. `007`)
+## 3. Daftar Lengkap Migrasi Bernomor (`001` s.d. `008`)
 
 | No | Nama File Migrasi | Fase | Tiket | Ringkasan Perubahan |
 | :---: | :--- | :---: | :---: | :--- |
@@ -142,9 +176,10 @@ erDiagram
 | `005` | `005_update_tracker_status_constraint.sql` | Sprint 2 | `MJ-067` / Audit | Normalisasi data & check constraint status tracker ke canonical lowercase |
 | `006` | `006_update_interaction_schema_and_comments.sql` | Sprint 2 | `MJ-120` / `MJ-138` | Seragamkan `interaction_svc` $\rightarrow$ `interaction_service`, tambah `updated_at` + trigger + `idx_comments_user_id` |
 | `007` | `007_create_notification_schema.sql` | Sprint 2 | `MJ-138` | Inisialisasi skema `notification_service`, tabel `reminders` (+ trigger), `push_subscriptions`, & 3 index |
+| `008` | `008_add_user_profile_and_tracker_activities.sql` | Sprint 2 / Pra-Prod | `MJ-168` | Tambah kolom profil `users`, tabel `user_media`, tabel `tracker_activities`, & `parent_id` balasan komentar |
 
 ---
 
-## 4. Handoff ke Tim Backend & QA
-* Dokumen ini bersama [kamus-data.md](./kamus-data.md) dan [staging.md](./staging.md) menjadi rujukan resmi skema basis data Sprint 2 (`001`–`007`).
-* Seluruh perubahan telah terverifikasi aktif di lingkungan **Supabase Staging** dan siap menuju tahap verifikasi migrasi produksi pada Minggu 12 (`MJ-174`).
+## 4. Handoff ke Tim Backend, QA, & DevOps
+* Dokumen ini bersama [kamus-data.md](./kamus-data.md), [staging.md](./staging.md), dan [review-migrasi-production.md](./review-migrasi-production.md) menjadi rujukan resmi skema basis data hingga rilis Production Sprint 2 (`001`–`008`).
+* Seluruh perubahan telah terverifikasi aktif di lingkungan **Supabase Staging** dan lulus review kesiapan eksekusi otomatis di Production (`MJ-174`).
