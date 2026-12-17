@@ -1,13 +1,24 @@
 import { extractApiErrorMessage } from "@/lib/apiError";
 
-export const MIN_REMINDER_LEAD_MS = 60 * 1000;
-export const MAX_REMINDER_MESSAGE_LENGTH = 250;
+export const MIN_REMINDER_LEAD_MS = 60 * 1000; // 1 menit
+export const MAX_REMINDER_MESSAGE_LENGTH = 150;
 
 export const REMINDER_STATUS_FILTERS = [
   { value: "pending", label: "Menunggu" },
   { value: "sent", label: "Terkirim" },
   { value: "failed", label: "Gagal" },
   { value: "all", label: "Semua" },
+];
+
+export const REMINDER_MEDIA_FILTERS = [
+  { value: "all", label: "Semua" },
+  { value: "anime", label: "Anime" },
+  { value: "manga", label: "Manga" },
+];
+
+export const REMINDER_FORM_MEDIA_FILTERS = [
+  { value: "anime", label: "Anime" },
+  { value: "manga", label: "Manga" },
 ];
 
 /**
@@ -114,7 +125,7 @@ export function formatReminderCountdown(isoString, status, nowMs) {
   if (Number.isNaN(targetMs)) return "";
 
   if (status === "sent") return "Notifikasi telah diproses";
-  if (status === "failed") return "Gagal dikirim (belum ada perangkat terdaftar / VAPID)";
+  if (status === "failed") return "Notifikasi gagal dikirim (perangkat belum terdaftar atau layanan push belum aktif)";
   if (status === "cancelled") return "Dibatalkan";
 
   const diffMs = targetMs - nowMs;
@@ -170,4 +181,33 @@ export function getStatusBadgeMeta(status) {
           "bg-primary/15 text-primary-text dark:text-primary border-primary/30",
       };
   }
+}
+
+/**
+ * Mengecek apakah judul dan menit target bentrok dengan pengingat berstatus pending yang sudah ada.
+ */
+export function findDuplicatePendingReminder(
+  pendingReminders = [],
+  mediaType,
+  malId,
+  targetIsoString
+) {
+  if (!targetIsoString || !malId) return null;
+  const targetMinute = Math.floor(new Date(targetIsoString).getTime() / 60000);
+  if (!Number.isFinite(targetMinute)) return null;
+
+  const normalizedType = String(mediaType || "anime").toLowerCase();
+  const numericId = Number(malId);
+
+  return (
+    pendingReminders.find((item) => {
+      if (!item || item.status !== "pending") return false;
+      if (item.mediaType !== normalizedType || Number(item.malId) !== numericId) {
+        return false;
+      }
+      const itemMs = new Date(item.remindAt).getTime();
+      if (!Number.isFinite(itemMs)) return false;
+      return Math.floor(itemMs / 60000) === targetMinute;
+    }) || null
+  );
 }

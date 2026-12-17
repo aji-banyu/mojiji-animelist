@@ -1,9 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
-import { useSearchParams } from "next/navigation";
+import { ArrowLeft, CheckCircle2, X } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
 import useAuthStore from "@/store/authStore";
 import useTrackerStore, { getTrackerCompositeKey } from "@/store/trackerStore";
 import {
@@ -24,6 +23,7 @@ import ReminderFormCard from "@/components/reminder/ReminderFormCard";
 import ReminderListCard from "@/components/reminder/ReminderListCard";
 import {
   extractReminderApiError,
+  findDuplicatePendingReminder,
   normalizeReminderItem,
   toLocalDateAndTimeInputs,
   validateScheduleDateTime,
@@ -34,6 +34,7 @@ import {
  * menggabungkan form jadwal pengingat dari Tracker dan daftar pengingat via API.
  */
 export default function ReminderWorkspace() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const queryType = searchParams.get("type");
   const queryId = searchParams.get("id");
@@ -57,19 +58,23 @@ export default function ReminderWorkspace() {
   const [isActivatingPush, setIsActivatingPush] = useState(false);
 
   // State form pengingat
+  const [formMediaFilter, setFormMediaFilter] = useState(() =>
+    String(queryType || "").toLowerCase() === "manga" ? "manga" : "anime"
+  );
   const [selectedKey, setSelectedKey] = useState("");
   const [dateValue, setDateValue] = useState("");
   const [timeValue, setTimeValue] = useState("");
   const [messageValue, setMessageValue] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
-  const [submitSuccess, setSubmitSuccess] = useState(null);
+  const [toast, setToast] = useState(null);
 
   // State daftar pengingat dari API
   const [statusFilter, setStatusFilter] = useState("pending");
+  const [listMediaFilter, setListMediaFilter] = useState("all");
   const [reminders, setReminders] = useState([]);
+  const [pendingReminders, setPendingReminders] = useState([]);
   const [isLoadingList, setIsLoadingList] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
   const [fetchError, setFetchError] = useState(null);
   const [actionError, setActionError] = useState(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
@@ -78,13 +83,13 @@ export default function ReminderWorkspace() {
   const [reloadNonce, setReloadNonce] = useState(0);
 
   const listSeqRef = useRef(0);
+  const appliedQueryRef = useRef(false);
+  const userChangedMediaFilterRef = useRef(false);
 
-  // Inisialisasi tanggal/jam default (+15 menit) dan sinkronkan status Service Worker / Web Push
+  // Inisialisasi tanggal real-time hari ini (jam dibiarkan kosong agar user isi sendiri) & sinkronkan Web Push
   useEffect(() => {
-    const defaultTarget = new Date(Date.now() + 15 * 60 * 1000);
-    const { date, time } = toLocalDateAndTimeInputs(defaultTarget);
-    setDateValue((prev) => prev || date);
-    setTimeValue((prev) => prev || time);
+    const { date: todayDate } = toLocalDateAndTimeInputs(new Date());
+    setDateValue((prev) => prev || todayDate);
 
     let active = true;
     const supported = isWebPushSupported();
@@ -157,9 +162,16 @@ export default function ReminderWorkspace() {
   // Muat daftar tracker agar dropdown judul selalu siap
   useEffect(() => {
     if (!hasFetchedTracker) {
-      fetchTrackerList().catch(() => {});
+      fetchTrackerList().catch(() => { });
     }
   }, [hasFetchedTracker, fetchTrackerList]);
+
+  // Auto-dismiss toast pengingat setelah 4 detik (selaras halaman detail/tracker)
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = setTimeout(() => setToast(null), 4000);
+    return () => clearTimeout(timer);
+  }, [toast]);
 
   // Tick 30 detik agar countdown jadwal tetap segar
   useEffect(() => {
@@ -176,7 +188,7 @@ export default function ReminderWorkspace() {
     for (const item of trackerItems) {
       const mediaType =
         String(item?.mediaType || item?.media_type || "anime").toLowerCase() ===
-        "manga"
+          "manga"
           ? "manga"
           : "anime";
       const malId = Number(item?.malId ?? item?.mal_id);
@@ -192,6 +204,7 @@ export default function ReminderWorkspace() {
         malId,
         title: item?.title || `${mediaType === "manga" ? "Manga" : "Anime"} #${malId}`,
         imageUrl: item?.imageUrl || item?.image_url || item?.poster || null,
+        status: rawStatus,
         statusLabel: rawStatus ? getStatusLabel(rawStatus, mediaType) : "",
       });
     }
@@ -217,38 +230,104 @@ export default function ReminderWorkspace() {
       }
     }
 
-    return Array.from(map.values());
+    return Array.from(map.values()).sort((a, b) => {
+      if (a.mediaType !== b.mediaType) {
+        return a.mediaType === "anime" ? -1 : 1;
+      }
+      return a.title.localeCompare(b.title, "id", { sensitivity: "base" });
+    });
   }, [trackerItems, queryType, queryId, queryTitle]);
 
-  // Sinkronkan opsi terpilih default / dari query param
   useEffect(() => {
-    if (trackerOptions.length === 0) {
+    if (userChangedMediaFilterRef.current) return;
+
+    const qType = String(queryType || "").toLowerCase();
+    if (!appliedQueryRef.current && (qType === "anime" || qType === "manga")) {
+      if (formMediaFilter !== qType) {
+        setFormMediaFilter(qType);
+      }
+      return;
+    }
+
+    if (trackerOptions.length === 0) return;
+
+    const hasAnime = trackerOptions.some((opt) => opt.mediaType === "anime");
+    const hasManga = trackerOptions.some((opt) => opt.mediaType === "manga");
+    if (formMediaFilter === "anime" && !hasAnime && hasManga) {
+      setFormMediaFilter("manga");
+    } else if (formMediaFilter === "manga" && !hasManga && hasAnime) {
+      setFormMediaFilter("anime");
+    }
+  }, [trackerOptions, formMediaFilter, queryType]);
+
+  const filteredTrackerOptions = useMemo(() => {
+    return trackerOptions.filter((opt) => opt.mediaType === formMediaFilter);
+  }, [trackerOptions, formMediaFilter]);
+
+  // Sinkronkan opsi terpilih default / dari query param sesuai filter media form
+  useEffect(() => {
+    if (filteredTrackerOptions.length === 0) {
       setSelectedKey("");
       return;
     }
 
-    const qType = String(queryType || "").toLowerCase();
-    const qId = Number(queryId);
-    if ((qType === "anime" || qType === "manga") && Number.isInteger(qId) && qId > 0) {
-      const targetKey = getTrackerCompositeKey(qType, qId);
-      if (trackerOptions.some((opt) => opt.key === targetKey)) {
-        setSelectedKey(targetKey);
-        return;
+    if (!appliedQueryRef.current) {
+      const qType = String(queryType || "").toLowerCase();
+      const qId = Number(queryId);
+      if ((qType === "anime" || qType === "manga") && Number.isInteger(qId) && qId > 0) {
+        if (qType !== formMediaFilter && !userChangedMediaFilterRef.current) {
+          return;
+        }
+        const targetKey = getTrackerCompositeKey(qType, qId);
+        if (filteredTrackerOptions.some((opt) => opt.key === targetKey)) {
+          appliedQueryRef.current = true;
+          setSelectedKey(targetKey);
+          return;
+        }
+      }
+      if (trackerItems.length > 0) {
+        appliedQueryRef.current = true;
       }
     }
 
     setSelectedKey((prev) => {
-      if (prev && trackerOptions.some((opt) => opt.key === prev)) {
+      if (prev && filteredTrackerOptions.some((opt) => opt.key === prev)) {
         return prev;
       }
-      return trackerOptions[0].key;
+      return filteredTrackerOptions[0].key;
     });
-  }, [trackerOptions, queryType, queryId]);
+  }, [filteredTrackerOptions, formMediaFilter, queryType, queryId, trackerItems.length]);
 
   const selectedItem = useMemo(
-    () => trackerOptions.find((opt) => opt.key === selectedKey) || null,
-    [trackerOptions, selectedKey]
+    () => filteredTrackerOptions.find((opt) => opt.key === selectedKey) || null,
+    [filteredTrackerOptions, selectedKey]
   );
+
+  const selectedPendingCount = useMemo(() => {
+    if (!selectedItem) return 0;
+    return pendingReminders.filter(
+      (item) =>
+        item.status === "pending" &&
+        item.mediaType === selectedItem.mediaType &&
+        Number(item.malId) === Number(selectedItem.malId)
+    ).length;
+  }, [pendingReminders, selectedItem]);
+
+  const filteredReminders = useMemo(() => {
+    const scoped =
+      listMediaFilter === "all"
+        ? reminders
+        : reminders.filter((item) => item.mediaType === listMediaFilter);
+
+    return [...scoped].sort((a, b) => {
+      const timeA = new Date(a.remindAt).getTime() || 0;
+      const timeB = new Date(b.remindAt).getTime() || 0;
+      if (timeA !== timeB) {
+        return statusFilter === "pending" ? timeA - timeB : timeB - timeA;
+      }
+      return a.title.localeCompare(b.title, "id", { sensitivity: "base" });
+    });
+  }, [reminders, listMediaFilter, statusFilter]);
 
   // Validasi real-time jadwal minimal +1 menit di masa depan
   const scheduleCheck = useMemo(() => {
@@ -257,6 +336,22 @@ export default function ReminderWorkspace() {
     }
     return validateScheduleDateTime(dateValue, timeValue, nowMs);
   }, [dateValue, timeValue, nowMs]);
+
+  const duplicatePendingReminder = useMemo(() => {
+    if (!scheduleCheck.valid || !selectedItem) return null;
+    return findDuplicatePendingReminder(
+      pendingReminders,
+      selectedItem.mediaType,
+      selectedItem.malId,
+      scheduleCheck.isoString
+    );
+  }, [pendingReminders, selectedItem, scheduleCheck.valid, scheduleCheck.isoString]);
+
+  const effectiveValidationError =
+    scheduleCheck.error ||
+    (duplicatePendingReminder
+      ? "Pengingat untuk judul ini pada tanggal dan jam yang sama sudah terjadwal."
+      : null);
 
   // Ambil daftar pengingat dari API sesuai filter status
   useEffect(() => {
@@ -272,7 +367,11 @@ export default function ReminderWorkspace() {
       .then((res) => {
         if (controller.signal.aborted || seq !== listSeqRef.current) return;
         const rows = Array.isArray(res?.data) ? res.data : [];
-        setReminders(rows.map(normalizeReminderItem).filter(Boolean));
+        const normalized = rows.map(normalizeReminderItem).filter(Boolean);
+        setReminders(normalized);
+        if (statusFilter === "pending" || statusFilter === "all") {
+          setPendingReminders(normalized.filter((r) => r.status === "pending"));
+        }
         setNowMs(Date.now());
       })
       .catch((err) => {
@@ -292,7 +391,6 @@ export default function ReminderWorkspace() {
       .finally(() => {
         if (!controller.signal.aborted && seq === listSeqRef.current) {
           setIsLoadingList(false);
-          setIsRefreshing(false);
         }
       });
 
@@ -328,11 +426,6 @@ export default function ReminderWorkspace() {
     }
   }, [isActivatingPush, logout]);
 
-  const handleRefreshList = useCallback(() => {
-    setIsRefreshing(true);
-    setReloadNonce((n) => n + 1);
-  }, []);
-
   const handleCreateReminder = useCallback(
     async (e) => {
       e.preventDefault();
@@ -353,13 +446,24 @@ export default function ReminderWorkspace() {
       setNowMs(Date.now());
       if (!freshCheck.valid) {
         setSubmitError(freshCheck.error);
-        setSubmitSuccess(null);
+        return;
+      }
+
+      const duplicate = findDuplicatePendingReminder(
+        pendingReminders,
+        selectedItem.mediaType,
+        selectedItem.malId,
+        freshCheck.isoString
+      );
+      if (duplicate) {
+        setSubmitError(
+          "Pengingat untuk judul ini pada tanggal dan jam yang sama sudah terjadwal."
+        );
         return;
       }
 
       setIsSubmitting(true);
       setSubmitError(null);
-      setSubmitSuccess(null);
 
       try {
         // Pastikan izin & Service Worker subscription disiapkan sebelum menyimpan jadwal (MJ-133/MJ-150)
@@ -390,7 +494,7 @@ export default function ReminderWorkspace() {
           if (pushResult.permission !== "granted") {
             setSubmitError(
               pushResult.message ||
-                "Aktifkan izin notifikasi browser terlebih dahulu untuk menyimpan pengingat."
+              "Aktifkan izin notifikasi browser terlebih dahulu untuk menyimpan pengingat."
             );
             return;
           }
@@ -407,13 +511,23 @@ export default function ReminderWorkspace() {
         const created = normalizeReminderItem(res?.data || res);
         setMessageValue("");
 
-        const nextDefault = new Date(Date.now() + 15 * 60 * 1000);
-        const { date, time } = toLocalDateAndTimeInputs(nextDefault);
-        setDateValue(date);
-        setTimeValue(time);
-        setSubmitSuccess(
-          `Pengingat untuk "${selectedItem.title}" berhasil dijadwalkan.`
-        );
+        const { date: todayDate } = toLocalDateAndTimeInputs(new Date());
+        setDateValue(todayDate);
+        setTimeValue("");
+        setToast({
+          message: `Pengingat untuk "${selectedItem.title}" berhasil dijadwalkan.`,
+        });
+
+        if (listMediaFilter !== "all" && listMediaFilter !== selectedItem.mediaType) {
+          setListMediaFilter("all");
+        }
+
+        if (created && created.status === "pending") {
+          setPendingReminders((prev) => [
+            created,
+            ...prev.filter((r) => r.id !== created.id),
+          ]);
+        }
 
         // Bila filter aktif menampilkan pengingat pending/all, sisipkan langsung; jika tidak, pindah ke pending
         if (statusFilter === "pending" || statusFilter === "all") {
@@ -452,6 +566,8 @@ export default function ReminderWorkspace() {
       timeValue,
       messageValue,
       statusFilter,
+      listMediaFilter,
+      pendingReminders,
       logout,
       pushState.permission,
       pushState.status,
@@ -459,6 +575,38 @@ export default function ReminderWorkspace() {
       pushState.supported,
     ]
   );
+
+  const handleBack = useCallback(() => {
+    if (typeof window !== "undefined") {
+      const historyIdx = window.history.state?.idx;
+      const sameOriginReferrer = Boolean(
+        document.referrer &&
+          document.referrer.startsWith(window.location.origin) &&
+          !document.referrer.includes("/login")
+      );
+
+      if (
+        (typeof historyIdx === "number" && historyIdx > 0) ||
+        (sameOriginReferrer && window.history.length > 1)
+      ) {
+        router.back();
+        return;
+      }
+    }
+
+    const qType = String(queryType || "").toLowerCase();
+    const qId = Number(queryId);
+    if (
+      (qType === "anime" || qType === "manga") &&
+      Number.isInteger(qId) &&
+      qId > 0
+    ) {
+      router.push(`/detail/?type=${qType}&id=${qId}`);
+      return;
+    }
+
+    router.push("/");
+  }, [router, queryType, queryId]);
 
   const handleConfirmDelete = useCallback(
     async (reminderId) => {
@@ -469,6 +617,7 @@ export default function ReminderWorkspace() {
       try {
         await deleteReminderApi(reminderId);
         setReminders((prev) => prev.filter((item) => item.id !== reminderId));
+        setPendingReminders((prev) => prev.filter((item) => item.id !== reminderId));
         setConfirmDeleteId(null);
       } catch (err) {
         if (err?.status === 401) {
@@ -494,23 +643,46 @@ export default function ReminderWorkspace() {
     Boolean(dateValue) &&
     Boolean(timeValue) &&
     scheduleCheck.valid &&
+    !duplicatePendingReminder &&
     !isSubmitting &&
     !isPermissionDenied;
 
   return (
-    <div className="flex-1 min-h-[calc(100dvh-4rem)] bg-bg px-3 py-6 sm:py-10 text-text sm:px-6 lg:px-8 pb-24 md:pb-20">
-      <div className="mx-auto max-w-6xl space-y-5 sm:space-y-6">
+    <div className="flex-1 min-h-[calc(100dvh-4rem)] bg-bg px-4 py-6 sm:py-10 text-text sm:px-6 lg:px-8 pb-24 md:pb-20">
+      {/* Toast Notification Floating Feedback (Selaras Halaman Tracker, Warna Aksen) */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 max-w-[calc(100vw-2rem)] flex items-center gap-3 rounded-[4px] border border-accent/45 bg-surface px-4 py-3 text-xs font-semibold text-text shadow-sm backdrop-blur-md transition-all sm:text-sm"
+        >
+          <CheckCircle2 size={16} className="text-accent-text dark:text-accent shrink-0" />
+          <span>{toast.message}</span>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            className="ml-1 rounded-[4px] p-1 text-text-2 hover:bg-surface-2 hover:text-text cursor-pointer"
+            aria-label="Tutup notifikasi"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
+      <div className="mx-auto max-w-7xl space-y-6 sm:space-y-7">
         {/* Header Halaman */}
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-border/70 pb-4">
+        <header className="border-b border-border/70 pb-5 space-y-3 sm:space-y-4">
+          <button
+            type="button"
+            onClick={handleBack}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-text-2 hover:text-primary-text transition-colors cursor-pointer"
+          >
+            <ArrowLeft size={13} />
+            <span>Kembali</span>
+          </button>
+
           <div className="space-y-1.5">
-            <Link
-              href="/tracker/"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-text-2 hover:text-primary-text transition-colors"
-            >
-              <ArrowLeft size={13} />
-              <span>Kembali ke Tracker</span>
-            </Link>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-text font-heading">
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight leading-tight text-text font-heading">
               Pengingat Jadwal
             </h1>
             <p className="text-xs sm:text-sm text-text-2 max-w-2xl">
@@ -518,27 +690,37 @@ export default function ReminderWorkspace() {
               melanjutkan episode atau chapter terbaru.
             </p>
           </div>
+
+          {pushState.checked && (
+            <div className="pt-0.5">
+              <NotificationPermissionBanner
+                pushState={pushState}
+                isActivating={isActivatingPush}
+                onActivate={handleActivatePush}
+              />
+            </div>
+          )}
         </header>
 
-        {/* Status Dukungan & Izin Notifikasi Browser (MJ-133) */}
-        <NotificationPermissionBanner
-          pushState={pushState}
-          isActivating={isActivatingPush}
-          onActivate={handleActivatePush}
-        />
-
-        {/* Layout 2 Kolom (Form Kiri + Daftar Kanan di Desktop, Tumpuk Rapi di Mobile) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
-          <div className="lg:col-span-5">
+        {/* Layout 2 Kolom Seimbang (Kiri Sedikit Lebih Ramping + Kanan Lebih Lega, Sejajar Atas-Bawah) */}
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,5.3fr)_minmax(0,6.7fr)] gap-6 lg:gap-7 lg:items-stretch">
+          <div className="flex flex-col">
             <ReminderFormCard
-              options={trackerOptions}
+              hasAnyTrackerItems={trackerOptions.length > 0}
+              options={filteredTrackerOptions}
+              mediaFilter={formMediaFilter}
+              onChangeMediaFilter={(val) => {
+                userChangedMediaFilterRef.current = true;
+                setFormMediaFilter(val);
+                setSubmitError(null);
+              }}
               selectedKey={selectedKey}
               onSelectKey={(val) => {
                 setSelectedKey(val);
                 setSubmitError(null);
-                setSubmitSuccess(null);
               }}
               selectedItem={selectedItem}
+              selectedPendingCount={selectedPendingCount}
               isTrackerLoading={isTrackerLoading && !hasFetchedTracker}
               dateValue={dateValue}
               timeValue={timeValue}
@@ -546,22 +728,19 @@ export default function ReminderWorkspace() {
                 setDateValue(val);
                 setNowMs(Date.now());
                 setSubmitError(null);
-                setSubmitSuccess(null);
               }}
               onTimeChange={(val) => {
                 setTimeValue(val);
                 setNowMs(Date.now());
                 setSubmitError(null);
-                setSubmitSuccess(null);
               }}
               messageValue={messageValue}
               onMessageChange={(val) => {
                 setMessageValue(val);
                 setSubmitError(null);
               }}
-              validationError={scheduleCheck.error}
+              validationError={effectiveValidationError}
               submitError={submitError}
-              submitSuccess={submitSuccess}
               isSubmitting={isSubmitting}
               canSubmit={canSubmit}
               isPermissionDenied={isPermissionDenied}
@@ -569,20 +748,20 @@ export default function ReminderWorkspace() {
             />
           </div>
 
-          <div className="lg:col-span-7">
+          <div className="flex flex-col">
             <ReminderListCard
-              reminders={reminders}
+              reminders={filteredReminders}
               statusFilter={statusFilter}
               onChangeStatusFilter={setStatusFilter}
+              mediaFilter={listMediaFilter}
+              onChangeMediaFilter={setListMediaFilter}
               isLoading={isLoadingList}
-              isRefreshing={isRefreshing}
               fetchError={fetchError}
               actionError={actionError}
               confirmDeleteId={confirmDeleteId}
               deletingId={deletingId}
               nowMs={nowMs}
               onRetry={() => setReloadNonce((n) => n + 1)}
-              onRefresh={handleRefreshList}
               onRequestDelete={(id) => {
                 setActionError(null);
                 setConfirmDeleteId(id);

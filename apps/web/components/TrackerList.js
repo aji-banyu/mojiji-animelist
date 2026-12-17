@@ -3,7 +3,6 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
 import {
-  Bell,
   CheckCircle2,
   AlertCircle,
   X,
@@ -504,18 +503,10 @@ export default function TrackerList({ onStatsChange, onEmptyExploreClick }) {
   return (
     <div className="space-y-5">
       {/* Header Halaman Selaras dengan Beranda & Jelajah */}
-      <header className="flex flex-row items-center justify-between gap-3">
+      <header>
         <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-text tracking-tight leading-tight font-heading select-none">
           Koleksi Tracker
         </h1>
-
-        <Link
-          href="/reminder/"
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface hover:bg-surface-2 hover:border-border-hover px-3 py-1.5 sm:px-3.5 sm:py-2 text-xs font-semibold text-text shadow-xs transition-colors select-none"
-        >
-          <Bell size={14} className="text-primary-text dark:text-primary shrink-0" />
-          <span>Pengingat</span>
-        </Link>
       </header>
 
       {/* Toast Notification Floating Feedback */}

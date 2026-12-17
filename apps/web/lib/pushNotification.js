@@ -182,7 +182,7 @@ export async function syncPushSubscription({ requestPermissionIfDefault = false 
         permission,
         subscribed: false,
         message:
-          "Izin notifikasi & Service Worker aktif, namun kunci VAPID belum dikonfigurasi pada server ini.",
+          "Izin notifikasi browser sudah aktif, namun layanan pengiriman push pada server belum tersedia saat ini. Jadwal Anda tetap tersimpan di daftar pengingat.",
       };
     }
     return {
@@ -192,7 +192,7 @@ export async function syncPushSubscription({ requestPermissionIfDefault = false 
       subscribed: false,
       message:
         err?.error?.message ||
-        "Gagal mengambil kunci publik notifikasi dari server.",
+        "Gagal mengambil konfigurasi notifikasi dari server.",
     };
   }
 
@@ -203,7 +203,7 @@ export async function syncPushSubscription({ requestPermissionIfDefault = false 
       permission,
       subscribed: false,
       message:
-        "Kunci publik VAPID server kosong. Langganan notifikasi belum dapat didaftarkan.",
+        "Layanan pengiriman push pada server sedang belum tersedia saat ini. Jadwal Anda tetap tersimpan di daftar pengingat.",
     };
   }
 

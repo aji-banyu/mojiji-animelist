@@ -1,136 +1,184 @@
 "use client";
 
+import { useCallback, useRef, useState } from "react";
 import {
-  Bell,
   BellRing,
   CheckCircle2,
+  ChevronDown,
   Info,
+  Loader2,
   RotateCcw,
   ShieldAlert,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import useDismissibleLayer from "@/hooks/useDismissibleLayer";
+
+const PILL_BASE_CLASS =
+  "inline-flex items-center gap-1.5 rounded-[4px] border px-2.5 py-1 text-[11px] sm:text-xs font-medium shadow-xs transition-colors max-w-full";
 
 /**
- * Banner status dukungan & izin notifikasi Web Push pada halaman /reminder/ (MJ-133 / MJ-150).
+ * Memetakan state Web Push non-aktif ke konfigurasi chip header yang ringkas dan tenang.
+ */
+function resolveDetailPillConfig(pushState) {
+  if (pushState.status === "insecure") {
+    return {
+      toneClass: "border-border bg-surface text-text-2 hover:border-border-hover",
+      Icon: Info,
+      iconClass: "text-text-3",
+      label: "Butuh HTTPS untuk push",
+      detailMessage:
+        pushState.message ||
+        "Notifikasi push hanya berjalan pada koneksi HTTPS atau localhost.",
+      actionLabel: null,
+    };
+  }
+
+  if (pushState.status === "unsupported") {
+    return {
+      toneClass: "border-border bg-surface text-text-2 hover:border-border-hover",
+      Icon: Info,
+      iconClass: "text-text-3",
+      label: "Push tidak didukung",
+      detailMessage:
+        pushState.message ||
+        "Peramban atau mode saat ini belum mendukung Web Push Notification. Anda tetap bisa mencatat jadwal pengingat di halaman ini.",
+      actionLabel: null,
+    };
+  }
+
+  if (pushState.permission === "denied") {
+    return {
+      toneClass:
+        "border-destructive/30 bg-destructive/10 text-destructive hover:border-destructive/45",
+      Icon: ShieldAlert,
+      iconClass: "text-destructive",
+      label: "Notifikasi diblokir",
+      detailMessage:
+        pushState.message ||
+        "Aktifkan izin notifikasi pada setelan situs browser Anda (ikon gembok/info di bilah alamat), lalu tekan Cek Ulang.",
+      actionLabel: "Cek Ulang",
+    };
+  }
+
+  return {
+    toneClass: "border-border bg-surface text-text-2 hover:border-border-hover",
+    Icon: BellRing,
+    iconClass: "text-amber-500 dark:text-amber-400",
+    label:
+      pushState.status === "vapid_unavailable"
+        ? "Layanan push belum siap"
+        : "Sinkronisasi tertunda",
+    detailMessage:
+      pushState.message ||
+      "Izin notifikasi browser sudah aktif, namun pendaftaran perangkat ke server belum selesai.",
+    actionLabel: "Sinkronkan",
+  };
+}
+
+/**
+ * Chip status dukungan & izin notifikasi Web Push pada header halaman /reminder/ (MJ-133 / MJ-150).
  */
 export default function NotificationPermissionBanner({
   pushState,
   isActivating,
   onActivate,
 }) {
+  const [showDetail, setShowDetail] = useState(false);
+  const containerRef = useRef(null);
+  const closeDetail = useCallback(() => setShowDetail(false), []);
+
+  useDismissibleLayer(containerRef, showDetail, closeDetail);
+
   if (!pushState.checked) return null;
-
-  if (pushState.status === "unsupported" || pushState.status === "insecure") {
-    return (
-      <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-3 text-xs sm:text-sm text-amber-800 dark:text-amber-300">
-        <Info size={16} className="shrink-0 mt-0.5" />
-        <p className="leading-relaxed">
-          {pushState.message ||
-            "Peramban atau mode saat ini belum mendukung Web Push Notification. Anda tetap bisa mencatat jadwal pengingat di halaman ini."}
-        </p>
-      </div>
-    );
-  }
-
-  if (pushState.permission === "denied") {
-    return (
-      <div
-        role="alert"
-        className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-xl border border-destructive/35 bg-destructive/10 px-3.5 py-3 text-xs sm:text-sm text-destructive"
-      >
-        <div className="flex items-start gap-2.5">
-          <ShieldAlert size={16} className="shrink-0 mt-0.5" />
-          <div className="space-y-0.5">
-            <p className="font-semibold">Izin notifikasi diblokir oleh browser</p>
-            <p className="text-[11px] sm:text-xs leading-relaxed opacity-90">
-              Silakan aktifkan izin notifikasi pada setelan situs browser Anda
-              (ikon gembok/info di bilah alamat), lalu tekan Muat Ulang agar
-              pengingat pop-up dapat diterima.
-            </p>
-          </div>
-        </div>
-
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          loading={isActivating}
-          onClick={onActivate}
-          className="shrink-0 text-xs border-destructive/35 text-destructive hover:bg-destructive/10"
-        >
-          <RotateCcw size={13} />
-          <span>Cek Ulang Izin</span>
-        </Button>
-      </div>
-    );
-  }
 
   if (pushState.status === "subscribed") {
     return (
-      <div className="flex items-start gap-2.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-2.5 text-xs sm:text-sm text-emerald-800 dark:text-emerald-300">
-        <CheckCircle2 size={16} className="shrink-0 mt-0.5" />
-        <p className="leading-relaxed">
-          Notifikasi browser aktif dan perangkat Anda terdaftar untuk menerima
-          pengingat jadwal tonton atau baca.
-        </p>
+      <div
+        title="Notifikasi browser aktif dan perangkat Anda terdaftar untuk menerima pengingat jadwal tonton atau baca."
+        className={`${PILL_BASE_CLASS} border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 select-none`}
+      >
+        <CheckCircle2 size={13} className="shrink-0" />
+        <span>Notifikasi aktif</span>
       </div>
     );
   }
 
-  if (pushState.permission === "granted") {
+  if (
+    pushState.permission === "default" &&
+    pushState.status !== "unsupported" &&
+    pushState.status !== "insecure"
+  ) {
     return (
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-3 text-xs sm:text-sm text-amber-800 dark:text-amber-300">
-        <div className="flex items-start gap-2.5">
-          <BellRing size={16} className="shrink-0 mt-0.5" />
-          <p className="leading-relaxed">
-            {pushState.message ||
-              "Izin notifikasi browser sudah aktif, namun pendaftaran perangkat ke server belum selesai."}
-          </p>
-        </div>
-
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          loading={isActivating}
-          onClick={onActivate}
-          className="shrink-0 text-xs"
-        >
-          <RotateCcw size={13} />
-          <span>Sinkronkan Langganan</span>
-        </Button>
-      </div>
+      <button
+        type="button"
+        disabled={isActivating}
+        onClick={onActivate}
+        title={
+          pushState.message ||
+          "Aktifkan izin notifikasi agar pengingat muncul tepat waktu meskipun tab MOJIJI sedang ditutup."
+        }
+        className={`${PILL_BASE_CLASS} border-primary/35 bg-primary/10 text-primary-text dark:text-primary hover:bg-primary/15 cursor-pointer disabled:opacity-60 disabled:cursor-wait`}
+      >
+        {isActivating ? (
+          <Loader2 size={13} className="shrink-0 animate-spin" />
+        ) : (
+          <BellRing size={13} className="shrink-0" />
+        )}
+        <span>Aktifkan Notifikasi</span>
+      </button>
     );
   }
+
+  const config = resolveDetailPillConfig(pushState);
+  const StatusIcon = config.Icon;
 
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3 shadow-xs">
-      <div className="flex items-start gap-2.5">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary-text dark:text-primary border border-primary/25 mt-0.5 sm:mt-0">
-          <Bell size={15} />
-        </span>
-        <div className="space-y-0.5">
-          <p className="text-xs sm:text-sm font-bold text-text">
-            Aktifkan Notifikasi Pengingat Browser
-          </p>
-          <p className="text-[11px] sm:text-xs text-text-2 leading-relaxed">
-            {pushState.message ||
-              "Kami butuh izin untuk mengirim pengingat agar notifikasi muncul tepat waktu meskipun tab MOJIJI sedang ditutup."}
-          </p>
-        </div>
+    <div ref={containerRef} className="relative inline-flex max-w-full">
+      <div
+        className={`${PILL_BASE_CLASS} ${config.toneClass} ${
+          config.actionLabel ? "pr-1.5" : ""
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => setShowDetail((prev) => !prev)}
+          aria-expanded={showDetail}
+          title={config.detailMessage}
+          className="inline-flex items-center gap-1.5 cursor-pointer outline-none min-w-0"
+        >
+          <StatusIcon size={13} className={`shrink-0 ${config.iconClass}`} />
+          <span className="truncate">{config.label}</span>
+          <ChevronDown
+            size={12}
+            className={`shrink-0 opacity-70 transition-transform ${
+              showDetail ? "rotate-180" : ""
+            }`}
+          />
+        </button>
+
+        {config.actionLabel && (
+          <button
+            type="button"
+            disabled={isActivating}
+            onClick={onActivate}
+            className="ml-0.5 inline-flex shrink-0 items-center gap-1 rounded border border-border/80 bg-surface-2 hover:bg-bg px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold text-text transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+          >
+            <RotateCcw
+              size={11}
+              className={`shrink-0 ${isActivating ? "animate-spin" : ""}`}
+            />
+            <span>{config.actionLabel}</span>
+          </button>
+        )}
       </div>
 
-      <Button
-        type="button"
-        variant="primary"
-        size="sm"
-        loading={isActivating}
-        onClick={onActivate}
-        className="shrink-0 text-xs rounded-lg"
-      >
-        <BellRing size={13} />
-        <span>Aktifkan Notifikasi</span>
-      </Button>
+      {showDetail && (
+        <div
+          role={pushState.permission === "denied" ? "alert" : "status"}
+          className="absolute left-0 top-full mt-2 z-30 w-72 max-w-[calc(100vw-3rem)] sm:w-80 rounded-[4px] border border-border bg-surface p-3 text-xs leading-relaxed text-text-2 shadow-lg"
+        >
+          {config.detailMessage}
+        </div>
+      )}
     </div>
   );
 }

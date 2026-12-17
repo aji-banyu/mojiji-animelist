@@ -42,11 +42,10 @@ export function DetailSynopsis({ synopsis }) {
     <section aria-label="Sinopsis" className="w-full">
       <div className="space-y-2.5">
         <p
-          className={`text-sm sm:text-base leading-relaxed text-text/90 font-normal text-justify select-text ${
-            isSynopsisExpanded
+          className={`text-sm sm:text-base leading-relaxed text-text/90 font-normal text-justify select-text ${isSynopsisExpanded
               ? "transition-all duration-300"
               : "line-clamp-3"
-          }`}
+            }`}
         >
           {synopsisText}
         </p>
@@ -66,9 +65,8 @@ export function DetailSynopsis({ synopsis }) {
               size={14}
               strokeWidth={2.5}
               aria-hidden="true"
-              className={`transition-transform duration-200 ${
-                isSynopsisExpanded ? "rotate-180" : ""
-              }`}
+              className={`transition-transform duration-200 ${isSynopsisExpanded ? "rotate-180" : ""
+                }`}
             />
           </button>
         )}

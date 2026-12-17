@@ -339,18 +339,18 @@ export default function Navbar() {
                 onClick={() => setAvatarMenuOpen((prev) => !prev)}
                 aria-label="Menu profil pengguna"
                 aria-expanded={avatarMenuOpen}
-                className={`flex h-9 w-9 items-center justify-center rounded-full border bg-surface shadow-none outline-none focus:outline-none transition-colors duration-150 cursor-pointer select-none ${
+                className={`flex h-[42px] w-[42px] items-center justify-center rounded-full border bg-surface shadow-none outline-none focus:outline-none transition-colors duration-150 cursor-pointer select-none ${
                   avatarMenuOpen
                     ? "border-border-hover text-text bg-surface-2"
                     : "border-border text-text-2 hover:bg-surface-2 hover:text-text active:scale-95"
                 }`}
               >
-                <User size={16} />
+                <User size={18} />
               </button>
 
               {/* Menu Dropdown Avatar */}
               {avatarMenuOpen && (
-                <div className="absolute right-0 top-[44px] z-50 w-52 rounded-xl border border-border bg-surface/95 backdrop-blur-md p-1.5 shadow-xl origin-top-right animate-in fade-in zoom-in-95 slide-in-from-top-2 duration-200 ease-out">
+                <div className="absolute right-0 top-[50px] z-50 w-52 rounded-xl border border-border bg-surface/95 backdrop-blur-md p-1.5 shadow-xl origin-top-right animate-in fade-in zoom-in-95 slide-in-from-top-2 duration-200 ease-out">
                   <div className="border-b border-border px-3 py-2">
                     <p className="truncate text-xs font-bold text-text">
                       {user?.username}
