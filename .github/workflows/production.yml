@@ -132,6 +132,11 @@ jobs:
 
             chmod 600 .env
 
+            if [ -z "${{ secrets.PROD_INTERNAL_KEY }}" ]; then
+              echo "❌ Error: GitHub Secret PROD_INTERNAL_KEY masih kosong. Isi PROD_INTERNAL_KEY di Settings -> Secrets and variables -> Actions sebelum deploy Production."
+              exit 1
+            fi
+
             # 3. Sinkronkan berkas statis frontend Next.js produksi ke direktori Caddy
             echo "Menyinkronkan berkas frontend produksi ke /srv/production..."
             mkdir -p /home/${{ secrets.USERNAME_VPS }}/mojiji-staging/frontend-build/production
@@ -154,7 +159,7 @@ jobs:
               echo "Melakukan backup data production sebelum migrasi..."
               TIMESTAMP=$(date +%Y%m%d_%H%M%S)
               BACKUP_FILE="backups/mojiji_prod_backup_${TIMESTAMP}.sql"
-              docker run --rm --env-file .env postgres:17-alpine sh -c 'pg_dump "$DATABASE_URL"' > "$BACKUP_FILE"
+              docker run --rm -v "$(pwd)/.env:/tmp/.env:ro" postgres:17-alpine sh -c 'set -a && . /tmp/.env && set +a && pg_dump "$DATABASE_URL"' > "$BACKUP_FILE"
               if [ ! -s "$BACKUP_FILE" ]; then
                 echo "❌ Backup database production gagal atau file kosong ($BACKUP_FILE). Menghentikan deploy sebelum migrasi."
                 exit 1
@@ -162,7 +167,7 @@ jobs:
               echo "✅ Backup tersimpan: $BACKUP_FILE ($(wc -c < "$BACKUP_FILE") bytes)"
 
               echo "Menjalankan migrasi database production (dbmate up)..."
-              docker compose --env-file .env -f infra/compose/docker-compose.prod.yml run --rm -e DATABASE_URL="${{ secrets.PROD_DATABASE_URL }}" migrate --migrations-dir /db/migrations --no-dump-schema up
+              docker compose --env-file .env -f infra/compose/docker-compose.prod.yml run --rm migrate --migrations-dir /db/migrations --no-dump-schema up
             else
               echo "⚠️ Peringatan: PROD_DATABASE_URL belum terisi di GitHub Secrets. Melewati tahap migrasi database (menunggu tiket MJ-101 Ryan)."
             fi

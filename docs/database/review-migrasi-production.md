@@ -32,7 +32,7 @@ Pada audit skrip eksekusi otomatis di [`.github/workflows/production.yml`](../de
 
 1. **Bug Ekspansi `$DATABASE_URL` pada `pg_dump`:**
    * **Temuan:** Perintah sebelumnya menjalankan `docker run --rm -e DATABASE_URL="..." postgres:17-alpine pg_dump "$DATABASE_URL" > "backups/..." 2>/dev/null || true`. Karena tanda kutip ganda dievaluasi oleh shell VPS sebelum container berjalan (sementara `DATABASE_URL` tidak di-export di shell VPS, hanya ditulis ke `.env`), variabel `$DATABASE_URL` terkirim kosong dan error-nya tertutup oleh `2>/dev/null || true`.
-   * **Perbaikan Diterapkan:** Perintah diperbarui menggunakan `--env-file .env` dan subshell di dalam container (`sh -c 'pg_dump "$DATABASE_URL"'`) serta validasi `[ -s "$BACKUP_FILE" ]` agar proses deploy otomatis **gagal aman (fail-closed)** jika backup pre-migrasi gagal atau menghasilkan berkas kosong sebelum `dbmate up` dijalankan.
+   * **Perbaikan Diterapkan:** Perintah diperbarui dengan me-mount `.env` (`-v "$(pwd)/.env:/tmp/.env:ro"`) dan memuatnya di dalam subshell container (`set -a && . /tmp/.env && set +a && pg_dump "$DATABASE_URL"`) agar tanda kutip ganda pada `.env` terurai bersih (tidak seperti `--env-file` pada `docker run` yang mempertahankan tanda kutip literal), disertai validasi `[ -s "$BACKUP_FILE" ]` agar deploy berhenti aman (*fail-closed*) jika backup gagal.
 2. **Flags `dbmate up`:**
    * Menambahkan `--no-dump-schema` pada perintah `migrate` di `production.yml` agar selaras dengan `.github/workflows/ci.yml` dan tidak mencoba menulis `schema.sql` ke volume container.
 
