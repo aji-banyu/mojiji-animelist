@@ -22,10 +22,10 @@ flowchart TD
         DevOps["Aji (DevOps Engineer via SSH)"]
     end
 
-    subgraph PROVIDER_EDGE ["Lapisan 1: Router Edge Provider (Shared IP: 103.147.32.27)"]
+    subgraph PROVIDER_EDGE ["Lapisan 1: Router Edge Provider (Shared IP: 31.59.119.246)"]
         direction TB
         SNI_ROUTER{"SNI Domain Router (Port 80/443)"}
-        NAT_FORWARD{"NAT Port Forwarding (Port 20125)"}
+        NAT_FORWARD{"NAT Port Forwarding (Port 21185)"}
         BLOCKED_PORTS["Port DIBLOKIR Provider:\n• SMTP 25, 465, 587\n• Raw IP 80/443\n• FTP 21, cPanel 2082-2096\n• ICMP ping"]
     end
 
@@ -35,12 +35,12 @@ flowchart TD
             FW_SSH["Port 22 (SSH Internal) -> ALLOW"]
             FW_HTTP["Port 80 (HTTP) -> ALLOW"]
             FW_HTTPS["Port 443 (HTTPS) -> ALLOW"]
-            FW_DROP["Port Internal Lain (4000..4003) -> DROP"]
+            FW_DROP["Port Internal Lain (4000-4005, 5000-5005) -> DROP"]
         end
         
         subgraph OS_HARDENING ["Hardening Sistem Operasi"]
-            SSH_DAEMON["SSH: Key-Only (port 22 internal)\nRoot Login: DISABLED\nPassword Login: DISABLED"]
-            USER_DEPLOY["User non-root: deploy (sudoer)"]
+            SSH_DAEMON["SSH: Key + Hardening (port 22 internal)\nRoot Login: DISABLED\nMaxAuthTries: 3"]
+            USER_DEPLOY["User non-root: aji (sudoer)"]
             SWAP_SPACE["Swap 2 GB (vm.swappiness=10)"]
             DISK_NVME["Disk: 20 GB NVMe (Strict Log Retention)"]
         end
@@ -55,7 +55,7 @@ flowchart TD
     User -->|Akses Domain: staging.mojiji.web.id / mojiji.web.id| SNI_ROUTER
     SNI_ROUTER -->|Teruskan Traffic Domain| FW_HTTP & FW_HTTPS --> CADDY
     
-    DevOps -->|ssh -p 20125 deploy@103.147.32.27| NAT_FORWARD
+    DevOps -->|ssh -p 21185 aji@31.59.119.246| NAT_FORWARD
     NAT_FORWARD -->|Forward ke Port 22| FW_SSH --> SSH_DAEMON --> USER_DEPLOY
     
     Hacker -.->|Scan Raw IP 80/443 atau Port Tertutup| BLOCKED_PORTS
@@ -80,63 +80,61 @@ Berdasarkan data operasional aktual pada dashboard peladen `mojiji (#1966)`:
 | **Memori Fisik (RAM)** | **2.048 MB (2 GB)** | Terdeteksi ~1.967 MB oleh kernel |
 | **Memori Virtual (Swap)** | **2.048 MB (2 GB)** | Aktif pada `/swapfile` dengan `vm.swappiness=10` |
 | **Penyimpanan Disk** | **20 GB NVMe Disk** | Partisi root SSD NVMe performa tinggi |
-| **Alamat IP Publik** | **`103.147.32.27`** | Shared Public IPv4 bersama |
-| **Port Akses SSH Publik** | **`20125`** | NAT Forwarding ke port 22 lokal di VPS |
+| **Alamat IP Publik** | **`31.59.119.246`** | Shared Public IPv4 bersama |
+| **Port Akses SSH Publik** | **`21185`** | NAT Forwarding ke port 22 lokal di VPS |
 | **Akses Web HTTP/HTTPS** | **Domain-Only (Port 80 & 443)** | Akses via Raw IP dinonaktifkan oleh provider |
 
 ---
 
 ## 3. Langkah Penyusunan & Hardening Peladen
 
-### A. Pembuatan Pengguna Terbatas (`deploy`)
-Dilarang keras menjalankan kontainer atau alur CI/CD menggunakan akun `root`. Dibuat akun khusus bernama `deploy`:
+### A. Pengguna Non-Root Administratif (`aji`)
+Dilarang keras menjalankan kontainer atau alur CI/CD menggunakan akun `root`. Operasional server menggunakan akun non-root `aji` yang tergabung dalam grup `sudo` dan `docker`:
 ```bash
-# 1. Membuat akun deploy baru
-sudo adduser deploy
+# 1. Membuat akun non-root (contoh inisialisasi awal)
+sudo adduser aji
 
 # 2. Menambahkan ke grup sudo dan docker
-sudo usermod -aG sudo deploy
-sudo usermod -aG docker deploy
+sudo usermod -aG sudo aji
+sudo usermod -aG docker aji
 
 # 3. Menyiapkan direktori kunci SSH terlindungi
-sudo mkdir -p /home/deploy/.ssh
-sudo chmod 700 /home/deploy/.ssh
+sudo mkdir -p /home/aji/.ssh
+sudo chmod 700 /home/aji/.ssh
 
-# 4. Mendaftarkan Public Key DevOps
-sudo cat aji_ed25519.pub >> /home/deploy/.ssh/authorized_keys
-sudo chmod 600 /home/deploy/.ssh/authorized_keys
-sudo chown -R deploy:deploy /home/deploy/.ssh
+# 4. Mendaftarkan Public Key (GitHub Actions & perangkat DevOps)
+# Gunakan >> (append) agar kunci yang sudah ada tidak tertimpa
+echo "<PUBLIC_KEY_ED25519>" >> /home/aji/.ssh/authorized_keys
+sudo chmod 600 /home/aji/.ssh/authorized_keys
+sudo chown -R aji:aji /home/aji/.ssh
 ```
 
 ### B. Penguncian Akses SSH Daemon (*SSH Hardening*)
-> [!WARNING] Uji Koneksi Sebelum Restart SSH!
-> Sebelum me-restart SSH daemon, uji koneksi di jendela terminal terpisah dengan perintah:
-> `ssh -p 20125 deploy@103.147.32.27`
+> [!WARNING] Uji Koneksi Sebelum Reload SSH
+> Sebelum memuat ulang SSH daemon, selalu validasi konfigurasi dengan `sudo sshd -t` dan uji koneksi di jendela terminal terpisah (`ssh mojiji` atau `ssh -p 21185 aji@31.59.119.246`) tanpa menutup sesi aktif.
 
-Konfigurasi pada berkas `/etc/ssh/sshd_config.d/99-hardening.conf` atau `/etc/ssh/sshd_config`:
+Konfigurasi pada berkas `/etc/ssh/sshd_config.d/00-0-mojiji-hardening.conf` (penamaan awalan `00-0-` memastikan aturan ini dibaca mendahului konfigurasi bawaan provider `00-vpsmurah.conf` sesuai prinsip *first-match-wins* OpenSSH):
 ```ini
-# Port internal tetap mendengarkan port 22 (NAT provider memetakan 20125 -> 22)
-Port 22
-
-# Nonaktifkan login langsung root
+# Nonaktifkan login langsung root via SSH
 PermitRootLogin no
 
-# Matikan otentikasi password (mencegah brute force)
-PasswordAuthentication no
-
-# Wajibkan otentikasi kunci publik
+# Aktifkan otentikasi kunci publik
 PubkeyAuthentication yes
 
-# Batasi percobaan otentikasi gagal
+# Batasi percobaan otentikasi gagal per koneksi
 MaxAuthTries 3
 
 # Nonaktifkan X11 forwarding yang tidak diperlukan
 X11Forwarding no
+
+# Aktifkan baris di bawah setelah seluruh perangkat DevOps terdaftar di authorized_keys:
+# PasswordAuthentication no
 ```
 
-Muat ulang konfigurasi SSH:
+Validasi dan muat ulang konfigurasi SSH:
 ```bash
-sudo systemctl restart ssh
+sudo sshd -t && sudo systemctl reload ssh
+sudo sshd -T | grep -E "^(passwordauthentication|permitrootlogin|pubkeyauthentication|maxauthtries|port)"
 ```
 
 ---
@@ -150,7 +148,7 @@ Meskipun router edge provider telah menyaring port publik, peladen host tetap wa
 sudo ufw default deny incoming
 sudo ufw default allow outgoing
 
-# 2. Izinkan port SSH internal (port 22 yang menerima forward dari port 20125)
+# 2. Izinkan port SSH internal (port 22 yang menerima forward dari port 21185)
 sudo ufw allow 22/tcp comment 'SSH Internal NAT'
 
 # 3. Izinkan port Web untuk trafik domain Caddy
@@ -213,25 +211,30 @@ Terapkan konfigurasi:
 sudo systemctl restart docker
 ```
 
-> [!TIP] Pemeliharaan Disk Rutin:
-> DevOps menjalankan perintah berikut sebulan sekali untuk menghapus image dan build cache yang menggantung:
+> [!CAUTION] Pemeliharaan Disk Rutin yang Aman (Tanpa Menghapus Volume)
+> Untuk menghapus image lama dan build cache yang tidak terpakai tanpa membahayakan volume sertifikat SSL (`caddy_data`), jalankan perintah berikut secara berkala:
 > ```bash
-> docker system prune -af --volumes
+> docker image prune -af
+> docker builder prune -af
 > ```
+> **Dilarang keras** menambahkan flag `--volumes` karena dapat menghapus volume `caddy_data` apabila kontainer Caddy sedang tidak berjalan.
 
 ---
 
 ## 7. Prosedur Akses Terminal Harian DevOps
 
-Untuk masuk ke peladen VPS Mojiji, selalu sertakan parameter port **`20125`**:
+Untuk masuk ke peladen VPS Mojiji, selalu gunakan port **`21185`** (atau alias shortcut `ssh mojiji` melalui `~/.ssh/config`):
 
 ```bash
-# Opsi 1: Menggunakan domain terdaftar
-ssh -p 20125 deploy@mojiji.web.id
+# Opsi 1: Menggunakan alias SSH Key lokal (~/.ssh/config)
+ssh mojiji
 
-# Opsi 2: Menggunakan IP Publik langsung
-ssh -p 20125 deploy@103.147.32.27
+# Opsi 2: Menggunakan domain terdaftar
+ssh -p 21185 aji@mojiji.web.id
+
+# Opsi 3: Menggunakan IP Publik langsung
+ssh -p 21185 aji@31.59.119.246
 ```
 
 ---
-*Dokumen ini disusun oleh Aji (DevOps Engineer) sebagai bukti pemenuhan Acceptance Criteria tiket **MJ-053** (Minggu 4 - Setup VPS).*
+*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-053** (Minggu 4) dan pembaruan hardening **MJ-162** (Minggu 11).*

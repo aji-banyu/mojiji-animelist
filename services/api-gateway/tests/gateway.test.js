@@ -1,0 +1,107 @@
+const assert = require("assert");
+const jwt = require("jsonwebtoken");
+const {
+  sanitizeHeaders,
+  extractSession,
+  requireAuth,
+} = require("../src/middlewares/authMiddleware");
+
+function createMockRes() {
+  return {
+    statusCode: 200,
+    body: null,
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    json(payload) {
+      this.body = payload;
+      return this;
+    },
+  };
+}
+
+function runTests() {
+  console.log("\n[TEST] Memulai pengujian unit API Gateway...");
+
+  const originalSecret = process.env.JWT_SECRET;
+  const originalCookieName = process.env.COOKIE_NAME;
+  process.env.JWT_SECRET = "gateway-unit-test-secret";
+  process.env.COOKIE_NAME = "mojiji_session";
+
+  try {
+    // 1. sanitizeHeaders menghapus seluruh header spoofing eksternal
+    const req1 = {
+      headers: {
+        "x-user-id": "spoofed-id",
+        "x-user-name": "spoofed-name",
+        "x-user-email": "spoof@evil.com",
+        "x-internal-key": "spoof-key",
+        "user-agent": "Mozilla/5.0",
+      },
+    };
+    let next1 = false;
+    sanitizeHeaders(req1, createMockRes(), () => { next1 = true; });
+    assert.strictEqual(next1, true);
+    assert.strictEqual(req1.headers["x-user-id"], undefined);
+    assert.strictEqual(req1.headers["x-user-name"], undefined);
+    assert.strictEqual(req1.headers["x-user-email"], undefined);
+    assert.strictEqual(req1.headers["x-internal-key"], undefined);
+    assert.strictEqual(req1.headers["user-agent"], "Mozilla/5.0");
+    console.log("  [PASS] 1. sanitizeHeaders() menghapus seluruh header anti-spoofing");
+
+    // 2. extractSession memverifikasi JWT valid dari cookie mojiji_session
+    const validToken = jwt.sign(
+      { id: "user-123", username: "syafii", email: "syafii@example.com" },
+      process.env.JWT_SECRET,
+      { expiresIn: "1h" }
+    );
+    const req2 = { cookies: { mojiji_session: validToken }, headers: {} };
+    let next2 = false;
+    extractSession(req2, createMockRes(), () => { next2 = true; });
+    assert.strictEqual(next2, true);
+    assert.strictEqual(req2.user.id, "user-123");
+    assert.strictEqual(req2.user.username, "syafii");
+    console.log("  [PASS] 2. extractSession() mengekstrak user dari cookie JWT valid");
+
+    // 3. extractSession mendukung Authorization: Bearer <token>
+    const req3 = { cookies: {}, headers: { authorization: `Bearer ${validToken}` } };
+    extractSession(req3, createMockRes(), () => {});
+    assert.strictEqual(req3.user.id, "user-123");
+    console.log("  [PASS] 3. extractSession() mendukung header Authorization Bearer");
+
+    // 4. extractSession menolak token invalid/kedaluwarsa (req.user = null)
+    const req4 = { cookies: { mojiji_session: "invalid.jwt.token" }, headers: {} };
+    extractSession(req4, createMockRes(), () => {});
+    assert.strictEqual(req4.user, null);
+    assert.ok(req4.authError);
+    console.log("  [PASS] 4. extractSession() menetapkan req.user = null saat token tidak valid");
+
+    // 5. requireAuth menolak request tanpa sesi dengan 401 UNAUTHORIZED
+    const res5 = createMockRes();
+    let next5 = false;
+    requireAuth({ user: null }, res5, () => { next5 = true; });
+    assert.strictEqual(next5, false);
+    assert.strictEqual(res5.statusCode, 401);
+    assert.strictEqual(res5.body.error.code, "UNAUTHORIZED");
+    console.log("  [PASS] 5. requireAuth() menolak akses tanpa sesi -> 401 UNAUTHORIZED");
+
+    // 6. requireAuth meneruskan request saat req.user valid
+    let next6 = false;
+    requireAuth({ user: { id: "user-123" } }, createMockRes(), () => { next6 = true; });
+    assert.strictEqual(next6, true);
+    console.log("  [PASS] 6. requireAuth() meloloskan pengguna terautentikasi");
+
+    console.log("\n[SUCCESS] Semua 6 pengujian unit API Gateway berhasil 100%!\n");
+  } catch (err) {
+    console.error("\n[FAIL] Pengujian API Gateway gagal:", err);
+    process.exitCode = 1;
+  } finally {
+    if (originalSecret === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = originalSecret;
+    if (originalCookieName === undefined) delete process.env.COOKIE_NAME;
+    else process.env.COOKIE_NAME = originalCookieName;
+  }
+}
+
+runTests();

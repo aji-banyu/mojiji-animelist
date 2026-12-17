@@ -130,37 +130,6 @@ apiClient.interceptors.response.use(
   }
 );
 
-/**
- * Helper internal untuk fetch riil fallback
- */
-async function realFetch(endpoint, options = {}) {
-  const url = `${API_BASE_URL}${endpoint}`;
-  const defaultHeaders = {
-    "Content-Type": "application/json",
-  };
-
-  const response = await fetch(url, {
-    ...options,
-    headers: {
-      ...defaultHeaders,
-      ...options.headers,
-    },
-    credentials: "include",
-  });
-
-  const data = await response.json().catch(() => null);
-
-  if (!response.ok) {
-    const errorObj = data?.error || {
-      code: "HTTP_ERROR",
-      message: `Permintaan gagal dengan status ${response.status}`,
-    };
-    throw { success: false, error: errorObj, status: response.status };
-  }
-
-  return data;
-}
-
 // ============================================================
 // 1. AUTHENTICATION & USER PROFILE (AXIOS TERINTEGRASI - MJ-058)
 // ============================================================
@@ -250,6 +219,70 @@ export async function getMeApi() {
   }
 
   return await apiClient.get("/api/users/me");
+}
+
+/**
+ * Unggah berkas gambar profil (avatar/banner) biner langsung ke server (maks 2MB)
+ * POST /api/users/me/media?kind=avatar|banner
+ */
+export async function uploadProfileMediaApi(fileBlob, kind = "avatar") {
+  const safeKind = kind === "banner" ? "banner" : "avatar";
+  if (USE_MOCK) {
+    await simulateNetworkDelay(250);
+    return {
+      success: true,
+      data: {
+        id: `mock_${safeKind}_${Date.now()}`,
+        kind: safeKind,
+        mimeType: fileBlob?.type || "image/jpeg",
+        url: `/api/users/media/00000000-0000-4000-8000-000000000001`,
+        user: mockMeSuccess.data,
+      },
+    };
+  }
+
+  return await apiClient.post(
+    `/api/users/me/media?kind=${encodeURIComponent(safeKind)}`,
+    fileBlob,
+    {
+      headers: {
+        "Content-Type": fileBlob?.type || "image/jpeg",
+      },
+      timeout: 20000,
+    }
+  );
+}
+
+/**
+ * Perbarui profil pengguna yang sedang login di backend (tanpa localStorage)
+ * PATCH /api/users/me
+ */
+export async function updateUserProfileApi({
+  displayName = null,
+  bio = null,
+  avatarUrl = null,
+  bannerUrl = null,
+}) {
+  if (USE_MOCK) {
+    await simulateNetworkDelay(250);
+    return {
+      success: true,
+      data: {
+        ...mockMeSuccess.data,
+        displayName,
+        bio,
+        avatarUrl,
+        bannerUrl,
+      },
+    };
+  }
+
+  return await apiClient.patch("/api/users/me", {
+    displayName,
+    bio,
+    avatarUrl,
+    bannerUrl,
+  });
 }
 
 // ============================================================
@@ -343,17 +376,28 @@ export async function getTrackerItemApi(type, malId) {
     const res = await getTrackerListApi();
     if (res && res.success && Array.isArray(res.data)) {
       const numericId = Number(malId);
+      const targetType = String(type || "anime").toLowerCase();
       const found = res.data.find((item) => {
-        const itemMalId = Number(item.malId || item.mal_id);
-        const itemType = (item.mediaType || item.media_type || "").toLowerCase();
-        return itemMalId === numericId && (!itemType || itemType === String(type).toLowerCase());
+        const itemMalId = Number(item.malId ?? item.mal_id);
+        const itemType = String(item.mediaType || item.media_type || "").toLowerCase();
+        return itemMalId === numericId && (!itemType || itemType === targetType);
       });
-      return found || null;
+      return {
+        success: true,
+        data: found || null,
+        items: res.data,
+      };
     }
   } catch {
-    return null;
+    return {
+      success: false,
+      data: null,
+    };
   }
-  return null;
+  return {
+    success: false,
+    data: null,
+  };
 }
 
 /**
@@ -439,4 +483,273 @@ export async function deleteTrackerApi(id) {
   }
 
   return await apiClient.delete(`/api/tracker/${id}`);
+}
+
+/**
+ * Ambil log aktivitas tracking lengkap milik pengguna
+ * GET /api/tracker/activities?page=1&limit=50&order=desc
+ */
+export async function getTrackerActivitiesApi(
+  { page = 1, limit = 50, order = "desc" } = {},
+  signal = null
+) {
+  if (USE_MOCK) {
+    await simulateNetworkDelay(200);
+    return {
+      success: true,
+      data: {
+        activities: [],
+        pagination: { page: 1, limit, total: 0, totalPages: 0 },
+        source: "activity_log",
+      },
+    };
+  }
+
+  return await apiClient.get("/api/tracker/activities", {
+    params: { page, limit, order },
+    signal: signal || undefined,
+  });
+}
+
+/**
+ * Hapus log aktivitas tracking pengguna di backend (tanpa menghapus koleksi tracker)
+ * DELETE /api/tracker/activities
+ */
+export async function clearTrackerActivitiesApi() {
+  if (USE_MOCK) {
+    await simulateNetworkDelay(200);
+    return { success: true, data: { deletedCount: 0 } };
+  }
+
+  return await apiClient.delete("/api/tracker/activities");
+}
+
+// ============================================================
+// 4. INTERACTION / COMMENTS (MJ-131 - US-005)
+// ============================================================
+
+function createClientValidationError(message) {
+  return {
+    success: false,
+    status: 400,
+    error: {
+      code: "VALIDATION_ERROR",
+      message,
+      details: [],
+    },
+  };
+}
+
+function normalizeMediaTarget(type, malId, label = "katalog") {
+  const mediaType = String(type || "anime").trim().toLowerCase();
+  const numericId = Number(malId);
+  if (mediaType !== "anime" && mediaType !== "manga") {
+    throw createClientValidationError(`Tipe media ${label} harus anime atau manga.`);
+  }
+  if (!Number.isInteger(numericId) || numericId <= 0) {
+    throw createClientValidationError(`ID ${label} tidak valid.`);
+  }
+  return { mediaType, numericId };
+}
+
+async function deleteResourceById(basePath, resourceId, emptyIdMessage) {
+  const id = String(resourceId || "").trim();
+  if (!id) {
+    throw createClientValidationError(emptyIdMessage);
+  }
+  const res = await apiClient.delete(`${basePath}/${encodeURIComponent(id)}`);
+  return res && typeof res === "object" ? res : { success: true };
+}
+
+export function getCommentStreamUrl(type = "anime", malId) {
+  const { mediaType, numericId } = normalizeMediaTarget(type, malId, "komentar");
+  const base = API_BASE_URL.replace(/\/+$/, "");
+  return `${base}/api/comments/${encodeURIComponent(mediaType)}/${numericId}/stream`;
+}
+
+/**
+ * Ambil seluruh riwayat komentar milik pengguna yang sedang login (Halaman Profil)
+ * GET /api/comments/me?page=1&limit=50
+ */
+export async function getMyCommentsApi(
+  { page = 1, limit = 50 } = {},
+  signal = null
+) {
+  if (USE_MOCK) {
+    await simulateNetworkDelay(200);
+    return {
+      success: true,
+      data: {
+        comments: [],
+        pagination: { page: 1, limit, total: 0, totalPages: 0 },
+      },
+    };
+  }
+
+  return await apiClient.get("/api/comments/me", {
+    params: { page, limit },
+    signal: signal || undefined,
+  });
+}
+
+/**
+ * Ambil daftar komentar publik per judul anime/manga
+ * GET /api/comments/:mediaType/:malId?page=1&limit=20
+ */
+export async function getCommentsApi(
+  { type = "anime", malId, page = 1, limit = 20 },
+  signal = null
+) {
+  const { mediaType, numericId } = normalizeMediaTarget(type, malId, "komentar");
+
+  return await apiClient.get(
+    `/api/comments/${encodeURIComponent(mediaType)}/${numericId}`,
+    {
+      params: { page, limit },
+      signal: signal || undefined,
+    }
+  );
+}
+
+/**
+ * Kirim komentar baru atau balasan pada judul anime/manga (Wajib login)
+ * POST /api/comments/:mediaType/:malId
+ */
+export async function createCommentApi({
+  type = "anime",
+  malId,
+  content,
+  parentId = null,
+}) {
+  const { mediaType, numericId } = normalizeMediaTarget(type, malId, "komentar");
+  const trimmedContent = typeof content === "string" ? content.trim() : "";
+  const payload = { content: trimmedContent };
+  if (parentId) {
+    payload.parentId = String(parentId).trim();
+  }
+
+  return await apiClient.post(
+    `/api/comments/${encodeURIComponent(mediaType)}/${numericId}`,
+    payload
+  );
+}
+
+/**
+ * Hapus komentar milik pengguna sendiri (Wajib login)
+ * DELETE /api/comments/:id
+ */
+export async function deleteCommentApi(commentId) {
+  return await deleteResourceById(
+    "/api/comments",
+    commentId,
+    "ID komentar tidak valid."
+  );
+}
+
+// ============================================================
+// 5. NOTIFICATION / REMINDERS (MJ-132 / MJ-150 - US-006)
+// ============================================================
+
+/**
+ * Ambil daftar pengingat milik pengguna yang sedang login
+ * GET /api/notifications/reminders?status=pending|sent|cancelled|failed|all
+ */
+export async function getRemindersApi(status = "pending", signal = null) {
+  const normalizedStatus = String(status || "pending").trim().toLowerCase();
+  return await apiClient.get("/api/notifications/reminders", {
+    params: { status: normalizedStatus },
+    signal: signal || undefined,
+  });
+}
+
+/**
+ * Buat jadwal pengingat baru untuk judul anime/manga (Wajib login)
+ * POST /api/notifications/reminders
+ */
+export async function createReminderApi({
+  mediaType = "anime",
+  malId,
+  title,
+  remindAt,
+  message = null,
+}) {
+  const { mediaType: validType, numericId } = normalizeMediaTarget(
+    mediaType,
+    malId,
+    "pengingat"
+  );
+  const trimmedTitle = typeof title === "string" ? title.trim() : "";
+  if (!trimmedTitle) {
+    throw createClientValidationError("Judul pengingat wajib diisi.");
+  }
+
+  const trimmedMessage =
+    typeof message === "string" && message.trim().length > 0
+      ? message.trim()
+      : null;
+
+  return await apiClient.post("/api/notifications/reminders", {
+    mediaType: validType,
+    malId: numericId,
+    title: trimmedTitle,
+    remindAt,
+    message: trimmedMessage,
+  });
+}
+
+/**
+ * Hapus / batalkan pengingat milik pengguna sendiri (Wajib login)
+ * DELETE /api/notifications/reminders/:id
+ */
+export async function deleteReminderApi(reminderId) {
+  return await deleteResourceById(
+    "/api/notifications/reminders",
+    reminderId,
+    "ID pengingat tidak valid."
+  );
+}
+
+/**
+ * Ambil VAPID Public Key untuk langganan Web Push (MJ-133 / MJ-145).
+ * Prioritas build-time NEXT_PUBLIC_VAPID_PUBLIC_KEY, fallback ke GET /api/notifications/public-key.
+ */
+export async function getVapidPublicKeyApi() {
+  const envPublicKey = (process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || "").trim();
+  if (envPublicKey) {
+    return {
+      success: true,
+      data: { publicKey: envPublicKey },
+    };
+  }
+
+  return await apiClient.get("/api/notifications/public-key");
+}
+
+/**
+ * Daftarkan / perbarui Web Push Subscription perangkat browser ke server (MJ-133 / MJ-135)
+ * POST /api/notifications/subscriptions
+ */
+export async function subscribePushApi(subscription) {
+  const json =
+    subscription && typeof subscription.toJSON === "function"
+      ? subscription.toJSON()
+      : subscription;
+
+  const endpoint = String(json?.endpoint || "").trim();
+  const p256dh = String(json?.keys?.p256dh || json?.p256dh || "").trim();
+  const auth = String(json?.keys?.auth || json?.auth || "").trim();
+
+  if (!endpoint || !p256dh || !auth) {
+    throw createClientValidationError(
+      "Data langganan push (endpoint, p256dh, auth) tidak valid."
+    );
+  }
+
+  return await apiClient.post("/api/notifications/subscriptions", {
+    endpoint,
+    keys: {
+      p256dh,
+      auth,
+    },
+  });
 }

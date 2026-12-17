@@ -108,19 +108,13 @@ sequenceDiagram
 
 ---
 
-### 3.5 Perbaikan Bug Integrasi: Sinkronisasi Status Database vs API Contract
+### 3.5 Penyelarasan Status Database vs API Contract (`003` -> `005`)
 
-* **Temuan Bug Integrasi:**
-  * Migrasi DBA `003_add_tracker_constraints.sql` menetapkan check constraint:
-    `CHECK (status IN ('PLAN_TO_WATCH', 'WATCHING', 'COMPLETED', 'DROPPED', 'PAUSED'))`
-  * Sementara API Contract MVP dan Frontend mengirimkan nilai status berhuruf kecil:
-    `plan`, `watching`, `reading`, `completed`, `on_hold`, `dropped`.
-  * Perbedaan ini berpotensi memicu kegagalan transaksi PostgreSQL (*Check Constraint Violation*) saat melakukan penambahan atau pembaruan status tracker.
-* **Solusi Penyelarasan (Status Adapter):**
-  * Tracker Service telah mengimplementasikan fungsi adapter dua arah (`toDbStatus` dan `toApiStatus`):
-    * Saat data masuk dari API: Dikonversi ke nilai enum PostgreSQL yang valid (`plan` -> `PLAN_TO_WATCH`, `watching`/`reading` -> `WATCHING`, `completed` -> `COMPLETED`, `on_hold` -> `PAUSED`, `dropped` -> `DROPPED`).
-    * Saat data dikembalikan ke API: Dikonversi kembali ke format kontrak publik (`PLAN_TO_WATCH` -> `plan`, `WATCHING` -> `watching`/`reading` sesuai `media_type`, `PAUSED` -> `on_hold`, dst.).
-    * Kueri filter `GET /api/tracker—status=...` mendukung pencocokan terhadap kedua format tersebut tanpa memicu error.
+* **Tahap Awal (Sprint 1 — Migrasi `003`):**
+  * Migrasi awal `003_add_tracker_constraints.sql` menetapkan check constraint huruf besar (`PLAN_TO_WATCH`, `WATCHING`, `COMPLETED`, `DROPPED`, `PAUSED`), sehingga `tracker-service` menggunakan adapter dua arah (`toDbStatus` dan `toApiStatus`) untuk mengonversi ke kontrak huruf kecil.
+* **Penyempurnaan Final (Sprint 2 — Migrasi `005` & `PR #397`):**
+  * Migrasi `005_update_tracker_status_constraint.sql` menormalisasi seluruh data lama dan menetapkan check constraint canonical lowercase (`plan`, `watching`, `reading`, `completed`, `on_hold`, `dropped`, dengan alias transisi `plan_to_watch`).
+  * `tracker-service` kini menyimpan nilai canonical lowercase secara langsung dan tetap mendukung filter kompatibel pada `GET /api/tracker?status=...`.
 
 ---
 
@@ -129,6 +123,22 @@ sequenceDiagram
 * **Parameterized Queries:** 100% kueri database pada User Service dan Tracker Service menggunakan *parameterized queries* (`$1, $2, ...`) via pool driver `pg`. Tidak ada kueri dinamis yang digabungkan secara mentah (*string concatenation*).
 * **Proteksi Kata Sandi:** Kata sandi pengguna selalu di-hash menggunakan algoritma `bcryptjs` dengan faktor *cost* salt 10. Nilai `password_hash` tidak pernah disertakan dalam respons API publik maupun catatan log.
 * **Global Error Sanitization:** Semua unhandled error atau kegagalan parsing JSON ditangani secara terpusat oleh *global error handler* tanpa membocorkan *stack trace*, path sistem berkas, atau detail koneksi database.
+
+### 3.7 Penguatan Keamanan Sprint 2 & Hardening Pra-Produksi (`MJ-118`, `MJ-134`–`137`, `MJ-171`, `MJ-173`)
+
+* **Interaction Service (`US-005`):**
+  * Sanitasi HTML entity escape pada konten komentar untuk mitigasi XSS.
+  * Rate limiter anti-spam maksimal 5 komentar per menit per pengguna (`429 RATE_LIMITED`).
+  * Penghapusan komentar menegakkan strict ownership (`WHERE id = $1 AND user_id = $2`, respons `404 NOT_FOUND` bagi non-pemilik).
+  * Fallback penyimpanan in-memory dinonaktifkan penuh pada lingkungan `staging` dan `production` (`MJ-171`).
+* **Notification Service (`US-006`):**
+  * Seluruh endpoint privat (`/api/notifications/subscriptions`, `/api/notifications/reminders*`, dan alias `/api/notification/*`) dilindungi berlapis: `requireAuth` di API Gateway serta `verifyInternalAccess` + `requireAuth` di downstream.
+  * `VAPID_PRIVATE_KEY` hanya disimpan di `.env` VPS (`chmod 600`) dan GitHub Secrets, tidak pernah dikembalikan melalui API maupun dicetak ke log.
+  * Penghapusan pengingat menegakkan strict ownership (`WHERE id = $1 AND user_id = $2`).
+* **Fail-Closed `INTERNAL_KEY` di Production (`MJ-173`):**
+  * Seluruh middleware internal (`catalog-service`, `tracker-service`, `interaction-service`, `notification-service`) dan jalur header gateway `user-service` menerapkan kebijakan *fail-closed* saat `APP_ENV=production`: permintaan ditolak bila `INTERNAL_KEY` tidak dikonfigurasi.
+* **Normalisasi Email Case-Insensitive (`MJ-173`):**
+  * `user-service` menormalisasi email ke huruf kecil saat validasi Zod dan mencocokkan menggunakan `LOWER(email) = LOWER($1)` untuk mencegah akun duplikat beda kapitalisasi serta kegagalan login akibat huruf besar/kecil.
 
 ---
 

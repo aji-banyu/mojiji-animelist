@@ -1,9 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { RotateCcw, X, ChevronDown, ChevronUp } from "lucide-react";
+import { RotateCcw, X, ChevronDown, ChevronUp, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import SearchInput from "@/components/ui/SearchInput";
 import SegmentedSwitch from "@/components/ui/SegmentedSwitch";
 import Tag from "@/components/ui/Tag";
 
@@ -25,22 +24,23 @@ export function SidebarSection({ title, defaultOpen = false, children }) {
         type="button"
         aria-expanded={isOpen}
         onClick={() => setIsOpen((prev) => !prev)}
-        className="flex w-full items-center justify-between py-3.5 text-sm font-bold text-text transition-colors hover:text-accent-text cursor-pointer"
+        className="flex w-full items-center justify-between py-2.5 text-sm font-bold text-text transition-colors hover:text-accent-text cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring rounded"
       >
         <span>{title}</span>
         {isOpen ? (
-          <ChevronUp size={16} className="text-text-2" />
+          <ChevronUp size={16} className="text-text-2" aria-hidden="true" />
         ) : (
-          <ChevronDown size={16} className="text-text-2" />
+          <ChevronDown size={16} className="text-text-2" aria-hidden="true" />
         )}
       </button>
-      {isOpen && <div className="pb-4">{children}</div>}
+      {isOpen && <div className="pb-3">{children}</div>}
     </div>
   );
 }
 
 /**
- * Reusable Explore filter sidebar rendered as a sticky desktop card and mobile slide-over drawer.
+ * Explore filter sidebar dengan mode staged/draft (tidak langsung request saat diklik).
+ * Pengguna memilih seluruh filter lalu menekan tombol "Terapkan Filter" dalam 1 kali request.
  */
 export default function ExploreFilterSidebar({
   selectedType,
@@ -48,19 +48,20 @@ export default function ExploreFilterSidebar({
   genres,
   selectedGenres,
   onToggleGenre,
-  genreSearch,
-  onGenreSearchChange,
   formats,
   selectedFormat,
   onSelectFormat,
   activeFilterCount,
+  draftFilterCount = 0,
+  hasPendingChanges = false,
+  onApply,
   onReset,
   mobileOpen,
   onCloseMobile,
 }) {
   // Tutup mobile drawer menggunakan tombol Escape
   useEffect(() => {
-    if (!mobileOpen) return;
+    if (!mobileOpen) return undefined;
     const handleKeyDown = (e) => {
       if (e.key === "Escape") onCloseMobile?.();
     };
@@ -75,57 +76,48 @@ export default function ExploreFilterSidebar({
       ? "Format (Manga)"
       : "Format";
 
+  const showResetCount = Math.max(activeFilterCount, draftFilterCount);
+
   const sidebarContent = (
-    <div className="space-y-1">
-      {/* 1. Tipe Section (Diselaraskan dengan Sliding SegmentedSwitch Beranda) */}
+    <div>
+      {/* 1. Tipe Section */}
       <SidebarSection title="Tipe" defaultOpen={true}>
         <SegmentedSwitch
           options={TYPE_OPTIONS}
           value={selectedType}
           onChange={onTypeChange}
+          size="xs"
+          rounded="sm"
           className="w-full"
           ariaLabel="Filter Tipe Media"
         />
       </SidebarSection>
 
-      {/* 2. Genre Section */}
+      {/* 2. Genre Section (Tanpa kotak scroll internal agar semua genre tampil terbuka) */}
       <SidebarSection title="Genre" defaultOpen={true}>
-        <SearchInput
-          value={genreSearch}
-          onChange={(e) => onGenreSearchChange(e.target.value)}
-          onClear={() => onGenreSearchChange("")}
-          placeholder="Cari Genre..."
-          clearAriaLabel="Hapus pencarian genre"
-          className="mb-3"
-        />
-
-        {genres.length === 0 ? (
-          <p className="py-1 text-xs text-text-3">Genre tidak ditemukan.</p>
-        ) : (
-          <div className="flex flex-wrap gap-1.5">
-            {genres.map((genre) => {
-              const isActive = selectedGenres.includes(genre);
-              return (
-                <Tag
-                  key={genre}
-                  as="button"
-                  type="button"
-                  size="default"
-                  variant={isActive ? "active" : "filter"}
-                  aria-pressed={isActive}
-                  onClick={() => onToggleGenre(genre)}
-                  className="cursor-pointer transition-all active:scale-95"
-                >
-                  {genre}
-                </Tag>
-              );
-            })}
-          </div>
-        )}
+        <div className="flex flex-wrap gap-1.5">
+          {genres.map((genre) => {
+            const isActive = selectedGenres.includes(genre);
+            return (
+              <Tag
+                key={genre}
+                as="button"
+                type="button"
+                size="compact"
+                variant={isActive ? "active" : "filter"}
+                aria-pressed={isActive}
+                onClick={() => onToggleGenre(genre)}
+                className="cursor-pointer transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring"
+              >
+                {genre}
+              </Tag>
+            );
+          })}
+        </div>
       </SidebarSection>
 
       {/* 3. Format Section (Dinamis Sesuai Tipe) */}
-      <SidebarSection title={formatTitle} defaultOpen={false}>
+      <SidebarSection title={formatTitle} defaultOpen={true}>
         <div className="flex flex-wrap gap-1.5">
           {formats.map((fmt) => {
             const isSelected = selectedFormat === fmt;
@@ -134,11 +126,11 @@ export default function ExploreFilterSidebar({
                 key={fmt}
                 as="button"
                 type="button"
-                size="default"
+                size="compact"
                 variant={isSelected ? "active" : "filter"}
                 aria-pressed={isSelected}
                 onClick={() => onSelectFormat(fmt)}
-                className="cursor-pointer transition-all active:scale-95"
+                className="cursor-pointer transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring"
               >
                 {fmt}
               </Tag>
@@ -146,78 +138,102 @@ export default function ExploreFilterSidebar({
           })}
         </div>
       </SidebarSection>
+    </div>
+  );
 
-      {/* Tombol Reset Filter */}
-      {activeFilterCount > 0 && (
-        <div className="pt-3">
-          <Button
-            variant="surface"
-            size="sm"
-            onClick={onReset}
-            className="w-full rounded-xl font-bold"
-          >
-            <RotateCcw size={13} />
-            <span>Reset Semua Filter ({activeFilterCount})</span>
-          </Button>
-        </div>
+  const resetHeaderButton = showResetCount > 0 && (
+    <button
+      type="button"
+      onClick={onReset}
+      className="group inline-flex items-center gap-1 text-[11px] font-semibold text-accent-text hover:text-accent transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring rounded px-1 py-0.5"
+    >
+      <RotateCcw size={11} aria-hidden="true" />
+      <span className="group-hover:underline underline-offset-4">
+        Reset ({showResetCount})
+      </span>
+    </button>
+  );
+
+  const applyFooter = (isMobile = false) => (
+    <div className="border-t border-border/60 bg-surface px-4 py-3 shrink-0 space-y-1.5">
+      <Button
+        type="button"
+        onClick={() => {
+          onApply?.();
+          if (isMobile) onCloseMobile?.();
+        }}
+        disabled={!hasPendingChanges}
+        className="w-full min-h-[40px] rounded-lg bg-primary hover:bg-primary-hover text-primary-foreground text-xs font-bold shadow-xs transition-colors inline-flex items-center justify-center gap-1.5 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring"
+      >
+        <Check size={14} strokeWidth={2.5} aria-hidden="true" />
+        <span>
+          {hasPendingChanges ? "Terapkan Filter" : "Filter Sudah Diterapkan"}
+        </span>
+      </Button>
+      {hasPendingChanges && (
+        <p className="text-center text-[10px] font-medium text-text-3">
+          Klik Terapkan untuk memuat hasil katalog
+        </p>
       )}
     </div>
   );
 
   return (
     <>
-      {/* Desktop Docked Left Sidebar (Menempel Kiri-Atas-Bawah di Bawah Navbar dengan Tampilan Soft) */}
+      {/* Desktop Sidebar Card */}
       <aside
         aria-label="Sidebar Filter Katalog"
-        className="hidden lg:flex lg:flex-col lg:self-start sticky top-[65px] h-[calc(100vh-65px)] w-[272px] xl:w-[288px] shrink-0 border-r border-border/60 bg-surface/65 backdrop-blur-sm"
+        className="hidden lg:flex lg:flex-col lg:self-start w-[252px] xl:w-[272px] shrink-0 rounded-lg border border-border bg-surface shadow-xs overflow-hidden"
       >
-        <div className="flex items-center justify-between border-b border-border/50 px-5 py-3.5 shrink-0">
-          <span className="text-xs font-bold uppercase tracking-wider text-text-3 select-none">
+        <div className="flex items-center justify-between border-b border-border/50 px-4 py-3 shrink-0">
+          <span className="text-xs font-bold uppercase tracking-wider text-text select-none">
             Filter Katalog
           </span>
-          {activeFilterCount > 0 && (
-            <button
-              type="button"
-              onClick={onReset}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent-text hover:text-accent transition-colors cursor-pointer"
-            >
-              <RotateCcw size={11} />
-              <span>Reset ({activeFilterCount})</span>
-            </button>
-          )}
+          {resetHeaderButton}
         </div>
-        <div className="flex-1 overflow-y-auto px-5 py-2 scrollbar-none">
+        <div className="px-4 py-1.5">
           {sidebarContent}
         </div>
+        {applyFooter(false)}
       </aside>
 
       {/* Mobile Sidebar Overlay */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Filter Katalog">
+        <div
+          className="fixed inset-0 z-50 lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Filter Katalog"
+        >
           <div
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            className="absolute inset-0 bg-background/80 backdrop-blur-sm"
             onClick={onCloseMobile}
           />
-          <div className="absolute left-0 top-0 bottom-0 w-[300px] bg-surface border-r border-border p-5 overflow-y-auto scrollbar-none shadow-2xl animate-in slide-in-from-left duration-200">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-base font-black text-text tracking-tight font-['Bricolage_Grotesque']">
-                Filter
+          <div className="absolute left-0 top-0 bottom-0 flex flex-col w-[min(320px,88vw)] bg-surface border-r border-border shadow-2xl animate-in slide-in-from-left duration-200">
+            <div className="flex items-center justify-between border-b border-border/50 px-4 py-3.5 shrink-0">
+              <h3 className="text-base font-black text-text tracking-tight font-heading">
+                Filter Katalog
               </h3>
-              <Button
-                variant="surface"
-                size="icon"
-                onClick={onCloseMobile}
-                aria-label="Tutup Filter"
-                className="rounded-xl"
-              >
-                <X size={16} />
-              </Button>
+              <div className="flex items-center gap-2.5">
+                {resetHeaderButton}
+                <Button
+                  variant="surface"
+                  size="icon"
+                  onClick={onCloseMobile}
+                  aria-label="Tutup Filter"
+                  className="h-9 w-9 rounded-md"
+                >
+                  <X size={16} aria-hidden="true" />
+                </Button>
+              </div>
             </div>
-            {sidebarContent}
+            <div className="flex-1 overflow-y-auto px-4 py-2 custom-scrollbar">
+              {sidebarContent}
+            </div>
+            {applyFooter(true)}
           </div>
         </div>
       )}
     </>
   );
 }
-

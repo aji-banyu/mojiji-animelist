@@ -10,6 +10,7 @@ export function buildExploreCacheKey({
   query = "",
   genres = [],
   format = "Semua",
+  source = "",
   sortBy = "popularity",
   page = 1,
 } = {}) {
@@ -18,7 +19,7 @@ export function buildExploreCacheKey({
     .filter(Boolean)
     .sort()
     .join(",");
-  return `${type}::${String(query || "").trim().toLowerCase()}::${normalizedGenres}::${String(format || "Semua").toLowerCase()}::${sortBy}::${page}`;
+  return `${type}::${String(query || "").trim().toLowerCase()}::${normalizedGenres}::${String(format || "Semua").toLowerCase()}::${String(source || "").trim().toLowerCase()}::${sortBy}::${page}`;
 }
 
 const VALID_MEDIA_TYPES = new Set(["all", "anime", "manga"]);
@@ -29,6 +30,7 @@ const VALID_TRACKER_STATUSES = new Set([
   "reading",
   "on_hold",
   "completed",
+  "dropped",
 ]);
 const VALID_VIEW_MODES = new Set(["grid", "list"]);
 
@@ -43,6 +45,7 @@ const DEFAULT_TRACKER_FILTERS = {
   activeType: "all",
   activeStatus: "all",
   viewMode: "grid",
+  currentPage: 1,
 };
 
 function readSessionJson(key) {
@@ -76,12 +79,14 @@ function sanitizeHomeTabs(raw) {
 
 function sanitizeTrackerFilters(raw) {
   if (!raw || typeof raw !== "object") return { ...DEFAULT_TRACKER_FILTERS };
+  const parsedPage = Number.parseInt(raw.currentPage, 10);
   return {
     activeType: VALID_MEDIA_TYPES.has(raw.activeType) ? raw.activeType : "all",
     activeStatus: VALID_TRACKER_STATUSES.has(raw.activeStatus)
       ? raw.activeStatus
       : "all",
     viewMode: VALID_VIEW_MODES.has(raw.viewMode) ? raw.viewMode : "grid",
+    currentPage: Number.isFinite(parsedPage) && parsedPage >= 1 ? parsedPage : 1,
   };
 }
 

@@ -1,6 +1,6 @@
 export default function ExploreLoading() {
   return (
-    <div className="min-h-[calc(100vh-65px)] bg-bg lg:flex animate-pulse">
+    <div className="min-h-[calc(100dvh-65px)] bg-bg lg:flex animate-pulse">
       {/* Sidebar Filter Skeleton (Desktop) */}
       <aside className="hidden lg:block w-72 shrink-0 border-r border-border bg-surface/50 p-5 space-y-6">
         <div className="h-9 w-full rounded-full bg-surface-2" />
@@ -24,7 +24,7 @@ export default function ExploreLoading() {
       </aside>
 
       {/* Main Content Skeleton */}
-      <main className="flex-1 min-w-0 pb-24">
+      <div className="flex-1 min-w-0 pb-24">
         <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8 space-y-6">
           <div className="flex items-center gap-3">
             <div className="h-8 w-44 rounded-xl bg-surface-2" />
@@ -51,7 +51,7 @@ export default function ExploreLoading() {
             ))}
           </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

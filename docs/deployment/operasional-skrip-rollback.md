@@ -18,8 +18,8 @@ Seluruh skrip otomasi disimpan di dalam direktori `infra/scripts/` pada reposito
 infra/scripts/
 ├── deploy.sh          # Orkestrator deployment otomatis (pull, migrasi, switch, healthcheck, auto-rollback)
 ├── rollback.sh        # Skrip darurat manual on-demand untuk kembali ke .last_good_tag
-├── staging-up.sh      # Menyalakan 4 microservices staging & reload konfigurasi Caddy
-└── staging-down.sh    # Mematikan 4 microservices staging guna membebaskan RAM saat mode hemat
+├── staging-up.sh      # Menyalakan 6 microservices staging & reload konfigurasi Caddy
+└── staging-down.sh    # Mematikan 6 microservices staging guna membebaskan RAM saat mode hemat
 ```
 
 ### Tabel Rangkuman Peran & Penggunaan Skrip
@@ -61,7 +61,7 @@ flowchart TD
 
 | Aspek Pembeda | `deploy.sh` (Auto-Rollback) | `rollback.sh` (Manual Rollback) |
 | :--- | :--- | :--- |
-| **Kapan Dijalankan—** | Berjalan otomatis saat proses deployment rilis baru sedang berlangsung di pipeline. | Dijalankan kapan saja secara manual oleh DevOps ketika aplikasi rilis terbaru lolos healthcheck namun ternyata memiliki bug fungsional kritis (misal: halaman putih, tombol tidak berfungsi). |
+| **Kapan Dijalankan?** | Berjalan otomatis saat proses deployment rilis baru sedang berlangsung di pipeline. | Dijalankan kapan saja secara manual oleh DevOps ketika aplikasi rilis terbaru lolos healthcheck namun ternyata memiliki bug fungsional kritis (misal: halaman putih, tombol tidak berfungsi). |
 | **Pemicu Kegagalan** | Endpoint `/api/health` mengembalikan error `500`, koneksi crash, atau *timeout* setelah 10 kali percobaan verifikasi. | Keputusan insinyur DevOps / permintaan darurat dari QA Lead dan Project Manager. |
 | **Intervensi Manusia** | **Nol (100% Otomatis).** Pipeline langsung membatalkan deployment dan memulihkan kontainer lama tanpa menunggu manusia bangun di malam hari. | **Manual.** DevOps harus masuk ke VPS via SSH dan menjalankan satu baris perintah. |
 | **Penyimpanan State** | Jika sukses, memperbarui isi berkas `.last_good_tag`. Jika gagal, membaca `.last_good_tag` untuk rollback. | Hanya membaca `.last_good_tag` lama dan mengembalikan kontainer ke versi stabil tersebut. |
@@ -73,17 +73,21 @@ flowchart TD
 Jika terjadi insiden darurat di mana aplikasi rilis terbaru harus segera dikembalikan ke versi sebelumnya:
 
 ### Langkah 1: Hubungkan Diri ke Server VPS via SSH
-Gunakan kunci SSH privat yang terdaftar pada akun `deploy`:
+Gunakan kunci SSH privat yang terdaftar pada akun `aji`:
 ```bash
-ssh -p 20125 deploy@103.147.32.27
-# atau via domain:
-ssh -p 20125 deploy@mojiji.web.id
+ssh mojiji
+# atau secara eksplisit:
+ssh -p 21185 aji@31.59.119.246
 ```
 
 ### Langkah 2: Masuk ke Direktori Kerja Proyek
-Seluruh skrip operasional dirancang untuk membaca berkas `.env` dan `docker-compose.server.yml` secara relatif atau dari `/opt/mojiji`:
+Seluruh skrip operasional membaca berkas `.env` dan `docker-compose.server.yml` secara relatif dari direktori lingkungan masing-masing:
 ```bash
-cd /opt/mojiji
+# Untuk Staging:
+cd /home/aji/mojiji-staging
+
+# Untuk Production:
+cd /home/aji/mojiji-production
 ```
 
 ### Langkah 3: Eksekusi Skrip Rollback
@@ -105,7 +109,7 @@ Skrip `rollback.sh` akan otomatis menampilkan log pergantian kontainer dan melak
 
 ---
 
-## 4. ⚠️ Filosofi Penanganan Database: Mengapa Dilarang Rollback Skema Otomatis—
+## 4. Filosofi Penanganan Database: Mengapa Dilarang Rollback Skema Otomatis?
 
 > [!CAUTION] Prinsip Perlindungan Data (Zero Data Loss Policy)
 > Baik `deploy.sh` maupun `rollback.sh` **TIDAK PERNAH** menjalankan perintah `dbmate down` atau membatalkan migrasi database secara otomatis.
@@ -121,7 +125,7 @@ Skrip `rollback.sh` akan otomatis menampilkan log pergantian kontainer dan melak
 
 ## 5. Pengoperasian Staging ON/OFF via GitHub Actions (Tanpa Akses SSH)
 
-Bagi anggota tim yang tidak memiliki akses SSH langsung ke peladen VPS (misalnya QA Tester Nadia atau Frontend Developer Rian), disediakan panel kendali berbasis antarmuka web di GitHub Actions:
+Bagi anggota tim yang tidak memiliki akses SSH langsung ke peladen VPS (misalnya QA Tester Nadia atau Frontend Developer Andika), disediakan panel kendali berbasis antarmuka web di GitHub Actions:
 
 ```mermaid
 sequenceDiagram
@@ -133,16 +137,16 @@ sequenceDiagram
     Tim->>UI: Buka Tab Actions -> Staging Environment Toggle
     Tim->>UI: Klik 'Run workflow' -> Pilih 'UP' atau 'DOWN'
     UI->>WF: Dispatch Workflow Event
-    WF->>VPS: Eksekusi SSH Command: ./infra/scripts/staging-{action}.sh
+    WF->>VPS: Eksekusi SSH Command (Deteksi Dinamis 6 Service)
     alt Pilihan UP
-        VPS->>VPS: docker compose up -d (4 Backend Microservices)
+        VPS->>VPS: docker compose up -d (6 Backend Microservices + Caddy)
         VPS->>VPS: caddy reload (Buka Proxy Staging)
         VPS-->>UI: Staging Aktif & Sehat (HTTP 200)
     else Pilihan DOWN
-        VPS->>VPS: docker compose stop (Matikan 4 Backend)
+        VPS->>VPS: docker stop (Matikan 6 Backend, Caddy Tetap Hidup)
         VPS-->>UI: Staging Dimatikan (RAM VPS Terbebas)
     end
-    UI-->>Tim: Notifikasi Status Hijau Selesai ✅
+    UI-->>Tim: Notifikasi Status Hijau Selesai
 ```
 
 ### Panduan Menggunakan Tombol Toggle:
@@ -152,23 +156,21 @@ sequenceDiagram
 4. Klik menu tarik-turun **Run workflow**:
    * **Use workflow from:** Pilih branch default (`develop`).
    * **Aksi kontrol lingkungan staging:**
-     * Pilih **`UP`** untuk menghidupkan seluruh backend staging.
-     * Pilih **`DOWN`** untuk menonaktifkan backend staging saat ingin menghemat RAM server.
-5. Klik tombol hijau **Run workflow**. Dalam 10-15 detik, status lingkungan akan langsung berubah di VPS.
+     * Pilih **`UP`** untuk menghidupkan seluruh 6 backend staging.
+     * Pilih **`DOWN`** untuk menonaktifkan 6 backend staging saat ingin menghemat RAM server.
+5. Klik tombol **Run workflow**. Dalam 10–15 detik, status lingkungan akan langsung berubah di VPS.
 
-> [!NOTE] Mengapa Muncul Pilihan Branch ("Use workflow from")—
+> [!NOTE] Mengapa Muncul Pilihan Branch ("Use workflow from")?
 > Pilihan branch pada tombol *Run workflow* adalah mekanisme bawaan GitHub Actions untuk menentukan dari branch mana file definisi YAML alur kerja akan dibaca. Selalu pilih branch **`develop`** (atau `main`) untuk memastikan parameter dan konfigurasi SSH yang digunakan adalah versi resmi terbaru.
 
 ---
 
-## 6. Notulen Kesiapan Infrastruktur Sprint Review 1 (Evaluasi Akhir Minggu 7)
+## 6. Rekap Kesiapan Infrastruktur (Sprint 1 ke Sprint 2)
 
-Berdasarkan seluruh hasil pengujian dan otomasi yang diselesaikan pada tiket **MJ-091**:
-
-1. **Kestabilan Lingkungan Staging:** Aktif normal (*Always-On*) di URL publik `https://staging.mojiji.web.id` dengan sertifikat SSL resmi Let's Encrypt (HTTPS).
-2. **Kesehatan Endpoint Inti:** Seluruh endpoint MVP (`/api/auth/register`, `/api/auth/login`, `/api/catalog/search`, `/api/catalog/:id`, `/api/tracker`) telah teruji dan siap didemokan di hadapan dosen pengampu (Joni Rodito, S.Kom).
-3. **Ketahanan Sistem (*Reliability*):** Mekanisme auto-rollback dan skrip darurat `rollback.sh` telah terpasang dan tervalidasi pada peladen VPS.
-4. **Efisiensi Beban RAM:** Konsumsi seluruh kontainer backend stabil pada **~91.6 MB**, menyisakan ruang bebas RAM fisik di atas **900 MB** pada server VPS 2 GB.
+1. **Kestabilan Lingkungan Staging:** Aktif normal (**Mode A: Always-On**) di URL publik `https://staging.mojiji.web.id` dengan sertifikat SSL otomatis Let's Encrypt (HTTPS).
+2. **Kesehatan Endpoint Inti & Sprint 2:** Seluruh 6 microservice (`api-gateway`, `user-service`, `catalog-service`, `tracker-service`, `interaction-service`, `notification-service`) telah teruji dan lulus regresi penuh `MJ-159`.
+3. **Ketahanan Sistem (*Reliability*):** Mekanisme auto-rollback (`deploy.sh`), skrip pemulihan manual (`rollback.sh`), dan kontrol dinamis 6 service (`staging-toggle.yml`) telah tervalidasi pada peladen VPS.
+4. **Efisiensi Beban RAM:** Pada pengukuran aktual 6 service Staging + Caddy, total beban hanya **124.99 MiB** (dan **246.61 MiB** untuk 11 kontainer Staging + Production bersamaan, menyisakan **1.182 MB** RAM tersedia pada VPS 2 GB).
 
 ---
-*Dokumen ini disusun oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-091** (Minggu 7 - Sprint 1).*
+*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-091** (Minggu 7) dan pembaruan operasional 6 layanan Sprint 2.*

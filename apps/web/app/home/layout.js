@@ -1,6 +1,6 @@
 export const metadata = {
   title: {
-    absolute: "Mojiji — Tracker Anime & Manga",
+    absolute: "Mojiji: Tracker Anime & Manga",
   },
 };
 

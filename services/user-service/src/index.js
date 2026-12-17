@@ -24,14 +24,19 @@ app.use(express.json());
 // Middleware untuk mem-parsing Cookie HTTP
 app.use(cookieParser());
 
-// Endpoint health check (sesuai arsitektur dan deployment)
-app.get("/health", (req, res) => {
+// Endpoint health check (sesuai arsitektur, deployment, & seragam lintas service MJ-173)
+const healthHandler = (req, res) => {
   res.status(200).json({
     status: "ok",
     service: "user-service",
     message: "User Service is running",
   });
-});
+};
+
+app.get("/health", healthHandler);
+app.get("/api/health", healthHandler);
+app.get("/api/auth/health", healthHandler);
+app.get("/api/users/health", healthHandler);
 
 // Registrasi routes
 app.use("/api/auth", authRoutes);

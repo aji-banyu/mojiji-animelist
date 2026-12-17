@@ -18,4 +18,5 @@ Lingkungan lokal menggunakan **PostgreSQL** dan **Redis** yang dijalankan di dal
 ```env
 # Connection String PostgreSQL (Direct)
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/mojiji_dev?sslmode=disable
+```
 

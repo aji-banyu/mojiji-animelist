@@ -147,7 +147,7 @@ export function calculateProgressPercent(progress, total, status) {
 export const TRACKER_STATUS_THEMES = {
   plan: {
     badgeColor:
-      "bg-st-plan-badge text-white border-transparent hover:bg-st-plan-badge-hover",
+      "bg-st-plan-badge text-black dark:text-white border-black/15 dark:border-white/15 hover:bg-st-plan-badge-hover",
     optionActive:
       "bg-st-plan-soft text-st-plan-soft-text hover:bg-st-plan-soft-hover",
     inactiveText:
@@ -155,7 +155,7 @@ export const TRACKER_STATUS_THEMES = {
   },
   on_hold: {
     badgeColor:
-      "bg-st-hold-badge text-white border-transparent hover:bg-st-hold-badge-hover",
+      "bg-st-hold-badge text-black dark:text-white border-black/15 dark:border-white/15 hover:bg-st-hold-badge-hover",
     optionActive:
       "bg-st-hold-soft text-st-hold-soft-text hover:bg-st-hold-soft-hover",
     inactiveText:
@@ -163,7 +163,7 @@ export const TRACKER_STATUS_THEMES = {
   },
   watching: {
     badgeColor:
-      "bg-st-watching-badge text-white border-transparent hover:bg-st-watching-badge-hover",
+      "bg-st-watching-badge text-black dark:text-white border-black/15 dark:border-white/15 hover:bg-st-watching-badge-hover",
     optionActive:
       "bg-st-watching-soft text-st-watching-soft-text hover:bg-st-watching-soft-hover",
     inactiveText:
@@ -171,11 +171,19 @@ export const TRACKER_STATUS_THEMES = {
   },
   completed: {
     badgeColor:
-      "bg-st-done-badge text-white border-transparent hover:bg-st-done-badge-hover",
+      "bg-st-done-badge text-black dark:text-white border-black/15 dark:border-white/15 hover:bg-st-done-badge-hover",
     optionActive:
       "bg-st-done-soft text-st-done-soft-text hover:bg-st-done-soft-hover",
     inactiveText:
       "text-st-done-muted hover:text-st-done-muted-hover",
+  },
+  dropped: {
+    badgeColor:
+      "bg-st-drop-badge text-black dark:text-white border-black/15 dark:border-white/15 hover:bg-st-drop-badge-hover",
+    optionActive:
+      "bg-st-drop-soft text-st-drop-soft-text hover:bg-st-drop-soft-hover",
+    inactiveText:
+      "text-st-drop-muted hover:text-st-drop-muted-hover",
   },
 };
 
@@ -184,5 +192,91 @@ export function getTrackerStatusTheme(status) {
   if (norm === "watching" || norm === "reading") return TRACKER_STATUS_THEMES.watching;
   if (norm === "completed" || norm === "finished") return TRACKER_STATUS_THEMES.completed;
   if (norm === "on_hold" || norm === "paused") return TRACKER_STATUS_THEMES.on_hold;
+  if (norm === "dropped") return TRACKER_STATUS_THEMES.dropped;
   return TRACKER_STATUS_THEMES.plan;
+}
+
+/**
+ * Mengembalikan kelas titik warna status seragam untuk Anime & Manga di halaman Profil.
+ */
+export function getTrackerStatusDotClass(status, mediaType = "anime") {
+  const norm = String(status || "").toLowerCase();
+  const isManga = String(mediaType || "").toLowerCase() === "manga";
+
+  if (norm === "watching" || norm === "reading") {
+    return isManga ? "bg-accent" : "bg-status-active";
+  }
+  if (norm === "completed" || norm === "finished") return "bg-status-done";
+  if (norm === "on_hold" || norm === "paused") return "bg-status-hold";
+  if (norm === "dropped") return "bg-status-drop";
+  return "bg-status-plan";
+}
+
+/**
+ * Mengambil timestamp pembaruan/pembuatan item tracker secara aman
+ * (mendukung camelCase dari API backend maupun snake_case dari data mock).
+ */
+export function resolveTrackerTimestamp(item) {
+  if (!item || typeof item !== "object") return null;
+  const raw =
+    item.updatedAt ||
+    item.updated_at ||
+    item.createdAt ||
+    item.created_at ||
+    null;
+  if (!raw) return null;
+  const ms = new Date(raw).getTime();
+  if (!Number.isFinite(ms) || ms <= 0) return null;
+  return raw;
+}
+
+/**
+ * Memformat waktu relatif dalam Bahasa Indonesia dengan fallback tanggal pendek.
+ */
+export function formatRelativeIdTime(dateValue, nowMs = Date.now()) {
+  if (!dateValue) return "";
+  const ms = new Date(dateValue).getTime();
+  if (!Number.isFinite(ms) || ms <= 0) return "";
+
+  const diff = Math.max(0, nowMs - ms);
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return "Baru saja";
+  if (mins < 60) return `${mins} menit lalu`;
+
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours} jam lalu`;
+
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days} hari lalu`;
+
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(new Date(ms));
+}
+
+/**
+ * Label status tracker dalam Bahasa Indonesia untuk halaman Profil.
+ */
+export function formatProfileStatusLabel(status, mediaType = "anime") {
+  const norm = String(status || "").toLowerCase();
+  const isManga = String(mediaType || "").toLowerCase() === "manga";
+
+  if (["plan", "plan_to_watch", "plan_to_read", "planned"].includes(norm)) {
+    return "Rencana";
+  }
+  if (norm === "watching" || norm === "reading") {
+    return isManga ? "Sedang Dibaca" : "Sedang Ditonton";
+  }
+  if (norm === "completed" || norm === "finished") {
+    return "Selesai";
+  }
+  if (norm === "on_hold" || norm === "paused") {
+    return "Ditunda";
+  }
+  if (norm === "dropped") {
+    return "Dihentikan";
+  }
+  return status || "-";
 }

@@ -2,6 +2,19 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const pool = require("../config/db");
 
+function formatUserProfile(user) {
+  return {
+    id: user.id,
+    username: user.username,
+    email: user.email,
+    displayName: user.display_name || null,
+    bio: user.bio || null,
+    avatarUrl: user.avatar_url || null,
+    bannerUrl: user.banner_url || null,
+    createdAt: user.created_at || null,
+  };
+}
+
 /**
  * 1. POST /api/auth/register (Tiket MJ-043)
  * Mendaftarkan akun baru dan menyimpan password dalam bentuk hash bcrypt
@@ -10,11 +23,11 @@ async function register(req, res) {
   try {
     const { username, email, password } = req.validatedData || req.body;
 
-    // Periksa apakah email atau username sudah terdaftar
+    // Periksa apakah email (case-insensitive) atau username sudah terdaftar
     const existingCheckQuery = `
       SELECT id, username, email 
       FROM user_service.users 
-      WHERE email = $1 OR username = $2
+      WHERE LOWER(email) = LOWER($1) OR username = $2
       LIMIT 1;
     `;
     const existingResult = await pool.query(existingCheckQuery, [email, username]);
@@ -94,14 +107,29 @@ async function login(req, res) {
   try {
     const { email, password } = req.validatedData || req.body;
 
-    // Cari user berdasarkan email
-    const findUserQuery = `
-      SELECT id, username, email, password_hash
-      FROM user_service.users
-      WHERE email = $1
-      LIMIT 1;
-    `;
-    const userResult = await pool.query(findUserQuery, [email]);
+    // Cari user berdasarkan email (case-insensitive) beserta field profil jika sudah termigrasi
+    let userResult;
+    try {
+      const findUserQuery = `
+        SELECT id, username, email, password_hash, display_name, bio, avatar_url, banner_url, created_at
+        FROM user_service.users
+        WHERE LOWER(email) = LOWER($1)
+        LIMIT 1;
+      `;
+      userResult = await pool.query(findUserQuery, [email]);
+    } catch (dbErr) {
+      if (dbErr && dbErr.code === "42703") {
+        const legacyQuery = `
+          SELECT id, username, email, password_hash, created_at
+          FROM user_service.users
+          WHERE LOWER(email) = LOWER($1)
+          LIMIT 1;
+        `;
+        userResult = await pool.query(legacyQuery, [email]);
+      } else {
+        throw dbErr;
+      }
+    }
 
     // Jika user tidak ditemukan
     if (userResult.rows.length === 0) {
@@ -172,11 +200,7 @@ async function login(req, res) {
     // Kembalikan data user non-sensitif (tanpa token di JSON dan tanpa password)
     return res.status(200).json({
       success: true,
-      data: {
-        id: user.id,
-        username: user.username,
-        email: user.email,
-      },
+      data: formatUserProfile(user),
     });
   } catch (error) {
     console.error("Error pada login:", error.message);
@@ -249,13 +273,28 @@ async function getCurrentUser(req, res) {
       });
     }
 
-    const query = `
-      SELECT id, username, email, created_at
-      FROM user_service.users
-      WHERE id = $1
-      LIMIT 1;
-    `;
-    const result = await pool.query(query, [userId]);
+    let result;
+    try {
+      const query = `
+        SELECT id, username, email, display_name, bio, avatar_url, banner_url, created_at
+        FROM user_service.users
+        WHERE id = $1
+        LIMIT 1;
+      `;
+      result = await pool.query(query, [userId]);
+    } catch (dbErr) {
+      if (dbErr && dbErr.code === "42703") {
+        const legacyQuery = `
+          SELECT id, username, email, created_at
+          FROM user_service.users
+          WHERE id = $1
+          LIMIT 1;
+        `;
+        result = await pool.query(legacyQuery, [userId]);
+      } else {
+        throw dbErr;
+      }
+    }
 
     if (result.rows.length === 0) {
       return res.status(404).json({
@@ -272,12 +311,7 @@ async function getCurrentUser(req, res) {
 
     return res.status(200).json({
       success: true,
-      data: {
-        id: user.id,
-        username: user.username,
-        email: user.email,
-        createdAt: user.created_at,
-      },
+      data: formatUserProfile(user),
     });
   } catch (error) {
     console.error("Error pada getCurrentUser:", error.message);
@@ -292,9 +326,208 @@ async function getCurrentUser(req, res) {
   }
 }
 
+/**
+ * 5. PATCH /api/users/me
+ * Memperbarui profil akun pengguna (displayName, bio, avatarUrl, bannerUrl) di PostgreSQL
+ */
+async function updateCurrentUser(req, res) {
+  try {
+    const userId = req.user && req.user.id;
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        error: {
+          code: "UNAUTHORIZED",
+          message: "Sesi tidak ditemukan atau tidak valid.",
+          details: [],
+        },
+      });
+    }
+
+    const data = req.validatedData || {};
+    const updates = [];
+    const values = [];
+
+    if (data.hasDisplayName) {
+      values.push(data.displayName);
+      updates.push(`display_name = $${values.length}`);
+    }
+    if (data.hasBio) {
+      values.push(data.bio);
+      updates.push(`bio = $${values.length}`);
+    }
+    if (data.hasAvatarUrl) {
+      values.push(data.avatarUrl);
+      updates.push(`avatar_url = $${values.length}`);
+    }
+    if (data.hasBannerUrl) {
+      values.push(data.bannerUrl);
+      updates.push(`banner_url = $${values.length}`);
+    }
+
+    if (updates.length === 0) {
+      return getCurrentUser(req, res);
+    }
+
+    updates.push("updated_at = CURRENT_TIMESTAMP");
+    values.push(userId);
+
+    const updateQuery = `
+      UPDATE user_service.users
+      SET ${updates.join(", ")}
+      WHERE id = $${values.length}
+      RETURNING id, username, email, display_name, bio, avatar_url, banner_url, created_at;
+    `;
+
+    const result = await pool.query(updateQuery, values);
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        error: {
+          code: "NOT_FOUND",
+          message: "Data profil pengguna tidak ditemukan.",
+          details: [],
+        },
+      });
+    }
+
+    // Bersihkan berkas media biner lama jika pengguna menghapus atau mengganti ke URL/preset lain
+    const cleanupKinds = [];
+    if (data.hasAvatarUrl && (!data.avatarUrl || !data.avatarUrl.startsWith("/api/users/media/"))) {
+      cleanupKinds.push("avatar");
+    }
+    if (data.hasBannerUrl && (!data.bannerUrl || !data.bannerUrl.startsWith("/api/users/media/"))) {
+      cleanupKinds.push("banner");
+    }
+    if (cleanupKinds.length > 0) {
+      try {
+        await pool.query(
+          `DELETE FROM user_service.user_media WHERE user_id = $1 AND kind = ANY($2::varchar[]);`,
+          [userId, cleanupKinds]
+        );
+      } catch {
+        // Abaikan jika tabel user_media belum dimigrasi
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: formatUserProfile(result.rows[0]),
+    });
+  } catch (error) {
+    if (error && (error.code === "42703" || error.code === "42P01")) {
+      console.error("[User Service] Skema profil belum dimigrasi (migrasi 008):", error.message);
+      return res.status(503).json({
+        success: false,
+        error: {
+          code: "SERVICE_UNAVAILABLE",
+          message: "Layanan pembaruan profil sedang diperbarui. Silakan coba beberapa saat lagi.",
+          details: [],
+        },
+      });
+    }
+
+    console.error("Error pada updateCurrentUser:", error.message);
+    return res.status(500).json({
+      success: false,
+      error: {
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Terjadi kesalahan pada server saat memperbarui profil pengguna",
+        details: [],
+      },
+    });
+  }
+}
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function formatPublicUserProfile(user) {
+  return {
+    id: user.id,
+    username: user.username,
+    displayName: user.display_name || null,
+    avatarUrl: user.avatar_url || null,
+  };
+}
+
+/**
+ * 6. GET /api/users/public-profiles?ids=uuid1,uuid2,...
+ * Mengambil profil publik ringkas (tanpa email/password) untuk kebutuhan tampilan komentar & balasan
+ */
+async function getPublicProfiles(req, res) {
+  try {
+    const rawIds = String((req.query && req.query.ids) || "");
+    const uniqueIds = Array.from(
+      new Set(
+        rawIds
+          .split(",")
+          .map((id) => id.trim())
+          .filter((id) => UUID_REGEX.test(id))
+      )
+    ).slice(0, 100);
+
+    if (uniqueIds.length === 0) {
+      return res.status(200).json({
+        success: true,
+        data: { profiles: {} },
+      });
+    }
+
+    let rows = [];
+    try {
+      const result = await pool.query(
+        `
+        SELECT id, username, display_name, avatar_url
+        FROM user_service.users
+        WHERE id = ANY($1::uuid[]);
+        `,
+        [uniqueIds]
+      );
+      rows = result.rows || [];
+    } catch (dbErr) {
+      if (dbErr && dbErr.code === "42703") {
+        const legacyRes = await pool.query(
+          `
+          SELECT id, username
+          FROM user_service.users
+          WHERE id = ANY($1::uuid[]);
+          `,
+          [uniqueIds]
+        );
+        rows = legacyRes.rows || [];
+      } else {
+        throw dbErr;
+      }
+    }
+
+    const profiles = {};
+    for (const row of rows) {
+      profiles[row.id] = formatPublicUserProfile(row);
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: { profiles },
+    });
+  } catch (error) {
+    console.error("[User Service] Error getPublicProfiles:", error.message);
+    return res.status(500).json({
+      success: false,
+      error: {
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Gagal mengambil daftar profil publik.",
+        details: [],
+      },
+    });
+  }
+}
+
 module.exports = {
   register,
   login,
   logout,
   getCurrentUser,
+  updateCurrentUser,
+  getPublicProfiles,
 };

@@ -69,6 +69,17 @@ if (!trackerServiceUrl) {
   trackerServiceUrl = process.platform === "win32" ? "http://localhost:4003" : "http://tracker-service:4003";
 }
 
+let interactionServiceUrl = process.env.INTERACTION_SERVICE_URL;
+if (!interactionServiceUrl) {
+  interactionServiceUrl = process.platform === "win32" ? "http://localhost:4004" : "http://interaction-service:4004";
+}
+
+let notificationServiceUrl = process.env.NOTIFICATION_SERVICE_URL;
+if (!notificationServiceUrl) {
+  notificationServiceUrl =
+    process.platform === "win32" ? "http://localhost:4005" : "http://notification-service:4005";
+}
+
 // Handler event proxy umum
 const createServiceProxyOptions = (serviceName, targetUrl) => ({
   target: targetUrl,
@@ -113,9 +124,15 @@ const createServiceProxyOptions = (serviceName, targetUrl) => ({
   },
 });
 
-// Proteksi endpoint terlindungi di level API Gateway (Tiket MJ-064)
-// Endpoint /api/users/me wajib login
+// Proteksi endpoint terlindungi di level API Gateway (Tiket MJ-064 & MJ-134)
+// Endpoint /api/users/me, /api/comments/me, serta endpoint privat notifikasi wajib login
 app.use("/api/users/me", requireAuth);
+app.use("/api/comments/me", requireAuth);
+app.use("/api/interaction/comments/me", requireAuth);
+app.use("/api/notifications/subscriptions", requireAuth);
+app.use("/api/notifications/reminders", requireAuth);
+app.use("/api/notification/subscriptions", requireAuth);
+app.use("/api/notification/reminders", requireAuth);
 
 // Daftarkan rute proxy ke User Service
 app.use(
@@ -139,6 +156,28 @@ app.use(
   "/api/tracker",
   requireAuth,
   createProxyMiddleware(createServiceProxyOptions("Tracker Service", `${trackerServiceUrl}/api/tracker`))
+);
+
+// Daftarkan rute proxy ke Interaction Service (Komentar - Tiket MJ-117)
+app.use(
+  "/api/interaction",
+  createProxyMiddleware(createServiceProxyOptions("Interaction Service", `${interactionServiceUrl}/api/interaction`))
+);
+
+app.use(
+  "/api/comments",
+  createProxyMiddleware(createServiceProxyOptions("Interaction Service", `${interactionServiceUrl}/api/comments`))
+);
+
+// Daftarkan rute proxy ke Notification Service (Reminder & Web Push - Tiket MJ-134)
+app.use(
+  "/api/notifications",
+  createProxyMiddleware(createServiceProxyOptions("Notification Service", `${notificationServiceUrl}/api/notifications`))
+);
+
+app.use(
+  "/api/notification",
+  createProxyMiddleware(createServiceProxyOptions("Notification Service", `${notificationServiceUrl}/api/notification`))
 );
 
 // Handler 404 jika route tidak ditemukan di gateway
@@ -166,11 +205,32 @@ app.use((err, req, res, next) => {
   });
 });
 
-app.listen(PORT, () => {
-  console.log(`API Gateway running on http://localhost:${PORT}`);
-  console.log(`Routing /api/auth and /api/users to ${userServiceUrl}`);
-  console.log(`Routing /api/catalog to ${catalogServiceUrl}`);
-  console.log(`Routing /api/tracker to ${trackerServiceUrl}`);
-});
+let server;
+if (require.main === module) {
+  server = app.listen(PORT, () => {
+    console.log(`API Gateway running on http://localhost:${PORT}`);
+    console.log(`Routing /api/auth and /api/users to ${userServiceUrl}`);
+    console.log(`Routing /api/catalog to ${catalogServiceUrl}`);
+    console.log(`Routing /api/tracker to ${trackerServiceUrl}`);
+    console.log(`Routing /api/interaction and /api/comments to ${interactionServiceUrl}`);
+    console.log(`Routing /api/notifications to ${notificationServiceUrl}`);
+  });
+
+  // Penanganan Graceful Shutdown saat menerima sinyal terminasi (Tiket MJ-153)
+  const gracefulShutdown = (signal) => {
+    console.log(`Menerima sinyal ${signal}. Menutup API Gateway dengan rapi...`);
+    if (server) {
+      server.close(() => {
+        console.log("API Gateway berhasil ditutup.");
+        process.exit(0);
+      });
+    } else {
+      process.exit(0);
+    }
+  };
+
+  process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
+  process.on("SIGINT", () => gracefulShutdown("SIGINT"));
+}
 
 module.exports = app;

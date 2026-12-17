@@ -4290,7 +4290,7 @@ function createRequestSignal(externalSignal, timeoutMs = 8000) {
 }
 
 function formatStatViews(num) {
-  if (!num) return "1.2m";
+  if (!num) return null;
   if (typeof num === "string") return num;
   if (num >= 1000000) return (num / 1000000).toFixed(1).replace(/\.0$/, "") + "m";
   if (num >= 1000) return (num / 1000).toFixed(0) + "k";
@@ -4349,7 +4349,10 @@ export async function fetchHomeCategoryData(category, mediaType, page = 1, limit
         const json = await res.json();
         if (json && Array.isArray(json.data) && json.data.length > 0) {
           const normalized = json.data.map((item, idx) => {
-            const score = typeof item.score === "number" ? item.score.toFixed(1) : "8.2";
+            const score =
+              typeof item.score === "number" && item.score > 0
+                ? item.score.toFixed(1)
+                : null;
             const views = formatStatViews(item.members || item.scored_by);
             const count =
               mediaType === "anime"
@@ -4377,7 +4380,7 @@ export async function fetchHomeCategoryData(category, mediaType, page = 1, limit
 
             let badge = `#${idx + 1 + (page - 1) * limit}`;
             if (category === "latest" || category === "newest") badge = mediaType === "anime" ? "Musim Baru" : "Update";
-            else if (category === "top_rated") badge = `⭐ ${score}`;
+            else if (category === "top_rated") badge = score ? `Skor ${score}` : `#${idx + 1 + (page - 1) * limit}`;
             else if (category === "trending" || category === "airing") badge = mediaType === "anime" ? "Tayang" : "Rilis";
             else if (category === "popular" || category === "recommended") badge = "Populer";
 
@@ -4388,13 +4391,13 @@ export async function fetchHomeCategoryData(category, mediaType, page = 1, limit
               score,
               views,
               metaCount: count,
+              format: item.type || (mediaType === "anime" ? "TV" : "Manga"),
               statusBadge: badge,
-              country: "🇯🇵",
               image: poster,
               bannerImage,
               synopsis: item.synopsis || item.background || "",
               genres: Array.isArray(item.genres) ? item.genres.map(g => typeof g === "object" ? g.name : g).filter(Boolean) : [],
-              year: item.year || (item.aired?.from ? String(new Date(item.aired.from).getFullYear()) : (item.published?.from ? String(new Date(item.published.from).getFullYear()) : "")),
+              year: item.year || (item.aired?.from ? String(new Date(item.aired.from).getFullYear()) : (item.published?.from ? String(new Date(item.published.from).getFullYear()) : null)),
             };
           });
 
@@ -4431,15 +4434,10 @@ export async function fetchHomeCategoryData(category, mediaType, page = 1, limit
       const item = rawList[(startIdx + i) % rawList.length];
       items.push({
         ...item,
-        synopsis:
-          item.synopsis ||
-          "Ikuti kisah perjuangan dan petualangan yang memikat di dunia penuh misteri dan aksi.",
-        genres:
-          Array.isArray(item.genres) && item.genres.length > 0
-            ? item.genres
-            : ["Aksi", "Petualangan"],
-        year: item.year || "2023",
-        format: mediaType === "anime" ? "TV" : "Manga",
+        synopsis: item.synopsis || "",
+        genres: Array.isArray(item.genres) ? item.genres : [],
+        year: item.year || null,
+        format: item.format || (mediaType === "anime" ? "TV" : "Manga"),
         cardKey: `${item.id}_p${page}_${i}`,
       });
     }
@@ -4455,22 +4453,78 @@ export async function fetchHomeCategoryData(category, mediaType, page = 1, limit
   };
 }
 
+export const ALL_EXPLORE_GENRES = [
+  "Award Winning",
+  "Psychological",
+  "Slice of Life",
+  "Martial Arts",
+  "Supernatural",
+  "Super Power",
+  "Time Travel",
+  "Historical",
+  "Adventure",
+  "Iyashikei",
+  "Mythology",
+  "Military",
+  "Thriller",
+  "Fantasy",
+  "Gourmet",
+  "Mystery",
+  "Romance",
+  "Shounen",
+  "Vampire",
+  "Action",
+  "Comedy",
+  "Horror",
+  "Isekai",
+  "Parody",
+  "School",
+  "Sci-Fi",
+  "Seinen",
+  "Shoujo",
+  "Sports",
+  "Drama",
+  "Josei",
+  "Mecha",
+  "Music",
+  "Space",
+];
+
 const EXPLORE_GENRE_ID_MAP = {
   action: 1,
   adventure: 2,
+  "award winning": 46,
   comedy: 4,
   mystery: 7,
   drama: 8,
   fantasy: 10,
+  gourmet: 47,
   historical: 13,
   horror: 14,
+  isekai: 62,
+  iyashikei: 63,
+  josei: 43,
+  "martial arts": 17,
+  mecha: 18,
+  military: 38,
+  music: 19,
+  mythology: 6,
+  parody: 20,
   romance: 22,
+  school: 23,
   "sci-fi": 24,
+  seinen: 42,
+  shoujo: 25,
+  shounen: 27,
+  space: 29,
   sports: 30,
   "slice of life": 36,
+  "super power": 31,
   supernatural: 37,
+  "time travel": 78,
   psychological: 40,
   thriller: 41,
+  vampire: 32,
 };
 
 const ANIME_FORMAT_PARAM_MAP = {
@@ -4479,13 +4533,31 @@ const ANIME_FORMAT_PARAM_MAP = {
   ova: "ova",
   ona: "ona",
   special: "special",
+  "tv special": "tv_special",
 };
 
 const MANGA_FORMAT_PARAM_MAP = {
   manga: "manga",
   manhwa: "manhwa",
+  manhua: "manhua",
   "light novel": "lightnovel",
+  novel: "novel",
+  "one-shot": "oneshot",
 };
+
+/**
+ * Mencocokkan label format media dari API terhadap format filter yang dipilih
+ * dengan mengabaikan perbedaan spasi, tanda hubung, dan underscore.
+ */
+export function matchesSelectedFormat(itemFormat, selectedFormat) {
+  const target = String(selectedFormat || "").trim().toLowerCase();
+  if (!target || target === "semua") return true;
+  const normalize = (val) =>
+    String(val || "")
+      .toLowerCase()
+      .replace(/[\s_-]+/g, "");
+  return normalize(itemFormat) === normalize(target);
+}
 
 function matchesSelectedGenre(itemGenres, selectedGenre) {
   if (!Array.isArray(itemGenres) || itemGenres.length === 0) return false;
@@ -4500,9 +4572,22 @@ function matchesSelectedGenre(itemGenres, selectedGenre) {
   });
 }
 
+export function matchesSelectedSource(itemSource, selectedSource) {
+  const target = String(selectedSource || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, "");
+  if (!target) return true;
+  const val = String(itemSource || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_-]+/g, "");
+  return Boolean(val) && val === target;
+}
+
 /**
  * fetchExploreCatalog — Mengambil katalog lengkap dari Tenrai API untuk Halaman Explore.
- * Mendukung filter tipe (all, anime, manga), genre, format, sorting (popularity, rating, newest),
+ * Mendukung filter tipe (all, anime, manga), genre, format, source, sorting (popularity, best, newest, trending),
  * query pencarian langsung ke Tenrai API, paginasi dinamis, serta fallback kurasi Tenrai.
  */
 export async function fetchExploreCatalog({
@@ -4510,6 +4595,7 @@ export async function fetchExploreCatalog({
   query = "",
   genres = [],
   format = "Semua",
+  source = "",
   page = 1,
   limit = 30,
   sortBy = "popularity",
@@ -4518,6 +4604,12 @@ export async function fetchExploreCatalog({
   if (externalSignal?.aborted) {
     throw new DOMException("Aborted", "AbortError");
   }
+  const normalizedSort =
+    sortBy === "rating" || sortBy === "top_rated"
+      ? "best"
+      : sortBy === "latest"
+        ? "newest"
+        : sortBy || "popularity";
   const trimmedQuery = (query || "").trim();
   const normalizedGenres = [...(Array.isArray(genres) ? genres : [])]
     .map((g) => String(g).trim())
@@ -4528,8 +4620,10 @@ export async function fetchExploreCatalog({
     .join(",");
   const formatKey = String(format || "Semua").trim().toLowerCase();
   const isFormatAll = !formatKey || formatKey === "semua";
+  const trimmedSource = String(source || "").trim();
+  const sourceCacheKey = trimmedSource.toLowerCase();
 
-  const cacheKey = `explore_${type}_${trimmedQuery}_${genreCacheKey}_${formatKey}_${page}_${limit}_${sortBy}`;
+  const cacheKey = `explore_${type}_${trimmedQuery}_${genreCacheKey}_${formatKey}_${sourceCacheKey}_${page}_${limit}_${normalizedSort}`;
   if (homeCache.has(cacheKey)) {
     return homeCache.get(cacheKey);
   }
@@ -4537,6 +4631,8 @@ export async function fetchExploreCatalog({
   const genreIds = normalizedGenres
     .map((g) => EXPLORE_GENRE_ID_MAP[g.toLowerCase()])
     .filter(Boolean);
+  const hasSearchOrFilter =
+    Boolean(trimmedQuery) || genreIds.length > 0 || !isFormatAll;
 
   const shouldFetchAnime =
     (type === "all" || type === "anime") &&
@@ -4547,14 +4643,10 @@ export async function fetchExploreCatalog({
 
   // Helper untuk normalize item dari Tenrai API response
   const normalizeItem = (item, mediaType) => {
-    let score = 8.5;
-    if (typeof item.score === "number" && item.score > 0) {
-      score = Number(item.score.toFixed(1));
-    } else if (item.scored_by && item.scored_by > 100000) {
-      score = 8.7;
-    } else if (item.scored_by && item.scored_by > 10000) {
-      score = 8.4;
-    }
+    const score =
+      typeof item.score === "number" && item.score > 0
+        ? Number(item.score.toFixed(1))
+        : null;
     const views = formatStatViews(item.members || item.scored_by);
     const episodes =
       mediaType === "anime"
@@ -4585,6 +4677,18 @@ export async function fetchExploreCatalog({
     // Status
     const status = item.status || (mediaType === "anime" ? "Finished Airing" : "Publishing");
 
+    const ytId =
+      item.trailer?.youtube_id ||
+      (item.trailer?.embed_url?.match(/(?:embed\/)([\w-]{11})/)?.[1] ?? null);
+
+    const bannerImage =
+      (mediaType === "anime" ? HERO_TRAILER_BANNERS[item.mal_id || item.id] : null) ||
+      item.trailer?.images?.maximum_image_url ||
+      (ytId ? `https://img.youtube.com/vi/${ytId}/maxresdefault.jpg` : null) ||
+      item.trailer?.images?.large_image_url ||
+      item.trailer?.images?.medium_image_url ||
+      poster;
+
     return {
       id: item.mal_id || item.id,
       malId: item.mal_id || item.id,
@@ -4596,21 +4700,53 @@ export async function fetchExploreCatalog({
       genres: extractedGenres,
       status,
       format: itemFormat,
+      source: item.source || "",
       image: poster,
-      year: item.year || (item.aired?.from ? String(new Date(item.aired.from).getFullYear()) : (item.published?.from ? String(new Date(item.published.from).getFullYear()) : "2024")),
+      bannerImage,
+      synopsis: item.synopsis || item.background || "",
+      year: item.year || (item.aired?.from ? String(new Date(item.aired.from).getFullYear()) : (item.published?.from ? String(new Date(item.published.from).getFullYear()) : null)),
     };
   };
 
-  // Build URL Tenrai API — Mengutamakan judul populer & terkenal
-  const buildUrl = (mediaType, count) => {
+  // Build URL Tenrai API: selaras dengan endpoint Beranda saat tanpa filter, dan mendukung query/filter penuh
+  const buildUrl = (mediaType, count, targetPage = page) => {
+    const safeLimit = Math.min(Math.max(1, Number(count) || 15), 25);
+
+    if (!hasSearchOrFilter) {
+      const topParams = new URLSearchParams();
+      topParams.set("page", String(targetPage));
+      topParams.set("limit", String(safeLimit));
+      topParams.set("sfw", "true");
+
+      if (normalizedSort === "newest") {
+        if (mediaType === "anime") {
+          return `${TENRAI_BASE_URL}/seasons/now?${topParams.toString()}`;
+        }
+        topParams.set("filter", "publishing");
+        return `${TENRAI_BASE_URL}/top/manga?${topParams.toString()}`;
+      }
+      if (normalizedSort === "trending") {
+        topParams.set("filter", mediaType === "anime" ? "airing" : "publishing");
+        return `${TENRAI_BASE_URL}/top/${mediaType}?${topParams.toString()}`;
+      }
+      if (normalizedSort === "best") {
+        return `${TENRAI_BASE_URL}/top/${mediaType}?${topParams.toString()}`;
+      }
+      topParams.set("filter", "bypopularity");
+      return `${TENRAI_BASE_URL}/top/${mediaType}?${topParams.toString()}`;
+    }
+
     const params = new URLSearchParams();
     if (trimmedQuery) {
       params.set("q", trimmedQuery);
     }
-    if (sortBy === "rating") {
+    if (normalizedSort === "best") {
       params.set("order_by", "score");
-    } else if (sortBy === "newest") {
+    } else if (normalizedSort === "newest") {
       params.set("order_by", "start_date");
+    } else if (normalizedSort === "trending") {
+      params.set("status", mediaType === "anime" ? "airing" : "publishing");
+      params.set("order_by", "members");
     } else {
       params.set("order_by", "members");
     }
@@ -4629,8 +4765,8 @@ export async function fetchExploreCatalog({
       }
     }
 
-    params.set("page", String(page));
-    params.set("limit", String(count));
+    params.set("page", String(targetPage));
+    params.set("limit", String(safeLimit));
     params.set("sfw", "true");
     return `${TENRAI_BASE_URL}/${mediaType}?${params.toString()}`;
   };
@@ -4700,25 +4836,67 @@ export async function fetchExploreCatalog({
       hasNextPage = animeHasNext || mangaHasNext || page < totalPages;
     } else {
       const targetMediaType = shouldFetchAnime ? "anime" : "manga";
-      const res = await fetch(buildUrl(targetMediaType, limit), {
-        headers: { Accept: "application/json" },
-        signal: requestSignal,
-      });
+      if (trimmedSource) {
+        const firstApiPage = (page - 1) * 2 + 1;
+        const [res1, res2] = await Promise.allSettled([
+          fetch(buildUrl(targetMediaType, 25, firstApiPage), {
+            headers: { Accept: "application/json" },
+            signal: requestSignal,
+          }),
+          fetch(buildUrl(targetMediaType, 25, firstApiPage + 1), {
+            headers: { Accept: "application/json" },
+            signal: requestSignal,
+          }),
+        ]);
 
-      if (res.ok) {
-        hadUpstreamSuccess = true;
-        const json = await res.json();
-        if (json?.data && Array.isArray(json.data)) {
-          rawItems.push(...json.data.map((it) => normalizeItem(it, targetMediaType)));
+        let maxApiPages = 1;
+        let hasMoreApiPages = false;
+        for (const r of [res1, res2]) {
+          if (r.status === "fulfilled" && r.value.ok) {
+            hadUpstreamSuccess = true;
+            const json = await r.value.json();
+            if (json?.data && Array.isArray(json.data)) {
+              rawItems.push(
+                ...json.data
+                  .map((it) => normalizeItem(it, targetMediaType))
+                  .filter((it) => matchesSelectedSource(it.source, trimmedSource))
+              );
+            }
+            maxApiPages = Math.max(
+              maxApiPages,
+              Number(json?.pagination?.last_visible_page) || 1
+            );
+            if (json?.pagination?.has_next_page) {
+              hasMoreApiPages = true;
+            }
+          }
         }
-        totalPages = Math.max(1, Number(json?.pagination?.last_visible_page) || 1);
-        hasNextPage = Boolean(json?.pagination?.has_next_page || page < totalPages);
+        totalPages = Math.max(1, Math.ceil(maxApiPages / 2));
+        hasNextPage = Boolean(hasMoreApiPages || page < totalPages);
+      } else {
+        const res = await fetch(buildUrl(targetMediaType, limit), {
+          headers: { Accept: "application/json" },
+          signal: requestSignal,
+        });
+
+        if (res.ok) {
+          hadUpstreamSuccess = true;
+          const json = await res.json();
+          if (json?.data && Array.isArray(json.data)) {
+            rawItems.push(...json.data.map((it) => normalizeItem(it, targetMediaType)));
+          }
+          totalPages = Math.max(1, Number(json?.pagination?.last_visible_page) || 1);
+          hasNextPage = Boolean(json?.pagination?.has_next_page || page < totalPages);
+        }
       }
     }
 
     if (hadUpstreamSuccess) {
+      const filteredUpstream = trimmedSource
+        ? rawItems.filter((it) => matchesSelectedSource(it.source, trimmedSource))
+        : rawItems;
       const result = {
-        items: rawItems,
+        items: filteredUpstream,
         pagination: {
           currentPage: page,
           totalPages: Math.max(1, totalPages),
@@ -4744,29 +4922,50 @@ export async function fetchExploreCatalog({
 
   const getFallbackPool = (mType) => {
     const cat = FALLBACK_HOME_DATA[mType] || {};
-    const combined = [
-      ...(cat.top_rated || []),
-      ...(cat.recommended || []),
-      ...(cat.trending || []),
-      ...(cat.classic || []),
-    ];
+    const orderedSources =
+      normalizedSort === "trending" || normalizedSort === "newest"
+        ? [
+            ...(cat.trending || []),
+            ...(cat.recommended || []),
+            ...(cat.top_rated || []),
+            ...(cat.classic || []),
+          ]
+        : normalizedSort === "best"
+          ? [
+              ...(cat.top_rated || []),
+              ...(cat.recommended || []),
+              ...(cat.trending || []),
+              ...(cat.classic || []),
+            ]
+          : [
+              ...(cat.recommended || []),
+              ...(cat.top_rated || []),
+              ...(cat.trending || []),
+              ...(cat.classic || []),
+            ];
     const seen = new Set();
     const unique = [];
-    for (const it of combined) {
+    for (const it of orderedSources) {
       if (it && it.id && !seen.has(it.id)) {
         seen.add(it.id);
+        const parsedScore =
+          typeof it.score === "string"
+            ? parseFloat(it.score)
+            : typeof it.score === "number"
+              ? it.score
+              : null;
         unique.push({
           id: it.id,
           malId: it.malId || it.id,
           type: mType,
           title: it.title,
-          score: typeof it.score === "string" ? parseFloat(it.score) : it.score || 8.0,
-          episodes: it.metaCount || (mType === "anime" ? "24 Eps" : "Manga"),
-          views: it.views || "1.5m",
-          year: it.year || "2024",
-          genres: ["Action", "Adventure", "Drama"],
+          score: Number.isFinite(parsedScore) && parsedScore > 0 ? parsedScore : null,
+          episodes: it.metaCount || (mType === "anime" ? "TV" : "Manga"),
+          views: it.views || null,
+          year: it.year || null,
+          genres: Array.isArray(it.genres) ? it.genres : [],
           status: mType === "anime" ? "Finished Airing" : "Publishing",
-          format: mType === "anime" ? "TV" : "Manga",
+          format: it.format || (mType === "anime" ? "TV" : "Manga"),
           image: it.image,
         });
       }
@@ -4801,15 +5000,16 @@ export async function fetchExploreCatalog({
     );
   }
   if (!isFormatAll) {
-    filtered = filtered.filter(
-      (it) => String(it.format || "").toLowerCase() === formatKey
-    );
+    filtered = filtered.filter((it) => matchesSelectedFormat(it.format, format));
   }
 
-  if (sortBy === "rating") {
+  if (normalizedSort === "best") {
     filtered.sort((a, b) => (b.score || 0) - (a.score || 0));
-  } else if (sortBy === "newest") {
-    filtered.sort((a, b) => (b.id || 0) - (a.id || 0));
+  } else if (normalizedSort === "newest") {
+    filtered.sort((a, b) => {
+      const yearDiff = (Number(b.year) || 0) - (Number(a.year) || 0);
+      return yearDiff !== 0 ? yearDiff : (b.id || 0) - (a.id || 0);
+    });
   }
 
   const totalFallbackPages = Math.max(1, Math.ceil(filtered.length / limit));

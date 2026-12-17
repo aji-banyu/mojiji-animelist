@@ -30,6 +30,7 @@ jobs:
           NEXT_PUBLIC_APP_ENV: production
           NEXT_PUBLIC_USE_MOCK: "false"
           NEXT_PUBLIC_API_URL: https://mojiji.web.id
+          NEXT_PUBLIC_VAPID_PUBLIC_KEY: ${{ secrets.PROD_VAPID_PUBLIC_KEY }}
         run: |
           npm ci
           npm run build
@@ -83,7 +84,7 @@ jobs:
           host: ${{ secrets.HOST_VPS }}
           username: ${{ secrets.USERNAME_VPS }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
-          port: 20125
+          port: ${{ secrets.PORT_VPS || 21185 }}
           source: "infra/, frontend-build-prod/, database/"
           target: "/home/${{ secrets.USERNAME_VPS }}/mojiji-production"
 
@@ -98,8 +99,7 @@ jobs:
           host: ${{ secrets.HOST_VPS }}
           username: ${{ secrets.USERNAME_VPS }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
-          port: 20125
-          script_stop: true
+          port: ${{ secrets.PORT_VPS || 21185 }}
           script: |
             set -e
 
@@ -113,16 +113,21 @@ jobs:
             APP_ENV=production
             NODE_ENV=production
             DATABASE_URL="${{ secrets.PROD_DATABASE_URL }}"
-            REDIS_URL="${{ secrets.PROD_REDIS_URL || secrets.STAGING_REDIS_URL }}"
+            REDIS_URL="${{ secrets.PROD_REDIS_URL }}"
             REDIS_KEY_PREFIX=mojiji_prod:
             TENRAI_BASE_URL=https://api.tenrai.org/v1
-            JWT_SECRET="${{ secrets.PROD_JWT_SECRET || secrets.STAGING_JWT_SECRET }}"
-            INTERNAL_KEY="${{ secrets.PROD_INTERNAL_KEY || 'mojiji-internal-key-prod' }}"
+            JWT_SECRET="${{ secrets.PROD_JWT_SECRET }}"
+            INTERNAL_KEY="${{ secrets.PROD_INTERNAL_KEY }}"
             COOKIE_NAME=mj_session
             PORT_GATEWAY=5000
             PORT_USER=5001
             PORT_CATALOG=5002
             PORT_TRACKER=5003
+            PORT_INTERACTION=5004
+            PORT_NOTIFICATION=5005
+            VAPID_PUBLIC_KEY="${{ secrets.PROD_VAPID_PUBLIC_KEY }}"
+            VAPID_PRIVATE_KEY="${{ secrets.PROD_VAPID_PRIVATE_KEY }}"
+            VAPID_SUBJECT="${{ secrets.PROD_VAPID_SUBJECT || 'mailto:admin@mojiji.web.id' }}"
             ENVFILE
 
             chmod 600 .env
@@ -137,31 +142,41 @@ jobs:
             cp -f infra/caddy/Caddyfile /home/${{ secrets.USERNAME_VPS }}/mojiji-staging/infra/caddy/Caddyfile
 
             # 4. Pull image backend production terbaru dari GHCR
+            echo "Menyiapkan direktori konteks & jaringan Docker..."
+            mkdir -p services/api-gateway services/user-service services/catalog-service services/tracker-service services/interaction-service services/notification-service 2>/dev/null || true
+            docker network create compose_default 2>/dev/null || true
+
             echo "Mengunduh image kontainer backend produksi dari GHCR..."
-            docker compose --env-file .env -f infra/compose/docker-compose.prod.yml pull api-gateway user-service catalog-service tracker-service
+            docker compose --env-file .env -f infra/compose/docker-compose.prod.yml pull api-gateway user-service catalog-service tracker-service interaction-service notification-service
 
             # 5. Pre-migration backup & migrasi skema database production otomatis
             if [ -n "${{ secrets.PROD_DATABASE_URL }}" ]; then
               echo "Melakukan backup data production sebelum migrasi..."
               TIMESTAMP=$(date +%Y%m%d_%H%M%S)
-              docker run --rm -e DATABASE_URL="${{ secrets.PROD_DATABASE_URL }}" postgres:16-alpine pg_dump "$DATABASE_URL" > "backups/mojiji_prod_backup_${TIMESTAMP}.sql" 2>/dev/null || true
+              BACKUP_FILE="backups/mojiji_prod_backup_${TIMESTAMP}.sql"
+              docker run --rm --env-file .env postgres:17-alpine sh -c 'pg_dump "$DATABASE_URL"' > "$BACKUP_FILE"
+              if [ ! -s "$BACKUP_FILE" ]; then
+                echo "❌ Backup database production gagal atau file kosong ($BACKUP_FILE). Menghentikan deploy sebelum migrasi."
+                exit 1
+              fi
+              echo "✅ Backup tersimpan: $BACKUP_FILE ($(wc -c < "$BACKUP_FILE") bytes)"
 
               echo "Menjalankan migrasi database production (dbmate up)..."
-              docker compose --env-file .env -f infra/compose/docker-compose.prod.yml run --rm -e DATABASE_URL="${{ secrets.PROD_DATABASE_URL }}" migrate --migrations-dir /db/migrations up
+              docker compose --env-file .env -f infra/compose/docker-compose.prod.yml run --rm -e DATABASE_URL="${{ secrets.PROD_DATABASE_URL }}" migrate --migrations-dir /db/migrations --no-dump-schema up
             else
               echo "⚠️ Peringatan: PROD_DATABASE_URL belum terisi di GitHub Secrets. Melewati tahap migrasi database (menunggu tiket MJ-101 Ryan)."
             fi
 
             # 6. Menjalankan kontainer microservices produksi (Project: mojiji-prod)
-            echo "Menjalankan kontainer microservices produksi (port 5000-5003)..."
-            docker compose -p mojiji-prod --env-file .env -f infra/compose/docker-compose.prod.yml up -d --remove-orphans api-gateway user-service catalog-service tracker-service
+            echo "Menjalankan kontainer microservices produksi (port 5000-5005)..."
+            docker compose -p mojiji-prod --env-file .env -f infra/compose/docker-compose.prod.yml up -d --remove-orphans api-gateway user-service catalog-service tracker-service interaction-service notification-service
 
             # 7. Memuat ulang konfigurasi Caddy secara dinamis & andal (Auto-Detect)
             echo "Menyegarkan Caddy Reverse Proxy untuk domain mojiji.web.id..."
             CADDY_CONTAINER=$(docker ps --filter "name=caddy" --format "{{.Names}}" | head -n 1)
             if [ -n "$CADDY_CONTAINER" ]; then
               echo "Mendeteksi kontainer Caddy: $CADDY_CONTAINER"
-              docker restart "$CADDY_CONTAINER"
+              docker exec "$CADDY_CONTAINER" caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile 2>/dev/null || docker restart "$CADDY_CONTAINER"
             else
               echo "⚠️ Peringatan: Kontainer Caddy tidak ditemukan untuk di-restart."
             fi

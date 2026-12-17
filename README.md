@@ -35,7 +35,7 @@
 
 Mojiji AnimeList adalah aplikasi web full-stack modern yang dibangun untuk memenuhi standar rekayasa perangkat lunak pada mata kuliah Pemrograman Web Framework. Proyek ini mengimplementasikan pola arsitektur **microservices terdistribusi** yang berjalan di atas infrastruktur awan berbasis biaya nol (*zero-cost cloud infrastructure*).
 
-Sistem ini memisahkan secara tegas tanggung jawab antarmuka pengguna, gerbang routing (*API gateway*), dan layanan mikro domain bisnis. Dengan menerapkan optimasi runtime Node.js dan kompilasi statis Next.js, seluruh ekosistem aplikasi dapat beroperasi secara simultan di atas server VPS Xeon Shared berkapasitas 2 GB RAM dan 20 GB NVMe dengan tingkat stabilitas tinggi dan konsumsi memori fisik kontainer di bawah 100 MB.
+Sistem ini memisahkan secara tegas tanggung jawab antarmuka pengguna, gerbang routing (*API gateway*), dan 6 layanan mikro domain bisnis. Dengan menerapkan optimasi runtime Node.js (`mem_limit: 96m`, heap limit `64 MB`) dan kompilasi statis Next.js, seluruh ekosistem aplikasi dapat beroperasi secara simultan di atas server VPS Xeon Shared berkapasitas 2 GB RAM dan 20 GB NVMe dengan stabilitas tinggi (total konsumsi aktual 6 service Staging + Caddy sekitar **125 MiB**, dan total 11 kontainer Staging + Production bersamaan sekitar **246.6 MiB**).
 
 *Pernyataan Kepatuhan Konten:* Mojiji berfokus sepenuhnya pada fungsi manajemen katalog, pencatatan progres daftar pantau (*watchlist tracker*), dan interaksi personal penggemar. Platform ini **tidak menyediakan fasilitas penayangan video streaming maupun pembacaan manga secara ilegal**, melainkan memanfaatkan metadata legal dari Tenrai API v1.
 
@@ -45,9 +45,9 @@ Sistem ini memisahkan secara tegas tanggung jawab antarmuka pengguna, gerbang ro
 
 | Lingkungan | Status Operasional | Tautan URL Publik | Tahap Milestone |
 | :--- | :--- | :--- | :--- |
-| **Staging** | **Online (Always-On)** | [staging.mojiji.web.id](https://staging.mojiji.web.id) | Sprint 1 Increment 1 (Stabilisasi & Uji Regresi) |
-| **Production** | **Siap Diluncurkan** | [mojiji.web.id](https://mojiji.web.id) | Target Evaluasi Milestone UTS (Minggu 8) |
-| **Dokumentasi** | **Docusaurus-Ready** | Direktori `docs/` | Navigasi Terstruktur (Posisi 1 s.d. 9) & Diagram Mermaid |
+| **Staging** | **Online (Always-On)** | [staging.mojiji.web.id](https://staging.mojiji.web.id) | Sprint 2 Release Candidate (`v1.1.0-rc1` — MJ-163) |
+| **Production** | **Live (MVP `v1.0.0-mvp`)** | [mojiji.web.id](https://mojiji.web.id) | Rilis Publik Sprint 1 (Bersiap menuju rilis Sprint 2 `v1.1.0`) |
+| **Dokumentasi** | **Docusaurus-Ready** | Direktori `docs/` | Navigasi Terstruktur (Posisi 1 s.d. 12) & Diagram Mermaid |
 
 ---
 
@@ -68,12 +68,16 @@ flowchart TD
             APIGateway -->|Routing Auth & Profil| UserService["User Service (Port 4001)"]
             APIGateway -->|Routing Katalog & Detail| CatalogService["Catalog Service (Port 4002)"]
             APIGateway -->|Routing Watchlist| TrackerService["Tracker Service (Port 4003)"]
+            APIGateway -->|Routing Interaksi & Komentar| InteractionService["Interaction Service (Port 4004)"]
+            APIGateway -->|Routing Notifikasi & Pengingat| NotificationService["Notification Service (Port 4005)"]
         end
     end
 
     subgraph CloudFreeTier["Layanan Cloud Eksternal (Zero-Cost Infrastructure)"]
         UserService -->|PostgreSQL Schema: user_service| Supabase[(Supabase DB)]
         TrackerService -->|PostgreSQL Schema: tracker_service| Supabase
+        InteractionService -->|PostgreSQL Schema: interaction_service| Supabase
+        NotificationService -->|PostgreSQL Schema: notification_service| Supabase
         CatalogService -->|Cache Pencarian & Detail| Upstash[(Upstash Redis)]
         CatalogService -->|Fetch Data Anime/Manga| TenraiAPI[Tenrai API v1]
     end
@@ -85,20 +89,24 @@ flowchart TD
 
 ---
 
-## Fitur Utama MVP (Increment 1)
+## Fitur Utama (Increment 1 MVP & Increment 2 Sprint 2 RC)
 
-1. **Autentikasi & Manajemen Sesi Pengguna:**
+1. **Autentikasi & Manajemen Sesi Pengguna (`US-007`, `US-002`):**
    * Registrasi akun pengguna dengan enkripsi sandi hash bcrypt.
    * Login aman dengan sesi berbasis cookie `HttpOnly`, `SameSite=Lax`, dan `Secure`.
-   * Pengecekan sesi terpusat di API Gateway dan penerusan identitas via header internal `x-user-id` dan `x-username`.
-2. **Katalog Anime & Manga Terpadu:**
+   * Pengecekan sesi terpusat di API Gateway dan penerusan identitas via header internal `x-user-id`, `x-user-name`, dan `x-internal-key`.
+2. **Katalog Anime & Manga Terpadu (`US-001`, `US-008`):**
    * Pencarian judul anime dan manga secara instan dengan debounce jeda ketik (*typing debounce*).
    * Halaman detail lengkap memuat sinopsis, genre, episode/bab, studio, dan rating skor.
    * Lapisan caching cepat menggunakan Upstash Redis untuk mereduksi latensi dan melindungi kuota API pihak ketiga.
-3. **Pelacak Daftar Pantau (Tracker Watchlist):**
-   * Penambahan judul ke daftar pantau pengguna dengan status: *Watching / Reading*, *Completed*, *On Hold*, *Dropped*, dan *Plan to Watch*.
+3. **Pelacak Daftar Pantau / Tracker Watchlist (`US-003`, `US-004`, `US-009`):**
+   * Penambahan judul ke daftar pantau pengguna dengan status kanonik: `plan`, `watching`, `reading`, `completed`, `on_hold`, dan `dropped`.
    * Pembaruan progres episode/bab secara bertahap (*incremental counter*).
    * Pengelolaan dan penghapusan item daftar pantau dengan verifikasi hak kepemilikan data.
+4. **Fitur Lanjutan Sprint 2 (`v1.1.0-rc1` — `US-005`, `US-010`, `US-011`, `US-006`):**
+   * **Komentar Judul:** Membaca komentar publik berpaginasi, menulis komentar dengan pembatasan anti-spam, serta menghapus komentar milik sendiri melalui `interaction-service`.
+   * **Halaman Profil & Mode Tema:** Profil akun pengguna (`GET /api/users/me`) beserta ringkasan koleksi dan toggle tema terang/gelap persisten.
+   * **Pengingat Manual & Web Push:** Penjadwalan pengingat judul, langganan Service Worker (`/sw.js`), pasangan kunci VAPID terisolasi, dan pengiriman notifikasi terjadwal melalui `notification-service`.
 
 ---
 
@@ -120,7 +128,7 @@ flowchart TD
 | **Database Migrations** | [Dbmate](https://github.com/amacneil/dbmate) | 2.x | Manajemen migrasi DDL skema database yang independen dari ORM. |
 | **Kontainerisasi** | [Docker](https://docs.docker.com/) | 27.x | Isolasi lingkungan pengembangan lokal dan server produksi. |
 | **Otomatisasi CI/CD** | [GitHub Actions](https://docs.github.com/en/actions) | Cloud | Pipeline pengujian unit, linter, Newman API test, dan deploy otomatis. |
-| **Sistem Operasi Server** | [Ubuntu Server](https://ubuntu.com/server/docs) | 24.04 LTS | Host VPS Xeon Shared (2 vCPU, 2 GB RAM, 2 GB Swap, 20 GB NVMe, SSH NAT Port 20125). |
+| **Sistem Operasi Server** | [Ubuntu Server](https://ubuntu.com/server/docs) | 24.04 LTS | Host VPS Xeon Shared (2 vCPU, 2 GB RAM, 2 GB Swap, 20 GB NVMe, SSH NAT Port 21185). |
 
 ---
 
@@ -134,7 +142,9 @@ mojiji-animelist/
 │   ├── api-gateway/             # Resepsionis, verifikasi cookie, & routing
 │   ├── user-service/            # Registrasi, autentikasi, & profil user
 │   ├── catalog-service/         # Integrasi Tenrai API & Upstash cache
-│   └── tracker-service/         # Logika bisnis pelacakan watchlist
+│   ├── tracker-service/         # Logika bisnis pelacakan watchlist
+│   ├── interaction-service/     # Fitur komentar & interaksi pengguna
+│   └── notification-service/    # Notifikasi & pengingat jadwal rilis
 ├── database/                    # Berkas DDL Dbmate & migrasi skema
 │   └── migrations/
 ├── infra/                       # Konfigurasi infrastruktur peladen
@@ -188,6 +198,8 @@ mojiji-animelist/
    * **User Service:** `http://localhost:4001/health`
    * **Catalog Service:** `http://localhost:4002/health`
    * **Tracker Service:** `http://localhost:4003/health`
+   * **Interaction Service:** `http://localhost:4004/health`
+   * **Notification Service:** `http://localhost:4005/health`
 
 5. **Menghentikan Layanan:**
    Untuk menghentikan kontainer tanpa menghapus data database lokal:
@@ -201,7 +213,7 @@ mojiji-animelist/
 
 Infrastruktur Mojiji dirancang dengan kepatuhan terhadap prinsip rekayasa sistem yang andal:
 * **Zero-Build on VPS:** Peladen VPS dilarang keras menjalankan kompilasi berat seperti `docker build` atau `npm run build`. Seluruh proses build diselesaikan oleh runner GitHub Actions di cloud, dan VPS hanya bertindak sebagai runtime penarik image matang dari GitHub Container Registry (GHCR).
-* **Alokasi Memori Efisien:** Setiap kontainer backend dibatasi `mem_limit: 96m` pada level cgroup Docker dan batas heap V8 `NODE_OPTIONS="--max-old-space-size=64"`. Berdasarkan pengukuran empiris live di VPS, total konsumsi seluruh kontainer hanya menyentuh **~91.6 MB** dari kapasitas 2 GB RAM fisik.
+* **Alokasi Memori Efisien:** Setiap kontainer backend dibatasi `mem_limit: 96m` pada level cgroup Docker dan batas heap V8 `NODE_OPTIONS="--max-old-space-size=64"`. Berdasarkan pengukuran empiris live di VPS (Sprint 2), total konsumsi **6 microservices Staging + Caddy** hanya menyentuh **~125 MiB** (dan **~246.6 MiB** saat Staging + Production berjalan bersamaan dari kapasitas 2 GB RAM fisik).
 * **Zero Data Loss Rollback:** Skrip rollback (`deploy.sh` dan `rollback.sh`) dirancang untuk tidak pernah menjalankan pembatalan migrasi `dbmate down` secara otomatis guna mencegah hilangnya data pengguna. Seluruh perubahan skema DDL wajib bersifat kompatibel maju (*backward-compatible*).
 
 ---
@@ -215,11 +227,14 @@ Seluruh berkas dokumentasi di folder `docs/` telah dipasangi metadata frontmatte
   * [Panduan Docker Dev Lokal & Konvensi Peran Tim](docs/deployment/panduan-docker-tim.md) (Posisi 2 - MJ-051)
   * [Setup, Hardening & Keamanan Peladen VPS](docs/deployment/setup-vps.md) (Posisi 3 - MJ-053)
   * [Konfigurasi Domain, Caddy & HTTPS Otomatis](docs/deployment/domain-https.md) (Posisi 4 - MJ-054)
-  * [Laporan Pengukuran RAM Empiris & Mode Always-On](docs/deployment/ram.md) (Posisi 5 - MJ-089)
+  * [Laporan Pengukuran RAM Empiris & Mode Always-On](docs/deployment/ram.md) (Posisi 5 - MJ-089, MJ-127, MJ-144)
   * [Panduan Deployment CI/CD Zero-Build & SOP Server](docs/deployment/deployment.md) (Posisi 6 - MJ-090)
   * [Inventaris Batasan Free Hosting & Mitigasi Risiko](docs/deployment/batas-hosting.md) (Posisi 7 - MJ-090 & MJ-164)
   * [Panduan Skrip Operasional & Auto-Rollback](docs/deployment/operasional-skrip-rollback.md) (Posisi 8 - MJ-091)
   * [Handoff Konfigurasi Produksi Backend](docs/deployment/konfigurasi-produksi.md) (Posisi 9 - MJ-099)
+  * [Manajemen Secret & Kunci VAPID Web Push](docs/deployment/secrets.md) (Posisi 10 - MJ-071 & MJ-145)
+  * [Laporan Audit Keamanan Konfigurasi & Dependensi](docs/deployment/audit-keamanan.md) (Posisi 11 - MJ-162)
+  * [Catatan Rilis & Release Candidate](docs/deployment/release-notes.md) (Posisi 12 - MJ-107 & MJ-163)
 * **API & Arsitektur:**
   * [Kontrak API Final MVP](docs/api/api-contract-mvp.md)
   * [Ringkasan Arsitektur Sistem](docs/architecture/ringkasan-arsitektur.md)

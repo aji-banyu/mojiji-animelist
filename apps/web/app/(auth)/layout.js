@@ -6,7 +6,7 @@ import { PosterCollage } from "@/components/auth/poster-collage";
 // Layout ini tidak dimuat ulang saat pindah Masuk <-> Daftar, jadi penanda tab bisa bergeser halus.
 export default function AuthLayout({ children }) {
   return (
-    <main className="grid min-h-dvh md:grid-cols-2 bg-bg text-text selection:bg-accent/30 selection:text-text font-sans">
+    <div className="grid min-h-dvh md:grid-cols-2 bg-bg text-text selection:bg-accent/30 selection:text-text font-sans">
       <aside className="relative hidden overflow-hidden border-r border-border bg-bg md:block select-none">
         <PosterCollage />
 
@@ -18,7 +18,7 @@ export default function AuthLayout({ children }) {
 
         {/* Logo Mojiji di pojok kiri atas (polos, terlindungi vignette gelap) */}
         <Link
-          href="/home/"
+          href="/"
           className="absolute left-12 top-10 z-20 flex items-center gap-3 transition-opacity hover:opacity-90"
         >
           <Image
@@ -40,24 +40,24 @@ export default function AuthLayout({ children }) {
             Lupa kemarin nonton sampai mana?
           </h2>
           <p className="mt-3 text-base text-text-2 drop-shadow">
-            Catat di Mojiji. Tinggal klik, langsung beres!
+            Catat di Mojiji. Simpan progres dalam satu klik.
           </p>
         </div>
       </aside>
 
-      <section className="flex flex-col items-center justify-start pt-10 sm:pt-14 md:pt-16 lg:pt-20 px-5 pb-12 min-h-dvh overflow-y-auto bg-bg">
+      <section className="flex flex-col items-center justify-start pt-7 pb-10 sm:pt-14 sm:pb-12 md:pt-16 lg:pt-20 px-4 sm:px-6 min-h-dvh overflow-y-auto bg-bg">
         <div className="w-full max-w-sm">
           {/* Logo Mojiji khusus mobile / small screen */}
           <Link
-            href="/home/"
-            className="mb-8 flex items-center justify-center sm:justify-start gap-3 font-heading text-2xl font-black tracking-tight text-text md:hidden hover:opacity-90 transition-opacity"
+            href="/"
+            className="mb-5 sm:mb-8 flex items-center justify-center sm:justify-start gap-2.5 sm:gap-3 font-heading text-xl sm:text-2xl font-black tracking-tight text-text md:hidden hover:opacity-90 transition-opacity"
           >
             <Image
               src="/images/logo_mojiji.png"
               alt="Logo Mojiji"
               width={36}
               height={26}
-              className="h-7 w-auto drop-shadow-md"
+              className="h-6 sm:h-7 w-auto drop-shadow-md"
               priority
             />
             <span>Mojiji</span>
@@ -66,6 +66,6 @@ export default function AuthLayout({ children }) {
           {children}
         </div>
       </section>
-    </main>
+    </div>
   );
 }

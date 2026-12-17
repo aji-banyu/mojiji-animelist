@@ -64,6 +64,7 @@ function requireAuth(req, res, next) {
       error: {
         code: "UNAUTHORIZED",
         message: "Sesi tidak ditemukan atau telah berakhir. Silakan login kembali.",
+        details: [],
       },
     });
   }

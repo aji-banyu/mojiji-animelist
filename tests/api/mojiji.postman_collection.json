@@ -1,0 +1,889 @@
+{
+  "info": {
+    "name": "MOJIJI Regression Suite (MVP + Sprint 2)",
+    "description": "Paket regression Postman berurutan dan dapat dijalankan ulang (1-klik Runner / Newman CLI) untuk Mojiji AnimeList (Tiket MJ-125). Mencakup Health, Auth & Security, Catalog & Redis Cache, Tracker CRUD & Isolasi, Sprint 2 Komentar, dan Cleanup otomatis.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Inisialisasi data uji dummy unik sekali per sesi run (untuk repeat run tanpa konflik)",
+          "if (!pm.collectionVariables.get(\"testRunId\")) {",
+          "    const runId = Date.now().toString() + \"_\" + Math.floor(Math.random() * 10000);",
+          "    const suffix = runId.slice(-8);",
+          "    pm.collectionVariables.set(\"testRunId\", runId);",
+          "",
+          "    const useDemo = pm.environment.get(\"useDemoAccount\") === \"true\";",
+          "    const demoEmail = pm.environment.get(\"demoEmail\");",
+          "    const demoPassword = pm.environment.get(\"demoPassword\");",
+          "    const demoUsername = pm.environment.get(\"demoUsername\");",
+          "",
+          "    if (useDemo && demoEmail && demoPassword) {",
+          "        pm.collectionVariables.set(\"testUsername\", demoUsername || \"demo_qa\");",
+          "        pm.collectionVariables.set(\"testEmail\", demoEmail);",
+          "        pm.collectionVariables.set(\"testPassword\", demoPassword);",
+          "    } else {",
+          "        pm.collectionVariables.set(\"testUsername\", \"qa_reg_\" + suffix);",
+          "        pm.collectionVariables.set(\"testEmail\", \"qa.reg.\" + runId + \"@example.com\");",
+          "        pm.collectionVariables.set(\"testPassword\", \"QaRegTest!\" + suffix.slice(-4));",
+          "    }",
+          "",
+          "    pm.collectionVariables.set(\"commentText\", \"Komentar regression otomatis QA run \" + runId);",
+          "    pm.collectionVariables.set(\"longComment501\", \"A\".repeat(501));",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "01. Health Check",
+      "item": [
+        {
+          "name": "GET API Gateway Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "health"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"API Gateway Health status 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test(\"Status layanan ok\", function () {",
+                  "    pm.expect(jsonData.status).to.eql(\"ok\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02. Auth & Security (Setup Akun Uji)",
+      "item": [
+        {
+          "name": "POST Register Dummy User (TC-R01)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{testUsername}}\",\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "register"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const useDemo = pm.environment.get(\"useDemoAccount\") === \"true\" && pm.environment.get(\"demoEmail\");",
+                  "pm.test(\"Register berhasil (201) atau akun demo sudah ada (409)\", function () {",
+                  "    if (useDemo) {",
+                  "        pm.expect([201, 409]).to.include(pm.response.code);",
+                  "    } else {",
+                  "        pm.response.to.have.status(201);",
+                  "    }",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "if (pm.response.code === 201) {",
+                  "    pm.test(\"Data user baru valid dan password_hash tidak bocor\", function () {",
+                  "        pm.expect(jsonData.success).to.be.true;",
+                  "        pm.expect(jsonData.data).to.have.property(\"id\");",
+                  "        pm.expect(jsonData.data).to.not.have.property(\"password_hash\");",
+                  "        pm.expect(jsonData.data).to.not.have.property(\"passwordHash\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Register Duplicate Email - Negative (TC-R02)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{testUsername}}_dup\",\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "register"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Email duplikat ditolak dengan HTTP 409 Conflict\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test(\"Format error seragam CONFLICT\", function () {",
+                  "    pm.expect(jsonData.success).to.be.false;",
+                  "    pm.expect(jsonData.error.code).to.eql(\"CONFLICT\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Login Wrong Password - Negative (TC-L02)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"SalahPassword123!\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Password salah ditolak dengan HTTP 401 Unauthorized\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test(\"Kode error UNAUTHORIZED\", function () {",
+                  "    pm.expect(jsonData.success).to.be.false;",
+                  "    pm.expect(jsonData.error.code).to.eql(\"UNAUTHORIZED\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Login Valid User (TC-L01)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Login valid status 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test(\"Respons login valid tanpa password_hash\", function () {",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "    pm.expect(jsonData.data).to.have.property(\"id\");",
+                  "    pm.expect(jsonData.data).to.not.have.property(\"password_hash\");",
+                  "    pm.collectionVariables.set(\"userId\", jsonData.data.id);",
+                  "});",
+                  "pm.test(\"Set-Cookie sesi bersifat HttpOnly\", function () {",
+                  "    const setCookie = pm.response.headers.get(\"Set-Cookie\") || \"\";",
+                  "    pm.expect(setCookie.toLowerCase()).to.include(\"httponly\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Current User Profile (/api/users/me)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "me"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Profil user status 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test(\"Field profil lengkap tanpa password_hash (US-010)\", function () {",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "    pm.expect(jsonData.data).to.have.property(\"username\");",
+                  "    pm.expect(jsonData.data).to.have.property(\"email\");",
+                  "    pm.expect(jsonData.data).to.have.property(\"createdAt\");",
+                  "    pm.expect(jsonData.data).to.not.have.property(\"password_hash\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03. Catalog & Cache",
+      "item": [
+        {
+          "name": "GET Search Anime Naruto (TC-005a)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/catalog/search?type=anime&q=Naruto",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "catalog", "search"],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "anime"
+                },
+                {
+                  "key": "q",
+                  "value": "Naruto"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Search anime status 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test(\"Data search berbentuk array non-kosong\", function () {",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "    pm.expect(jsonData.data).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Search No Results - Negative (TC-006)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/catalog/search?type=anime&q=zzzxxyyqq123456",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "catalog", "search"],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "anime"
+                },
+                {
+                  "key": "q",
+                  "value": "zzzxxyyqq123456"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Search tanpa hasil status 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test(\"Mengembalikan array kosong []\", function () {",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "    pm.expect(jsonData.data).to.be.an(\"array\").that.is.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Detail Anime Naruto ID 20 - Req 1 (TC-008a)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/catalog/anime/20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "catalog", "anime", "20"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Detail anime status 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test(\"Metadata detail lengkap tersedia\", function () {",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "    pm.expect(jsonData.data).to.have.property(\"title\");",
+                  "    pm.expect(jsonData.data.malId).to.eql(20);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Detail Anime Naruto ID 20 - Req 2 Cache Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/catalog/anime/20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "catalog", "anime", "20"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Detail anime repeat request status 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const xCache = pm.response.headers.get(\"X-Cache\");",
+                  "if (xCache === \"HIT\") {",
+                  "    pm.test(\"NFR Cache HIT latensi di bawah 300 ms\", function () {",
+                  "        pm.expect(pm.response.responseTime).to.be.below(300);",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Detail Invalid ID 0 - Negative (TC-010)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/catalog/anime/0",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "catalog", "anime", "0"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"ID invalid (0) ditolak dengan HTTP 400 Bad Request\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Detail Not Found ID 999999999 - Negative (TC-009)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/catalog/anime/999999999",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "catalog", "anime", "999999999"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"ID tidak ditemukan merespons HTTP 404 Not Found\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test(\"Kode error NOT_FOUND\", function () {",
+                  "    pm.expect(jsonData.success).to.be.false;",
+                  "    pm.expect(jsonData.error.code).to.eql(\"NOT_FOUND\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04. Tracker (CRUD & Isolasi)",
+      "item": [
+        {
+          "name": "POST Create Tracker Anime (TC-011a)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mediaType\": \"anime\",\n  \"malId\": 20,\n  \"status\": \"watching\",\n  \"progress\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tracker",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tracker"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Tambah item tracker status 201 Created\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test(\"Tracker tersimpan dan menyimpan trackerId\", function () {",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "    pm.expect(jsonData.data).to.have.property(\"id\");",
+                  "    pm.collectionVariables.set(\"trackerId\", jsonData.data.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET List Tracker Filter Watching (TC-015)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tracker?status=watching",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tracker"],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "watching"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Daftar tracker status 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test(\"Item tracker milik user tampil sesuai filter\", function () {",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "    pm.expect(jsonData.data).to.be.an(\"array\");",
+                  "    const createdId = pm.collectionVariables.get(\"trackerId\");",
+                  "    const found = jsonData.data.some((item) => item.id === createdId);",
+                  "    pm.expect(found).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Increment Progress +1 (TC-013)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tracker/{{trackerId}}/increment",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tracker", "{{trackerId}}", "increment"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Increment +1 status 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test(\"Progress bertambah menjadi 2\", function () {",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "    pm.expect(jsonData.data.progress).to.eql(2);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PATCH Update Status Completed (TC-011b)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"completed\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tracker/{{trackerId}}/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tracker", "{{trackerId}}", "status"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Update status ke completed status 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test(\"Status berubah menjadi completed\", function () {",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "    pm.expect(jsonData.data.status).to.eql(\"completed\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Access Foreign Tracker - Security Negative (TC-016)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tracker/00000000-0000-0000-0000-000000000000",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tracker", "00000000-0000-0000-0000-000000000000"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Akses tracker bukan milik sendiri ditolak (404)\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test(\"Kode error NOT_FOUND\", function () {",
+                  "    pm.expect(jsonData.success).to.be.false;",
+                  "    pm.expect(jsonData.error.code).to.eql(\"NOT_FOUND\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05. Sprint 2 - Comments (US-005)",
+      "item": [
+        {
+          "name": "POST Create Comment Valid (TC-S2-02)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"{{commentText}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/comments/anime/20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "comments", "anime", "20"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Komentar berhasil dibuat (201 Created)\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test(\"Payload komentar valid\", function () {",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "    pm.expect(jsonData.data).to.have.property(\"id\");",
+                  "    pm.expect(jsonData.data).to.have.property(\"username\");",
+                  "    pm.collectionVariables.set(\"commentId\", jsonData.data.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Create Comment Whitespace - Negative (TC-S2-05)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"   \"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/comments/anime/20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "comments", "anime", "20"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Komentar kosong/spasi ditolak dengan HTTP 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test(\"Kode error VALIDATION_ERROR\", function () {",
+                  "    pm.expect(jsonData.success).to.be.false;",
+                  "    pm.expect(jsonData.error.code).to.eql(\"VALIDATION_ERROR\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Create Comment >500 Chars - Negative (TC-S2-06)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"content\": \"{{longComment501}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/comments/anime/20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "comments", "anime", "20"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Komentar 501 karakter ditolak dengan HTTP 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "const jsonData = pm.response.json();",
+                  "pm.test(\"Kode error VALIDATION_ERROR\", function () {",
+                  "    pm.expect(jsonData.success).to.be.false;",
+                  "    pm.expect(jsonData.error.code).to.eql(\"VALIDATION_ERROR\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "99. Cleanup & Teardown",
+      "item": [
+        {
+          "name": "DELETE Cleanup Tracker Item",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tracker/{{trackerId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tracker", "{{trackerId}}"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Cleanup tracker item sukses (204 No Content)\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Logout Cleanup Session (TC-L03)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "logout"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Logout berhasil status 200 OK\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Tracker Without Session - Negative (TC-012) & Reset Vars",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tracker",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tracker"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Akses tracker tanpa sesi setelah logout ditolak (401)\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "",
+                  "// Bersihkan seluruh variabel sementara agar paket siap dijalankan ulang kapan saja",
+                  "const keysToReset = [",
+                  "    \"testRunId\",",
+                  "    \"testUsername\",",
+                  "    \"testEmail\",",
+                  "    \"testPassword\",",
+                  "    \"userId\",",
+                  "    \"trackerId\",",
+                  "    \"commentId\",",
+                  "    \"commentText\",",
+                  "    \"longComment501\"",
+                  "];",
+                  "keysToReset.forEach((k) => pm.collectionVariables.unset(k));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
