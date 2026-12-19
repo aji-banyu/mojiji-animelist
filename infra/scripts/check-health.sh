@@ -8,6 +8,7 @@ set -u
 TARGET_ENV="${1:-all}"
 TIMEOUT_SEC="${HEALTH_TIMEOUT_SEC:-10}"
 ALLOW_STAGING_DOWN="${ALLOW_STAGING_DOWN:-false}"
+CHECK_LOCAL_HOST="${CHECK_LOCAL_HOST:-true}"
 
 PROD_URL="${PROD_URL:-https://mojiji.web.id}"
 STAGING_URL="${STAGING_URL:-https://staging.mojiji.web.id}"
@@ -83,39 +84,41 @@ if [ "$TARGET_ENV" = "all" ] || [ "$TARGET_ENV" = "staging" ]; then
 fi
 
 # Pemeriksaan metrik lokal host bila skrip dijalankan langsung di VPS
-if command -v free >/dev/null 2>&1; then
-  echo ""
-  echo "--- Pemeriksaan Memori & Disk Host ---"
-  free -m
-  MEM_TOTAL=$(free -m | awk '/^Mem:/ {print $2}')
-  MEM_USED=$(free -m | awk '/^Mem:/ {print $3}')
-  if [ -n "$MEM_TOTAL" ] && [ "$MEM_TOTAL" -gt 0 ]; then
-    MEM_PCT=$((MEM_USED * 100 / MEM_TOTAL))
-    echo "Utilisasi RAM Host: ${MEM_USED} MB / ${MEM_TOTAL} MB (${MEM_PCT}%)"
-    if [ "$MEM_PCT" -ge 75 ]; then
-      echo "[WARN] Penggunaan RAM host melewati ambang 75% PRD! Pertimbangkan Mode B (staging-down.sh)."
+if [ "$CHECK_LOCAL_HOST" = "true" ]; then
+  if command -v free >/dev/null 2>&1; then
+    echo ""
+    echo "--- Pemeriksaan Memori & Disk Host ---"
+    free -m
+    MEM_TOTAL=$(free -m | awk '/^Mem:/ {print $2}')
+    MEM_USED=$(free -m | awk '/^Mem:/ {print $3}')
+    if [ -n "$MEM_TOTAL" ] && [ "$MEM_TOTAL" -gt 0 ]; then
+      MEM_PCT=$((MEM_USED * 100 / MEM_TOTAL))
+      echo "Utilisasi RAM Host: ${MEM_USED} MB / ${MEM_TOTAL} MB (${MEM_PCT}%)"
+      if [ "$MEM_PCT" -ge 75 ]; then
+        echo "[WARN] Penggunaan RAM host melewati ambang 75% PRD! Pertimbangkan Mode B (staging-down.sh)."
+        WARN_COUNT=$((WARN_COUNT + 1))
+      fi
+    fi
+  fi
+
+  if command -v df >/dev/null 2>&1; then
+    df -h /
+    DISK_PCT=$(df -P / | awk 'NR==2 {gsub("%",""); print $5}')
+    if [ -n "$DISK_PCT" ] && [ "$DISK_PCT" -ge 75 ]; then
+      echo "[WARN] Penggunaan disk root mencapai ${DISK_PCT}% (>= 75%). Jalankan 'docker image prune -f'."
       WARN_COUNT=$((WARN_COUNT + 1))
     fi
   fi
-fi
 
-if command -v df >/dev/null 2>&1; then
-  df -h /
-  DISK_PCT=$(df -P / | awk 'NR==2 {gsub("%",""); print $5}')
-  if [ -n "$DISK_PCT" ] && [ "$DISK_PCT" -ge 75 ]; then
-    echo "[WARN] Penggunaan disk root mencapai ${DISK_PCT}% (>= 75%). Jalankan 'docker image prune -f'."
-    WARN_COUNT=$((WARN_COUNT + 1))
-  fi
-fi
-
-if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
-  echo ""
-  echo "--- Status Kontainer Docker (mojiji_*) ---"
-  docker ps -a --filter "name=mojiji_" --format "table {{.Names}}\t{{.Status}}"
-  UNHEALTHY=$(docker ps --filter "name=mojiji_" --filter "health=unhealthy" --format "{{.Names}}" || true)
-  if [ -n "$UNHEALTHY" ]; then
-    echo "[FAIL] Kontainer berstatus unhealthy: $UNHEALTHY"
-    FAIL_COUNT=$((FAIL_COUNT + 1))
+  if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+    echo ""
+    echo "--- Status Kontainer Docker (mojiji_*) ---"
+    docker ps -a --filter "name=mojiji_" --format "table {{.Names}}\t{{.Status}}"
+    UNHEALTHY=$(docker ps --filter "name=mojiji_" --filter "health=unhealthy" --format "{{.Names}}" || true)
+    if [ -n "$UNHEALTHY" ]; then
+      echo "[FAIL] Kontainer berstatus unhealthy: $UNHEALTHY"
+      FAIL_COUNT=$((FAIL_COUNT + 1))
+    fi
   fi
 fi
 

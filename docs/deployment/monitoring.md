@@ -106,4 +106,17 @@ Jika workflow `Health Monitor` gagal atau ditemukan kontainer tidak sehat:
    ```
 
 ---
+
+## 5. Bukti Verifikasi Live Awal (`2026-12-19 19:09:41 UTC`)
+
+Pengujian eksekusi pertama workflow **`Health Monitor (Scheduled & Manual)`** menghasilkan status **`HEALTHY`** (`0` kegagalan, `0` peringatan):
+
+| Lingkungan | Endpoint & Probe Diuji | Hasil Aktual |
+| :--- | :--- | :---: |
+| **Production (`https://mojiji.web.id`)** | `/api/health`, `/api/auth/health`, `/api/catalog/health`, `/api/comments/health`, `/api/notifications/health`, DB Read Probe (`/api/interaction/comments`) | **6 / 6 HTTP 200** |
+| **Staging (`https://staging.mojiji.web.id`)** | `/api/health`, `/api/auth/health`, `/api/catalog/health`, `/api/comments/health`, `/api/notifications/health`, DB Read Probe (`/api/interaction/comments`) | **6 / 6 HTTP 200** |
+
+*(Catatan: Pengecekan HTTP pada runner GitHub Actions dijalankan dengan `CHECK_LOCAL_HOST=false` agar laporan HTTP tidak bercampur dengan spesifikasi RAM runner GitHub, sementara metrik RAM/Disk/Docker VPS yang asli dipantau pada job `vps-resource-and-recovery` via SSH.)*
+
+---
 *Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-181** (Minggu 12).*
