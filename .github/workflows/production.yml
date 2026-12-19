@@ -6,9 +6,14 @@ on:
       - main
   workflow_dispatch:
 
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
+  IMAGE_TAG: prod-${{ github.sha }}
 
 jobs:
   build-frontend:
@@ -59,10 +64,14 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and Push Backend Images
+        env:
+          TAG: ${{ env.IMAGE_TAG }}
         run: |
           touch .env
           docker compose -f infra/compose/docker-compose.prod.yml build
           docker compose -f infra/compose/docker-compose.prod.yml push
+          TAG=latest docker compose -f infra/compose/docker-compose.prod.yml build
+          TAG=latest docker compose -f infra/compose/docker-compose.prod.yml push
 
   transfer-to-vps:
     name: Transfer Release Files to VPS
@@ -105,13 +114,22 @@ jobs:
 
             cd /home/${{ secrets.USERNAME_VPS }}/mojiji-production
 
-            # 1. Siapkan folder pencatatan backup otomatis
+            # 1. Siapkan folder pencatatan backup & catat tag stabil sebelumnya
             mkdir -p backups
+            if [ -f .last_good_tag ] && [ -s .last_good_tag ]; then
+              PREV_TAG=$(cat .last_good_tag)
+            elif [ -f .env ] && grep -q '^TAG=' .env; then
+              PREV_TAG=$(grep '^TAG=' .env | head -n 1 | cut -d= -f2- | tr -d '"')
+            else
+              PREV_TAG="latest"
+            fi
+            echo "Tag stabil sebelumnya: $PREV_TAG | Tag baru: ${{ env.IMAGE_TAG }}"
 
             # 2. Tulis berkas konfigurasi rahasia produksi (.env)
             cat << 'ENVFILE' > .env
             APP_ENV=production
             NODE_ENV=production
+            TAG=${{ env.IMAGE_TAG }}
             DATABASE_URL="${{ secrets.PROD_DATABASE_URL }}"
             REDIS_URL="${{ secrets.PROD_REDIS_URL }}"
             REDIS_KEY_PREFIX=mojiji_prod:
@@ -186,18 +204,51 @@ jobs:
               echo "⚠️ Peringatan: Kontainer Caddy tidak ditemukan untuk di-restart."
             fi
 
-            # 8. Pemeriksaan kesehatan (Healthcheck) & verifikasi berkas statis
+            # 8. Pemeriksaan kesehatan fail-closed & Auto-Rollback jika gagal
             echo "Memeriksa berkas statis di dalam direktori Caddy..."
             if [ -n "$CADDY_CONTAINER" ]; then
               docker exec "$CADDY_CONTAINER" ls -la /srv/production 2>/dev/null || true
             fi
-            echo "Pemeriksaan kesehatan API Gateway Production..."
-            sleep 5
-            docker compose -p mojiji-prod ps
-            curl -fsS http://localhost:5000/health || echo "Peringatan: Gateway production lokal belum merespons di port 5000"
+
+            echo "Pemeriksaan kesehatan API Gateway & layanan Production..."
+            HEALTH_OK=false
+            for i in $(seq 1 12); do
+              if docker exec mojiji_gateway_server_production wget -qO- http://127.0.0.1:5000/health > /dev/null 2>&1 \
+                && docker exec mojiji_gateway_server_production wget -qO- http://127.0.0.1:5000/api/auth/health > /dev/null 2>&1 \
+                && docker exec mojiji_gateway_server_production wget -qO- http://127.0.0.1:5000/api/catalog/health > /dev/null 2>&1 \
+                && docker exec mojiji_gateway_server_production wget -qO- http://127.0.0.1:5000/api/comments/health > /dev/null 2>&1 \
+                && docker exec mojiji_gateway_server_production wget -qO- http://127.0.0.1:5000/api/notifications/health > /dev/null 2>&1 \
+                && curl -fsS --resolve mojiji.web.id:443:127.0.0.1 https://mojiji.web.id/api/health > /dev/null 2>&1; then
+                HEALTH_OK=true
+                break
+              fi
+              echo "Menunggu seluruh service production sehat... ($i/12)"
+              sleep 5
+            done
+
+            if [ "$HEALTH_OK" != "true" ]; then
+              echo "❌ Healthcheck Production GAGAL! Memulai Auto-Rollback ke tag stabil: $PREV_TAG"
+              docker compose -p mojiji-prod --env-file .env -f infra/compose/docker-compose.prod.yml logs --tail=40 || true
+              sed -i "s/^TAG=.*/TAG=${PREV_TAG}/" .env
+              TAG="$PREV_TAG" docker compose -p mojiji-prod --env-file .env -f infra/compose/docker-compose.prod.yml pull api-gateway user-service catalog-service tracker-service interaction-service notification-service || true
+              TAG="$PREV_TAG" docker compose -p mojiji-prod --env-file .env -f infra/compose/docker-compose.prod.yml up -d --remove-orphans api-gateway user-service catalog-service tracker-service interaction-service notification-service
+              if [ -n "$CADDY_CONTAINER" ]; then
+                docker exec "$CADDY_CONTAINER" caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile 2>/dev/null || docker restart "$CADDY_CONTAINER"
+              fi
+              exit 1
+            fi
+
+            echo "${{ env.IMAGE_TAG }}" > .last_good_tag
+            docker image prune -f >/dev/null 2>&1 || true
+
+            echo "=== Status Kontainer Production ==="
+            docker compose -p mojiji-prod --env-file .env -f infra/compose/docker-compose.prod.yml ps
+            echo "=== Statistik Memori Kontainer & Host ==="
+            docker stats --no-stream --format "table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}" || true
+            free -m || true
 
             echo ""
             echo "============================================================"
-            echo "✅ Deployment Production Selesai!"
+            echo "✅ Deployment Production Selesai! (Tag: ${{ env.IMAGE_TAG }})"
             echo "🌐 URL Publik: https://mojiji.web.id"
             echo "============================================================"
