@@ -1,10 +1,10 @@
 ---
-title: "Konfigurasi Domain, Caddy & HTTPS Otomatis (MJ-054)"
+title: "Konfigurasi Domain, Caddy & HTTPS Otomatis (MJ-054, MJ-182)"
 sidebar_position: 4
 tags: [infrastruktur, devops, caddy, dns, ssl, domain, https, reverse-proxy, shared-hosting]
 ---
 
-# Konfigurasi Domain, Caddy & HTTPS Otomatis (MJ-054)
+# Konfigurasi Domain, Caddy & HTTPS Otomatis (MJ-054, MJ-182)
 
 Dokumen ini mencatat konfigurasi domain publik, integrasi DNS Management, mekanisme *SNI Edge Ingress* pada peladen NAT VPS Xeon Shared, arsitektur *Reverse Proxy* berbasis Caddy, serta otomatisasi sertifikat SSL/TLS menggunakan Let's Encrypt / ZeroSSL untuk proyek **Mojiji AnimeList** sesuai tiket **MJ-054**.
 
@@ -229,4 +229,42 @@ X-Frame-Options: DENY
 * Pengalihan otomatis HTTP (Port 80) ke HTTPS (Port 443) dan dukungan HTTP/3 bekerja transparan di kedua domain.
 
 ---
-*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-054** (Minggu 5) dan pembaruan hardening **MJ-162** (Minggu 11).*
+
+## 6. Verifikasi Produksi, Persistensi Volume & Prosedur Bila Sertifikat Gagal (`MJ-182` — 20 Desember 2026)
+
+### A. Hasil Verifikasi Live DNS, Sertifikat TLS & Perangkat (`20 Desember 2026`)
+| Domain | DNS Record `A` | Protokol & Issuer | Masa Berlaku Sertifikat | Sisa Masa Berlaku | Uji Perangkat & Endpoint |
+| :--- | :---: | :--- | :--- | :---: | :--- |
+| **`mojiji.web.id`** *(Production)* | `31.59.119.246` | `TLSv1.3` — **Let's Encrypt (`YE1`)** *(Authorized: `true`)* | `Oct 28 04:41:20 2026 GMT` s.d. **`Jan 26 04:41:19 2027 GMT`** | ~37 hari | Desktop (`200 OK` `/api/health`, HSTS, HTTP/3) & **Mobile/HP: Valid aman** |
+| **`staging.mojiji.web.id`** *(Staging)* | `31.59.119.246` | `TLSv1.3` — **Let's Encrypt (`YE2`)** *(Authorized: `true`)* | `Oct 30 09:08:01 2026 GMT` s.d. **`Jan 28 09:08:00 2027 GMT`** | ~39 hari | Desktop (`200 OK` `/api/health`, HSTS, HTTP/3) & **Mobile/HP: Valid aman** |
+
+* **Mekanisme Perpanjangan Otomatis:** Caddy memperbarui sertifikat ACME secara otomatis di latar belakang ketika sisa masa berlaku mendekati 1/3 masa aktif (< 30 hari sebelum kedaluwarsa), tanpa downtime maupun intervensi manual.
+
+### B. Bukti Verifikasi Volume `caddy_data` di VPS (`mojiji-1966`)
+Pemeriksaan langsung pada host VPS mengonfirmasi volume penyimpanan sertifikat tetap utuh dan terpasang ke `/data`:
+* **Volume Docker Aktif (`docker volume ls | grep caddy`):** `compose_caddy_config` dan **`compose_caddy_data`**.
+* **Mount Kontainer (`mojiji_caddy_server_staging`):** `compose_caddy_data` ter-mount ke `/data`, `compose_caddy_config` ke `/config`, `/home/aji/mojiji-staging/frontend-build` ke `/srv`, dan `/home/aji/mojiji-staging/infra/caddy` ke `/etc/caddy`.
+* **Direktori Sertifikat ACME (`/data/caddy/certificates/acme-v02.api.letsencrypt.org-directory/`):** `mojiji.web.id` dan `staging.mojiji.web.id` tersimpan aktif.
+
+### C. Prosedur Penanganan Bila Sertifikat Gagal Terbit / Gagal Diperbarui
+Jika suatu saat HTTPS menampilkan peringatan sertifikat atau Caddy gagal memperbarui ACME:
+
+1. **Periksa log ACME/TLS pada kontainer Caddy (`ssh mojiji`):**
+   ```bash
+   docker logs --tail 100 mojiji_caddy_server_staging | grep -i -E "acme|tls|cert|error|obtain|renew"
+   ```
+2. **Verifikasi DNS & panel NAT VPS:**
+   * Pastikan DNS `A` Record untuk `mojiji.web.id` dan `staging.mojiji.web.id` masih mengarah ke `31.59.119.246`.
+   * Pastikan domain terdaftar aktif pada panel **Domain & Website (port 80/443)** di penyedia NAT VPS dan port `80`/`443` terbuka di `ufw status` (dibutuhkan untuk tantangan HTTP-01 / TLS-ALPN-01 Let's Encrypt).
+3. **Pastikan volume `compose_caddy_data` tidak terhapus:**
+   * **Jangan pernah** menjalankan `docker compose down -v` atau `docker volume rm compose_caddy_data`.
+   * Jika terkena *rate limit* Let's Encrypt akibat permintaan duplikat berulang, tunggu jendela rate limit (atau biarkan Caddy otomatis memakai CA cadangan ZeroSSL yang sudah terintegrasi di Caddy v2) tanpa menghapus `/data`.
+4. **Muat ulang atau restart Caddy dengan aman (tanpa menghapus volume):**
+   ```bash
+   docker exec mojiji_caddy_server_staging caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+   docker restart mojiji_caddy_server_staging
+   ```
+5. **Validasi ulang dari luar VPS:** cek kembali HTTP status `200`, header `Strict-Transport-Security`, tanggal `Valid To`, dan akses langsung dari browser desktop serta HP.
+
+---
+*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-054** (Minggu 5), pembaruan hardening **MJ-162** (Minggu 11), dan verifikasi domain/HTTPS **MJ-182** (Minggu 12).*
