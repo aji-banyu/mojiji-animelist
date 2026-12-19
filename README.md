@@ -236,6 +236,7 @@ Seluruh berkas dokumentasi di folder `docs/` telah dipasangi metadata frontmatte
   * [Laporan Audit Keamanan Konfigurasi & Dependensi](docs/deployment/audit-keamanan.md) (Posisi 11 - MJ-162)
   * [Catatan Rilis & Release Candidate](docs/deployment/release-notes.md) (Posisi 12 - MJ-107, MJ-163 & MJ-180)
   * [Pemantauan Berkala & Penanganan Kegagalan Layanan](docs/deployment/monitoring.md) (Posisi 13 - MJ-181)
+  * [Runbook Operasional Peladen](docs/deployment/runbook.md) (Posisi 14 - MJ-183)
 * **API & Arsitektur:**
   * [Kontrak API Final MVP](docs/api/api-contract-mvp.md)
   * [Ringkasan Arsitektur Sistem](docs/architecture/ringkasan-arsitektur.md)
