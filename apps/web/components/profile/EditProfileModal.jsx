@@ -300,29 +300,15 @@ export default function EditProfileModal({ open, onClose, user, onSaved }) {
                   </div>
                 )}
 
-                  {/* Pratinjau Banner */}
-                  <div className="relative h-24 sm:h-28 w-full overflow-hidden rounded-lg border border-border bg-surface-2">
-                    {activeBannerPreview ? (
-                      /* eslint-disable-next-line @next/next/no-img-element */
-                      <img
-                        src={activeBannerPreview}
-                        alt="Pratinjau banner profil"
-                        width={600}
-                        height={160}
-                        loading="lazy"
-                        decoding="async"
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <ProfileBannerArt presetId={bannerPresetId} compact />
-                    )}
-                  </div>
-
-                  {bannerMode === "preset" ? (
-                    <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-                      {PROFILE_BANNER_PRESETS.map((preset) => {
-                        const selected = bannerPresetId === preset.id;
-                        return (
+                <form onSubmit={handleSave}>
+                  <div className="space-y-4">
+                    {/* Banner Profil: Preset Grafis Editorial atau Unggah File Lokal */}
+                    <div className="space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-text-2">
+                          Banner Profil
+                        </span>
+                        <div className="inline-flex rounded-lg border border-border bg-surface-2 p-1 gap-1">
                           <button
                             type="button"
                             onClick={() => setBannerMode("preset")}
@@ -359,6 +345,8 @@ export default function EditProfileModal({ open, onClose, user, onSaved }) {
                             alt="Pratinjau banner profil"
                             width={600}
                             height={160}
+                            loading="lazy"
+                            decoding="async"
                             className="h-full w-full object-cover"
                           />
                         ) : (
@@ -459,6 +447,8 @@ export default function EditProfileModal({ open, onClose, user, onSaved }) {
                               alt="Pratinjau foto profil"
                               width={56}
                               height={56}
+                              loading="lazy"
+                              decoding="async"
                               className="h-full w-full object-cover"
                             />
                           ) : (
@@ -552,29 +542,24 @@ export default function EditProfileModal({ open, onClose, user, onSaved }) {
                       </p>
                     </div>
 
-                {/* Foto Profil (Unggah File Lokal ke Server) */}
-                <div className="space-y-1.5">
-                  <span className="block text-xs font-semibold text-text-2">
-                    Foto Profil
-                  </span>
-                  <div className="flex items-center gap-3">
-                    <div className="h-14 w-14 shrink-0 rounded-full border border-border bg-surface-2 overflow-hidden flex items-center justify-center select-none">
-                      {activeAvatarPreview ? (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img
-                          src={activeAvatarPreview}
-                          alt="Pratinjau foto profil"
-                          width={56}
-                          height={56}
-                          loading="lazy"
-                          decoding="async"
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <span className="text-sm font-black text-primary-text font-heading">
-                          {previewInitials}
-                        </span>
-                      )}
+                    {/* Username (read-only) */}
+                    <div>
+                      <label
+                        htmlFor="edit-profile-username"
+                        className="block text-xs font-semibold text-text-2 mb-1.5"
+                      >
+                        Username
+                      </label>
+                      <input
+                        id="edit-profile-username"
+                        type="text"
+                        value={user?.username || ""}
+                        disabled
+                        className="w-full h-11 sm:h-10 rounded-lg border border-border bg-surface-2/60 px-3 text-sm text-text-3 cursor-not-allowed"
+                      />
+                      <p className="mt-1 text-[11px] text-text-3">
+                        Username tidak dapat diubah.
+                      </p>
                     </div>
 
                     {/* Bio */}
