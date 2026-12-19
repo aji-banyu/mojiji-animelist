@@ -28,6 +28,8 @@ if [ "$TARGET_ENV" = "staging" ]; then
   GATEWAY_PORT="4000"
   PUBLIC_HOST="staging.mojiji.web.id"
 elif [ "$TARGET_ENV" = "production" ]; then
+  docker network create compose_default 2>/dev/null || true
+  docker network create mojiji_prod_internal 2>/dev/null || true
   COMPOSE_FILE="infra/compose/docker-compose.prod.yml"
   COMPOSE_CMD="docker compose -p mojiji-prod --env-file $ENV_FILE -f $COMPOSE_FILE"
   UP_SERVICES="$SERVICES"
