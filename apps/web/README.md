@@ -115,7 +115,7 @@ apps/web/
 │   ├── profile/                 # ProfileHeader, EditProfileModal, AvatarCropper, ProfileBannerArt, statistik & riwayat
 │   ├── reminder/                # ReminderWorkspace, ReminderFormCard, ReminderListCard, NotificationPermissionBanner
 │   ├── tracker/                 # TrackerGridCard, TrackerListRow, TrackerDeleteDialog
-│   ├── ui/                      # Primitif shadcn/ui & komponen bersama (Button, Card, Pagination, Tag, TrackerAuthModal, dll.)
+│   ├── ui/                      # Primitif UI & komponen bersama (Button, Input, Checkbox, Pagination, Tag, TrackerAuthModal, dll.)
 │   ├── AuthGuard.js             # Penjaga route terproteksi (/profile/, /reminder/)
 │   ├── CatalogCard.js           # Kartu katalog anime/manga dengan quick-add tracker
 │   ├── ExploreFilterSidebar.js  # Sidebar filter halaman Jelajah
@@ -138,10 +138,10 @@ apps/web/
 │   ├── profilePresets.js        # Preset banner SVG editorial, resolusi URL media, & kompresi gambar
 │   ├── pushNotification.js      # Registrasi Service Worker (/sw.js) & alur izin Web Push VAPID
 │   ├── trackerHelper.js         # Perhitungan total episode/chapter & persentase progres
-│   ├── utils.js                 # Helper `cn` (clsx + tailwind-merge)
+│   ├── utils.js                 # Helper `cn` untuk penggabungan class Tailwind
 │   └── validate.js              # Validasi input form autentikasi client-side
 ├── public/
-│   ├── images/                  # Aset statis gambar & logo
+│   ├── images/                  # Aset logo resmi (logo_mojiji.png)
 │   └── sw.js                    # Service Worker untuk Web Push Notification
 ├── store/                       # Zustand state management
 ├── next.config.mjs              # Konfigurasi static export Next.js
@@ -168,7 +168,7 @@ Frontend menggunakan **5 store Zustand** dengan pemisahan tanggung jawab yang je
 
 ### Aturan Static Export (`next.config.mjs`)
 
-Berkas [next.config.mjs](file:///d:/mojiji-animelist/apps/web/next.config.mjs) mengaktifkan ekspor statis penuh:
+Berkas [next.config.mjs](next.config.mjs) mengaktifkan ekspor statis penuh:
 
 ```js
 const nextConfig = {
