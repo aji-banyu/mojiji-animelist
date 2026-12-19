@@ -168,6 +168,7 @@ jobs:
             echo "Menyiapkan direktori konteks & jaringan Docker..."
             mkdir -p services/api-gateway services/user-service services/catalog-service services/tracker-service services/interaction-service services/notification-service 2>/dev/null || true
             docker network create compose_default 2>/dev/null || true
+            docker network create mojiji_prod_internal 2>/dev/null || true
 
             echo "Mengunduh image kontainer backend produksi dari GHCR..."
             docker compose --env-file .env -f infra/compose/docker-compose.prod.yml pull api-gateway user-service catalog-service tracker-service interaction-service notification-service
@@ -185,7 +186,7 @@ jobs:
               echo "✅ Backup tersimpan: $BACKUP_FILE ($(wc -c < "$BACKUP_FILE") bytes)"
 
               echo "Menjalankan migrasi database production (dbmate up)..."
-              docker compose --env-file .env -f infra/compose/docker-compose.prod.yml run --rm migrate --migrations-dir /db/migrations --no-dump-schema up
+              docker compose -p mojiji-prod --env-file .env -f infra/compose/docker-compose.prod.yml run --rm migrate --migrations-dir /db/migrations --no-dump-schema up
             else
               echo "⚠️ Peringatan: PROD_DATABASE_URL belum terisi di GitHub Secrets. Melewati tahap migrasi database (menunggu tiket MJ-101 Ryan)."
             fi
