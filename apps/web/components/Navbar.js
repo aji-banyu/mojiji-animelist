@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
@@ -81,10 +81,11 @@ export default function Navbar() {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   // State Tema Dark/Light terpusat dari themeStore
-  const theme = useThemeStore((s) => s.theme);
   const initTheme = useThemeStore((s) => s.initTheme);
   const toggleTheme = useThemeStore((s) => s.toggleTheme);
-  const isDark = theme === "dark";
+
+  // Gunakan user terhidrasi hanya setelah mount agar HTML SSR & render awal client konsisten tanpa kedipan
+  const displayUser = mounted ? user : null;
 
   // State Scroll untuk Efek Transparan Halus Header di Beranda, Detail, & Profil
   const [isScrolled, setIsScrolled] = useState(false);
@@ -102,7 +103,6 @@ export default function Navbar() {
   useEffect(() => {
     if (
       !mounted ||
-      !user ||
       HIDE_NAVBAR_ROUTES.includes(normalizedPath) ||
       !KNOWN_NAVBAR_ROUTES.includes(normalizedPath)
     ) {
@@ -113,16 +113,16 @@ export default function Navbar() {
         router.prefetch(item.href);
       } catch { }
     });
-  }, [mounted, user, normalizedPath, router]);
+  }, [mounted, normalizedPath, router]);
 
-  // Deteksi scroll layar untuk transisi background header (threshold 35px agar smooth)
-  useEffect(() => {
+  // Deteksi scroll layar secara sinkron sebelum paint agar header tidak berkedip saat pindah rute
+  const useIsomorphicLayoutEffect =
+    typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
+  useIsomorphicLayoutEffect(() => {
     const handleScroll = () => {
-      if (window.scrollY > 35) {
-        setIsScrolled(true);
-      } else {
-        setIsScrolled(false);
-      }
+      const nextScrolled = window.scrollY > 35;
+      setIsScrolled((prev) => (prev === nextScrolled ? prev : nextScrolled));
     };
 
     const syncAfterNav = () => {
@@ -189,7 +189,6 @@ export default function Navbar() {
 
   // Navbar disembunyikan di rute login/register maupun rute tidak dikenal (404)
   if (
-    !mounted ||
     HIDE_NAVBAR_ROUTES.includes(normalizedPath) ||
     !KNOWN_NAVBAR_ROUTES.includes(normalizedPath)
   ) {
@@ -227,7 +226,7 @@ export default function Navbar() {
   return (
     <>
       <header
-      className={`w-full transition-all duration-300 ease-in-out z-50 ${
+      className={`w-full shrink-0 transition-[background-color,border-color,box-shadow] duration-200 ease-out z-50 ${
         isTransparentHeaderPage
           ? `fixed top-0 inset-x-0 ${
               isScrolled
@@ -311,22 +310,19 @@ export default function Navbar() {
           {/* Komponen Pencarian Navbar Interaktif (Autocomplete & Enter ke Explore) */}
           <NavbarSearch />
 
-          {/* Tombol Tema (Moon / Sun) */}
+          {/* Tombol Tema (Moon / Sun) - sinkron langsung dengan class .dark/.light sejak frame pertama */}
           <button
             type="button"
             onClick={handleToggleTheme}
             aria-label="Ganti tema"
             className="flex h-10 w-10 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-border bg-surface text-text-2 hover:bg-surface-2 hover:text-text shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring transition-colors duration-150 cursor-pointer shrink-0"
           >
-            {isDark ? (
-              <Moon size={15} aria-hidden="true" />
-            ) : (
-              <Sun size={15} aria-hidden="true" />
-            )}
+            <Moon size={15} className="hidden dark:block" aria-hidden="true" />
+            <Sun size={15} className="block dark:hidden" aria-hidden="true" />
           </button>
 
           {/* Tombol Pengingat Desktop (>= md), di antara tombol Tema & Profil */}
-          {user && (
+          {displayUser && (
             <Link
               href="/reminder/"
               aria-label="Pengingat Jadwal"
@@ -342,7 +338,12 @@ export default function Navbar() {
           )}
 
           {/* Autentikasi Pengguna: Avatar & Dropdown hanya di >= md (mobile sudah ada tab Profil di bawah), atau Tombol Masuk jika tamu */}
-          {user ? (
+          {!mounted ? (
+            <span
+              aria-hidden="true"
+              className="inline-flex h-10 sm:h-9 w-[76px] sm:w-[96px] rounded-md bg-surface/60 border border-border/50 shrink-0"
+            />
+          ) : displayUser ? (
             <div className="relative hidden md:block shrink-0" ref={avatarRef}>
               <button
                 type="button"
@@ -476,7 +477,7 @@ export default function Navbar() {
       {MOBILE_NAV_ITEMS.map((item) => {
         const Icon = item.icon;
         const isActive = item.aliases.includes(normalizedPath);
-        const targetHref = !user && item.guestHref ? item.guestHref : item.href;
+        const targetHref = !displayUser && item.guestHref ? item.guestHref : item.href;
         const isHomeItem = targetHref === "/";
         return (
           <Link
@@ -494,7 +495,7 @@ export default function Navbar() {
               isActive ? "text-primary-text font-semibold" : "text-text-2"
             }`}
           >
-            {item.href === "/profile/" && user && resolvedAvatarUrl && !avatarImgFailed ? (
+            {item.href === "/profile/" && displayUser && resolvedAvatarUrl && !avatarImgFailed ? (
               /* eslint-disable-next-line @next/next/no-img-element */
               <img
                 src={resolvedAvatarUrl}
