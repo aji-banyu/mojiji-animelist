@@ -25,11 +25,11 @@ services:
       TENRAI_BASE_URL: ${TENRAI_BASE_URL:-https://api.tenrai.org/v1}
       REDIS_URL: ${REDIS_URL}
       REDIS_KEY_PREFIX: ${REDIS_KEY_PREFIX:-mojiji_prod:}
-      USER_SERVICE_URL: http://user-service:5001
-      CATALOG_SERVICE_URL: http://catalog-service:5002
-      TRACKER_SERVICE_URL: http://tracker-service:5003
-      INTERACTION_SERVICE_URL: http://interaction-service:5004
-      NOTIFICATION_SERVICE_URL: http://notification-service:5005
+      USER_SERVICE_URL: http://mojiji_user_server_production:5001
+      CATALOG_SERVICE_URL: http://mojiji_catalog_server_production:5002
+      TRACKER_SERVICE_URL: http://mojiji_tracker_server_production:5003
+      INTERACTION_SERVICE_URL: http://mojiji_interaction_server_production:5004
+      NOTIFICATION_SERVICE_URL: http://mojiji_notification_server_production:5005
       NODE_OPTIONS: "--max-old-space-size=64"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:5000/health"]
@@ -98,7 +98,7 @@ services:
       PORT: ${PORT_TRACKER:-5003}
       DATABASE_URL: ${DATABASE_URL}
       INTERNAL_KEY: ${INTERNAL_KEY}
-      CATALOG_SERVICE_URL: http://catalog-service:5002
+      CATALOG_SERVICE_URL: http://mojiji_catalog_server_production:5002
       REDIS_URL: ${REDIS_URL}
       REDIS_KEY_PREFIX: ${REDIS_KEY_PREFIX:-mojiji_prod:}
       NODE_OPTIONS: "--max-old-space-size=64"
@@ -123,7 +123,7 @@ services:
       INTERNAL_KEY: ${INTERNAL_KEY}
       REDIS_URL: ${REDIS_URL}
       REDIS_KEY_PREFIX: ${REDIS_KEY_PREFIX:-mojiji_prod:}
-      USER_SERVICE_URL: http://user-service:5001
+      USER_SERVICE_URL: http://mojiji_user_server_production:5001
       NODE_OPTIONS: "--max-old-space-size=64"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:5004/health"]
@@ -163,4 +163,4 @@ networks:
     external: true
   prod_internal:
     name: mojiji_prod_internal
-    driver: bridge
+    external: true
