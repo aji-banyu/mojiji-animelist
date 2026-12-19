@@ -1,0 +1,109 @@
+name: Health Monitor (Scheduled & Manual)
+
+on:
+  schedule:
+    # Berjalan otomatis setiap 6 jam untuk mendeteksi gangguan & mencegah auto-pause Supabase 7 hari
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      target_env:
+        description: 'Lingkungan yang diperiksa'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - production
+          - staging
+      auto_restart_on_fail:
+        description: 'Restart otomatis kontainer yang tidak sehat bila pengecekan gagal'
+        required: true
+        default: false
+        type: boolean
+
+jobs:
+  http-health-check:
+    name: HTTP & DB Probe (${{ inputs.target_env || 'all' }})
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Run check-health.sh
+        id: probe
+        run: |
+          chmod +x infra/scripts/check-health.sh
+          set +e
+          ./infra/scripts/check-health.sh "${{ inputs.target_env || 'all' }}" | tee health-report.txt
+          PROBE_EXIT=${PIPESTATUS[0]}
+          set -e
+          {
+            echo "### Ringkasan Pemantauan Kesehatan"
+            echo '```text'
+            cat health-report.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$PROBE_EXIT"
+
+      - name: Upload Health Report Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: health-monitor-report
+          path: health-report.txt
+          retention-days: 14
+
+  vps-resource-and-recovery:
+    name: VPS Resource Check & Optional Recovery
+    needs: http-health-check
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspect VPS Containers, RAM, Disk & Recover if Requested
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.HOST_VPS }}
+          username: ${{ secrets.USERNAME_VPS }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.PORT_VPS || 21185 }}
+          script: |
+            set -e
+            echo "=== Status Kontainer & Resource VPS ==="
+            docker ps -a --filter "name=mojiji_" --format "table {{.Names}}\t{{.Status}}"
+            echo ""
+            free -m
+            echo ""
+            df -h /
+
+            UNHEALTHY=$(docker ps --filter "name=mojiji_" --filter "health=unhealthy" --format "{{.Names}}" || true)
+            RESTARTING=$(docker ps --filter "name=mojiji_" --filter "status=restarting" --format "{{.Names}}" || true)
+            PROBLEM_CONTAINERS=$(printf "%s\n%s\n" "$UNHEALTHY" "$RESTARTING" | sort -u | sed '/^$/d')
+
+            if [ -n "$PROBLEM_CONTAINERS" ]; then
+              echo ""
+              echo "⚠️ Ditemukan kontainer bermasalah:"
+              echo "$PROBLEM_CONTAINERS"
+              for c in $PROBLEM_CONTAINERS; do
+                echo "--- 30 baris log terakhir: $c ---"
+                docker logs --tail 30 "$c" 2>&1 || true
+              done
+            fi
+
+            if [ "${{ needs.http-health-check.result }}" != "success" ] && [ "${{ inputs.auto_restart_on_fail }}" = "true" ]; then
+              if [ -n "$PROBLEM_CONTAINERS" ]; then
+                echo ""
+                echo "🔄 Menjalankan restart otomatis pada kontainer bermasalah..."
+                for c in $PROBLEM_CONTAINERS; do
+                  docker restart "$c"
+                done
+              else
+                echo ""
+                echo "🔄 HTTP probe gagal tanpa kontainer unhealthy; me-reload Caddy..."
+                CADDY_CONTAINER=$(docker ps --filter "name=caddy" --format "{{.Names}}" | head -n 1)
+                if [ -n "$CADDY_CONTAINER" ]; then
+                  docker exec "$CADDY_CONTAINER" caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile || docker restart "$CADDY_CONTAINER"
+                fi
+              fi
+              sleep 5
+              docker ps --filter "name=mojiji_" --format "table {{.Names}}\t{{.Status}}"
+            fi

@@ -234,7 +234,8 @@ Seluruh berkas dokumentasi di folder `docs/` telah dipasangi metadata frontmatte
   * [Handoff Konfigurasi Produksi Backend](docs/deployment/konfigurasi-produksi.md) (Posisi 9 - MJ-099)
   * [Manajemen Secret & Kunci VAPID Web Push](docs/deployment/secrets.md) (Posisi 10 - MJ-071 & MJ-145)
   * [Laporan Audit Keamanan Konfigurasi & Dependensi](docs/deployment/audit-keamanan.md) (Posisi 11 - MJ-162)
-  * [Catatan Rilis & Release Candidate](docs/deployment/release-notes.md) (Posisi 12 - MJ-107 & MJ-163)
+  * [Catatan Rilis & Release Candidate](docs/deployment/release-notes.md) (Posisi 12 - MJ-107, MJ-163 & MJ-180)
+  * [Pemantauan Berkala & Penanganan Kegagalan Layanan](docs/deployment/monitoring.md) (Posisi 13 - MJ-181)
 * **API & Arsitektur:**
   * [Kontrak API Final MVP](docs/api/api-contract-mvp.md)
   * [Ringkasan Arsitektur Sistem](docs/architecture/ringkasan-arsitektur.md)
