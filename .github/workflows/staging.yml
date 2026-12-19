@@ -5,9 +5,14 @@ on:
     branches:
       - develop
 
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
+  IMAGE_TAG: staging-${{ github.sha }}
 
 jobs:
   build-frontend:
@@ -56,10 +61,14 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and Push Backend Images
+        env:
+          TAG: ${{ env.IMAGE_TAG }}
         run: |
           touch .env
           docker compose -f infra/compose/docker-compose.server.yml build
           docker compose -f infra/compose/docker-compose.server.yml push
+          TAG=latest docker compose -f infra/compose/docker-compose.server.yml build
+          TAG=latest docker compose -f infra/compose/docker-compose.server.yml push
 
   transfer-to-vps:
     needs: [build-frontend, build-backend]
@@ -101,9 +110,18 @@ jobs:
             
             cd /home/${{ secrets.USERNAME_VPS }}/mojiji-staging
 
+            if [ -f .last_good_tag ] && [ -s .last_good_tag ]; then
+              PREV_TAG=$(cat .last_good_tag)
+            elif [ -f .env ] && grep -q '^TAG=' .env; then
+              PREV_TAG=$(grep '^TAG=' .env | head -n 1 | cut -d= -f2- | tr -d '"')
+            else
+              PREV_TAG="latest"
+            fi
+
             # Tanda kutip ganda ditambahkan pada rahasia agar aman dari karakter khusus
             cat << 'ENVFILE' > .env
             APP_ENV=staging
+            TAG=${{ env.IMAGE_TAG }}
             DATABASE_URL="${{ secrets.STAGING_DATABASE_URL }}"
             REDIS_URL="${{ secrets.STAGING_REDIS_URL }}"
             REDIS_KEY_PREFIX=mojiji_staging:
@@ -124,8 +142,38 @@ jobs:
 
             chmod 600 .env
 
-            docker compose --env-file .env -f infra/compose/docker-compose.server.yml pull
-            docker compose --env-file .env -f infra/compose/docker-compose.server.yml run --rm -e DATABASE_URL="${{ secrets.STAGING_DATABASE_URL }}" migrate --migrations-dir /db/migrations up
-            docker compose --env-file .env -f infra/compose/docker-compose.server.yml up -d --remove-orphans
+            docker compose --env-file .env -f infra/compose/docker-compose.server.yml pull caddy api-gateway user-service catalog-service tracker-service interaction-service notification-service
+            docker compose --env-file .env -f infra/compose/docker-compose.server.yml run --rm -e DATABASE_URL="${{ secrets.STAGING_DATABASE_URL }}" migrate --migrations-dir /db/migrations --no-dump-schema up
+            docker compose --env-file .env -f infra/compose/docker-compose.server.yml up -d --remove-orphans caddy api-gateway user-service catalog-service tracker-service interaction-service notification-service
             sleep 2
             docker exec mojiji_caddy_server_staging caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile 2>/dev/null || docker restart mojiji_caddy_server_staging
+
+            HEALTH_OK=false
+            for i in $(seq 1 12); do
+              if docker exec mojiji_gateway_server_staging wget -qO- http://127.0.0.1:4000/health > /dev/null 2>&1 \
+                && docker exec mojiji_gateway_server_staging wget -qO- http://127.0.0.1:4000/api/auth/health > /dev/null 2>&1 \
+                && docker exec mojiji_gateway_server_staging wget -qO- http://127.0.0.1:4000/api/catalog/health > /dev/null 2>&1 \
+                && docker exec mojiji_gateway_server_staging wget -qO- http://127.0.0.1:4000/api/comments/health > /dev/null 2>&1 \
+                && docker exec mojiji_gateway_server_staging wget -qO- http://127.0.0.1:4000/api/notifications/health > /dev/null 2>&1 \
+                && curl -fsS --resolve staging.mojiji.web.id:443:127.0.0.1 https://staging.mojiji.web.id/api/health > /dev/null 2>&1; then
+                HEALTH_OK=true
+                break
+              fi
+              echo "Menunggu seluruh service staging sehat... ($i/12)"
+              sleep 5
+            done
+
+            if [ "$HEALTH_OK" != "true" ]; then
+              echo "❌ Healthcheck Staging GAGAL! Memulai Auto-Rollback ke tag stabil: $PREV_TAG"
+              docker compose --env-file .env -f infra/compose/docker-compose.server.yml logs --tail=40 || true
+              sed -i "s/^TAG=.*/TAG=${PREV_TAG}/" .env
+              TAG="$PREV_TAG" docker compose --env-file .env -f infra/compose/docker-compose.server.yml pull caddy api-gateway user-service catalog-service tracker-service interaction-service notification-service || true
+              TAG="$PREV_TAG" docker compose --env-file .env -f infra/compose/docker-compose.server.yml up -d --remove-orphans caddy api-gateway user-service catalog-service tracker-service interaction-service notification-service
+              docker exec mojiji_caddy_server_staging caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile 2>/dev/null || docker restart mojiji_caddy_server_staging
+              exit 1
+            fi
+
+            echo "${{ env.IMAGE_TAG }}" > .last_good_tag
+            docker image prune -f >/dev/null 2>&1 || true
+            docker stats --no-stream --format "table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}" || true
+            free -m || true
