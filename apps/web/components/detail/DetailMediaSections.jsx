@@ -42,11 +42,10 @@ export function DetailSynopsis({ synopsis }) {
     <section aria-label="Sinopsis" className="w-full">
       <div className="space-y-2.5">
         <p
-          className={`text-sm sm:text-base leading-relaxed text-text/90 font-normal text-justify select-text ${
-            isSynopsisExpanded
-              ? "transition-all duration-300"
-              : "line-clamp-3"
-          }`}
+          className={`text-sm sm:text-base leading-relaxed text-text/90 font-normal text-justify select-text ${isSynopsisExpanded
+            ? "transition-all duration-300"
+            : "line-clamp-3"
+            }`}
         >
           {synopsisText}
         </p>
@@ -66,9 +65,8 @@ export function DetailSynopsis({ synopsis }) {
               size={14}
               strokeWidth={2.5}
               aria-hidden="true"
-              className={`transition-transform duration-200 ${
-                isSynopsisExpanded ? "rotate-180" : ""
-              }`}
+              className={`transition-transform duration-200 ${isSynopsisExpanded ? "rotate-180" : ""
+                }`}
             />
           </button>
         )}
@@ -168,6 +166,8 @@ export default function DetailMediaSections({
                         <img
                           src={char.image}
                           alt={char.name}
+                          loading="lazy"
+                          decoding="async"
                           referrerPolicy="no-referrer"
                           className="h-full w-full object-cover"
                         />
@@ -203,6 +203,8 @@ export default function DetailMediaSections({
                           <img
                             src={char.voiceActor.image}
                             alt={char.voiceActor.name}
+                            loading="lazy"
+                            decoding="async"
                             referrerPolicy="no-referrer"
                             className="h-full w-full object-cover"
                           />
@@ -257,6 +259,8 @@ export default function DetailMediaSections({
                         <img
                           src={st.image}
                           alt={st.name}
+                          loading="lazy"
+                          decoding="async"
                           referrerPolicy="no-referrer"
                           className="h-full w-full object-cover"
                         />

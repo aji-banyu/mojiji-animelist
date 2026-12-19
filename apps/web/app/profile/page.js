@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useMemo } from "react";
+import dynamic from "next/dynamic";
 import { AlertCircle, CheckCircle2, RefreshCw, X } from "lucide-react";
 import AuthGuard from "@/components/AuthGuard";
 import useAuthStore from "@/store/authStore";
@@ -19,7 +20,11 @@ import RecentStatus from "@/components/profile/RecentStatus";
 import RecentActivity from "@/components/profile/RecentActivity";
 import ProfileHistory from "@/components/profile/ProfileHistory";
 import ProfileComments from "@/components/profile/ProfileComments";
-import EditProfileModal from "@/components/profile/EditProfileModal";
+
+const EditProfileModal = dynamic(
+  () => import("@/components/profile/EditProfileModal"),
+  { ssr: false }
+);
 
 export default function ProfilePage() {
   const user = useAuthStore((s) => s.user);
@@ -54,13 +59,13 @@ export default function ProfilePage() {
   // Sinkronkan profil akun lengkap (displayName, bio, avatarUrl, bannerUrl, createdAt) dari backend
   useEffect(() => {
     if (!user?.id) return;
-    checkSession({ force: true }).catch(() => {});
+    checkSession({ force: true }).catch(() => { });
   }, [user?.id, checkSession]);
 
   // Ambil koleksi tracker dari backend
   useEffect(() => {
     if (!user?.id) return;
-    fetchTrackerList().catch(() => {});
+    fetchTrackerList().catch(() => { });
   }, [user?.id, fetchTrackerList]);
 
   const loadMyComments = useCallback(async (signal = null) => {
@@ -111,7 +116,7 @@ export default function ProfilePage() {
   }, [user?.id, loadMyComments, loadTrackerActivities]);
 
   const handleRetryTracker = useCallback(() => {
-    fetchTrackerList({ force: true }).catch(() => {});
+    fetchTrackerList({ force: true }).catch(() => { });
   }, [fetchTrackerList]);
 
   const handleRetryActivity = useCallback(() => {
@@ -200,11 +205,10 @@ export default function ProfilePage() {
           <div
             role="status"
             aria-live="polite"
-            className={`fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 max-w-[calc(100vw-2rem)] flex items-center gap-2.5 rounded-xl border bg-surface pl-4 pr-2 py-2 text-xs font-semibold text-text shadow-md sm:text-sm ${
-              toast.type === "success"
-                ? "border-success-border"
-                : "border-destructive/40"
-            }`}
+            className={`fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 max-w-[calc(100vw-2rem)] flex items-center gap-2.5 rounded-xl border bg-surface pl-4 pr-2 py-2 text-xs font-semibold text-text shadow-md sm:text-sm ${toast.type === "success"
+              ? "border-success-border"
+              : "border-destructive/40"
+              }`}
           >
             {toast.type === "success" ? (
               <CheckCircle2 size={16} className="text-success shrink-0" aria-hidden="true" />
@@ -334,13 +338,15 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      {/* Modal Edit Profil (Terintegrasi Backend) */}
-      <EditProfileModal
-        open={editModalOpen}
-        onClose={() => setEditModalOpen(false)}
-        user={user}
-        onSaved={handleProfileSaved}
-      />
+      {/* Modal Edit Profil (Dimuat hanya saat dibuka) */}
+      {editModalOpen && (
+        <EditProfileModal
+          open={editModalOpen}
+          onClose={() => setEditModalOpen(false)}
+          user={user}
+          onSaved={handleProfileSaved}
+        />
+      )}
     </AuthGuard>
   );
 }
