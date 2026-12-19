@@ -25,6 +25,7 @@ import {
   getBrowserNotificationPermission,
   isSecurePushContext,
   isWebPushSupported,
+  registerReminderServiceWorker,
   syncPushSubscription,
 } from "@/lib/pushNotification";
 import { getStatusLabel } from "@/components/tracker/TrackerCards";
@@ -217,6 +218,9 @@ export default function ReminderWorkspace() {
           });
         }
       );
+    } else if (initialPermission === "default") {
+      // Daftarkan /sw.js di latar belakang tanpa memicu popup izin agar kesiapan SW di HTTPS tetap terverifikasi
+      registerReminderServiceWorker().catch(() => {});
     }
 
     return () => {
@@ -453,6 +457,16 @@ export default function ReminderWorkspace() {
         message: result.message,
       });
       return result;
+    } catch (err) {
+      setPushState((prev) => ({
+        ...prev,
+        checked: true,
+        status: "error",
+        subscribed: false,
+        message:
+          err?.message || "Gagal memeriksa atau menyinkronkan notifikasi peramban.",
+      }));
+      return null;
     } finally {
       setIsActivatingPush(false);
     }
@@ -492,12 +506,17 @@ export default function ReminderWorkspace() {
       setSubmitSuccess(null);
 
       try {
+        let pushNote = "";
+
         // Pastikan izin & Service Worker subscription disiapkan sebelum menyimpan jadwal (MJ-133/MJ-150)
-        if (
+        const shouldSyncPush =
           pushState.supported &&
-          (pushState.permission === "default" ||
-            (!pushState.subscribed && pushState.status !== "vapid_unavailable"))
-        ) {
+          pushState.status !== "vapid_unavailable" &&
+          pushState.status !== "permission_timeout" &&
+          pushState.status !== "sw_error" &&
+          (pushState.permission === "default" || !pushState.subscribed);
+
+        if (shouldSyncPush) {
           const pushResult = await syncPushSubscription({
             requestPermissionIfDefault: pushState.permission === "default",
           });
@@ -517,13 +536,36 @@ export default function ReminderWorkspace() {
             setSubmitError(pushResult.message);
             return;
           }
-          if (pushResult.permission !== "granted") {
+          if (pushResult.permission === "denied") {
             setSubmitError(
               pushResult.message ||
                 "Aktifkan izin notifikasi peramban terlebih dahulu untuk menyimpan pengingat."
             );
             return;
           }
+          if (pushResult.permission !== "granted") {
+            if (pushResult.status === "permission_timeout") {
+              pushNote =
+                " (Dialog izin notifikasi browser tidak merespons; aktifkan lewat browser reguler agar pop-up push terkirim.)";
+            } else {
+              setSubmitError(
+                pushResult.message ||
+                  "Aktifkan izin notifikasi peramban terlebih dahulu untuk menyimpan pengingat."
+              );
+              return;
+            }
+          } else if (!pushResult.subscribed) {
+            pushNote =
+              " (Perangkat belum tersinkron ke push server; jadwal tetap tercatat di daftar.)";
+          }
+        } else if (
+          pushState.supported &&
+          pushState.permission !== "granted" &&
+          (pushState.status === "permission_timeout" ||
+            pushState.status === "sw_error")
+        ) {
+          pushNote =
+            " (Notifikasi push belum aktif pada peramban/mode ini; jadwal tetap tersimpan.)";
         }
 
         const res = await createReminderApi({
@@ -542,7 +584,7 @@ export default function ReminderWorkspace() {
         setDateValue(date);
         setTimeValue(time);
         setSubmitSuccess(
-          `Pengingat untuk "${selectedItem.title}" berhasil dijadwalkan.`
+          `Pengingat untuk "${selectedItem.title}" berhasil dijadwalkan.${pushNote}`
         );
 
         if (created) {
