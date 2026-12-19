@@ -58,6 +58,8 @@ export default function TrackerDeleteDialog({
                 <img
                   src={posterUrl}
                   alt={item.title || "Poster"}
+                  loading="lazy"
+                  decoding="async"
                   className="h-full w-full object-cover"
                 />
               ) : (
