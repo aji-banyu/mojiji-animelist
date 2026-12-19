@@ -1,10 +1,10 @@
 ---
-title: "Catatan Rilis & Release Candidate (MJ-107, MJ-163)"
+title: "Catatan Rilis & Release Candidate (MJ-107, MJ-163, MJ-180)"
 sidebar_position: 12
 tags: [infrastruktur, devops, release, release-candidate, changelog, staging, production]
 ---
 
-# Catatan Rilis & Release Candidate (`v1.0.0-mvp` & `v1.1.0-rc1`)
+# Catatan Rilis & Release Candidate (`v1.0.0-mvp`, `v1.1.0-rc1`, `v1.1.0`)
 
 Dokumen ini mencatat riwayat resmi penandaan versi (*Git Tagging*), lingkup fitur dan infrastruktur pada setiap rilis, bukti verifikasi pasca-deploy, serta serah terima antar-peran untuk proyek **Mojiji AnimeList**.
 
@@ -26,12 +26,43 @@ flowchart LR
 
 | Tag / Versi | Milestone & Tiket | Branch / Commit Target | Lingkungan & URL Publik | Status |
 | :--- | :--- | :--- | :--- | :---: |
-| **`v1.0.0-mvp`** | Sprint 1 / Rilis MVP UTS (`MJ-106`, `MJ-107`) | `main` (`9cb5b84` — PR `#289`) | Production (`https://mojiji.web.id`) | **Live (Production)** |
+| **`v1.0.0-mvp`** | Sprint 1 / Rilis MVP UTS (`MJ-106`, `MJ-107`) | `main` (`9cb5b84` — PR `#289`) | Production (`https://mojiji.web.id`) | **Arsip Rilis MVP** |
 | **`v1.1.0-rc1`** | Sprint 2 Release Candidate 1 (`MJ-163`) | `develop` (`097fe98` — PR `#446`) | Staging (`https://staging.mojiji.web.id`) | **Live (Staging RC)** |
+| **`v1.1.0`** | Sprint 2 Lengkap & Stabilisasi Produksi (`MJ-180`) | `main` (`5b537d6` — PR `#469`) | Production (`https://mojiji.web.id`) | **Live (Production)** |
 
 ---
 
-## 3. Release Candidate Sprint 2 — `v1.1.0-rc1` (Tiket `MJ-163`)
+## 3. Rilis Production Sprint 2 — `v1.1.0` (Tiket `MJ-180`)
+
+| Parameter | Nilai Verifikasi |
+| :--- | :--- |
+| **Nama Tag Git** | `v1.1.0` (*Annotated Tag*) |
+| **Commit Target (`main`)** | `5b537d6` (`Merge pull request #469 from aji-banyu/develop`) |
+| **Image Tag Produksi** | `prod-5b537d67891ccd14c4e1f619b6bc56834dd908b2` |
+| **Tagger & Tanggal** | `aji-banyu` — 20 Desember 2026 |
+| **Lingkungan Target** | Production (`https://mojiji.web.id`, **6 Microservices + Caddy**) |
+| **Backup Pre-Migration** | `backups/mojiji_prod_backup_20261219_184407.sql` (`599.314` bytes) |
+| **Tautan Release GitHub** | `https://github.com/aji-banyu/mojiji-animelist/releases/tag/v1.1.0` |
+
+### A. Cakupan Fitur & Stabilisasi pada `v1.1.0`
+1. **Seluruh Fitur Sprint 1 & Sprint 2 Live di Production (`https://mojiji.web.id`):**
+   * Auth & Profil (`US-007`, `US-002`, `US-010`), Katalog & Detail (`US-001`, `US-008`), Watchlist Tracker (`US-003`, `US-004`, `US-009`), Komentar (`US-005` — `interaction-service`), Mode Terang/Gelap (`US-011`), serta Manual Reminder & Web Push (`US-006` — `notification-service` + `/sw.js`).
+2. **Stabilisasi Produksi & Isolasi Jaringan (`MJ-180`):**
+   * Isolasi jaringan bridge internal Production (`mojiji_prod_internal`) dan pemakaian nama container Production eksplisit (`mojiji_*_server_production`) pada `docker-compose.prod.yml` agar DNS antar-service Production tidak pernah tertukar dengan container Staging di `compose_default`.
+   * Penguatan `keepAlive`, `idleTimeoutMillis`, dan retry 1x pada error koneksi pooler PostgreSQL (`services/{user,tracker,interaction,notification}-service/src/config/db.js`) serta retry/normalisasi error `tenraiClient.js`.
+   * Pipeline `production.yml` dengan tag SHA imutabel, pencatatan `.last_good_tag`, healthcheck *fail-closed* pada seluruh gateway route & edge Caddy, dan auto-rollback bila healthcheck gagal.
+
+### B. Bukti Verifikasi Deployment Live (`production.yml` pada `5b537d6`)
+* **Backup & Migrasi:** Pre-migration `pg_dump` berhasil (`599.314` bytes) dan `dbmate up` berjalan normal.
+* **Healthcheck Otomatis:** Seluruh 6 service Production (`/health`, `/api/auth/health`, `/api/catalog/health`, `/api/comments/health`, `/api/notifications/health`) dan edge Caddy `https://mojiji.web.id/api/health` lolos verifikasi, dan URL publik `https://mojiji.web.id` terkonfirmasi normal di browser.
+* **Konsumsi RAM Aktual (13 Kontainer Aktif Bersamaan — 6 Prod + 6 Staging + Caddy):**
+  * 6 Kontainer Production: **`127.00 MiB`** (`api-gateway` 17.21 MiB, `user-service` 22.28 MiB, `catalog-service` 23.62 MiB, `tracker-service` 20.71 MiB, `interaction-service` 20.89 MiB, `notification-service` 22.29 MiB).
+  * 6 Kontainer Staging + Caddy: **`130.41 MiB`** (Total 13 kontainer: **`257.41 MiB`**).
+  * Host `free -m`: **`795 MB` used / `1.967 MB` (40.42%)**, **`1.172 MB` available**, Swap `23 MB / 2.047 MB`.
+
+---
+
+## 4. Release Candidate Sprint 2 — `v1.1.0-rc1` (Tiket `MJ-163`)
 
 | Parameter | Nilai Verifikasi |
 | :--- | :--- |
@@ -72,7 +103,7 @@ git push origin v1.1.0-rc1
 
 ---
 
-## 4. Rilis Production MVP (Sprint 1 / UTS) — `v1.0.0-mvp` (Tiket `MJ-106`, `MJ-107`)
+## 5. Rilis Production MVP (Sprint 1 / UTS) — `v1.0.0-mvp` (Tiket `MJ-106`, `MJ-107`)
 
 | Parameter | Nilai Verifikasi |
 | :--- | :--- |
@@ -97,13 +128,14 @@ git push origin v1.1.0-rc1
 
 ---
 
-## 5. Handoff Menuju Rilis Production Sprint 2 (`MJ-180`)
+## 6. Handoff Rilis Production Sprint 2 (`MJ-180` → `MJ-177`, `MJ-178`)
 
-Dengan aktifnya tag **`v1.1.0-rc1`** di Staging, prasyarat menuju rilis Production **`v1.1.0`**:
+Seluruh prasyarat dan eksekusi **`MJ-180`** telah selesai dengan terbitnya rilis **`v1.1.0`** (`5b537d6`) di `https://mojiji.web.id`:
 * **Backend (`MJ-171`):** Selesai (`docs/deployment/konfigurasi-produksi.md`, PR `#420`).
-* **Frontend (`MJ-168`):** Selesai (`apps/web` build statis, `404` Caddy mount, & Service Worker terverifikasi di `develop`).
-* **DBA (`MJ-174`):** Selesai ([`review-migrasi-production.md`](../database/review-migrasi-production.md) — migrasi `004–008` & pre-migration `pg_dump` siap otomatis di Production).
-* **DevOps (`MJ-180`):** Pull Request `develop` → `main`, eksekusi `production.yml` (`PROD_VAPID_*` aktif terpisah, backup `pg_dump`, migrasi `004–008`, aktivasi 6 kontainer port `5000–5005`), cek `docker stats`, smoke test, dan pasang tag **`v1.1.0`**.
+* **Frontend (`MJ-168`):** Selesai (`apps/web` build statis, `404` Caddy mount, & Service Worker terverifikasi).
+* **DBA (`MJ-174`):** Selesai ([`review-migrasi-production.md`](../database/review-migrasi-production.md) — migrasi `004–008` & pre-migration `pg_dump` otomatis terverifikasi di Production).
+* **DevOps (`MJ-180`):** Selesai (PR `#469` merge `develop` → `main` `5b537d6`, backup `599.314` bytes, 6 kontainer Production `127.00 MiB`, host RAM `40.42%`, tag & GitHub Release `v1.1.0` terbit).
+* **Handoff ke QA (Nadia):** Production versi lengkap **`v1.1.0`** di `https://mojiji.web.id` siap untuk eksekusi **`MJ-177`** (Smoke test di URL publik) dan **`MJ-178`** (Uji alur lengkap di Production).
 
 ---
-*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai arsip rilis resmi proyek untuk tiket **MJ-107** (Sprint 1) dan **MJ-163** (Sprint 2).*
+*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai arsip rilis resmi proyek untuk tiket **MJ-107** (Sprint 1), **MJ-163** (Sprint 2 RC), dan **MJ-180** (Rilis Production Sprint 2 `v1.1.0`).*

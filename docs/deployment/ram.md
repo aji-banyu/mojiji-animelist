@@ -134,6 +134,18 @@ Berdasarkan snapshot pembanding saat **Staging Environment Toggle** dimatikan (`
 ### F. Klarifikasi Indikator RAM Panel Provider vs Realita Kontainer
 Dashboard hypervisor provider (KVM/Proxmox) terkadang menampilkan persentase penggunaan RAM lebih tinggi karena turut menghitung *page buffer/cache* kernel Linux (**784 MB**). Di dalam sistem operasi Linux (`free -m`), memori cache tersebut langsung dilepaskan otomatis ketika aplikasi membutuhkan ruang tambahan, sehingga kapasitas bebas riil host tetap **1.182 MB (60.09%)**.
 
+### G. Verifikasi Empiris Penuh Pasca-Rilis Production Sprint 2 (`MJ-180` — 20 Desember 2026)
+
+Snapshot riil diambil langsung dari log pipeline `production.yml` saat rilis **`v1.1.0`** (`5b537d6` — image `prod-5b537d67891ccd14c4e1f619b6bc56834dd908b2`), ketika **seluruh 13 kontainer** (**6 Production + 6 Staging + Caddy**) berjalan bersamaan:
+
+| Lingkungan | Rincian Konsumsi Kontainer (`docker stats --no-stream`) | Subtotal RAM |
+| :--- | :--- | :---: |
+| **6 Microservices Production** | `api-gateway` (`17.21 MiB`), `user-service` (`22.28 MiB`), `catalog-service` (`23.62 MiB`), `tracker-service` (`20.71 MiB`), `interaction-service` (`20.89 MiB`), `notification-service` (`22.29 MiB`) | **127.00 MiB** |
+| **6 Microservices Staging + Caddy** | `api-gateway` (`13.86 MiB`), `user-service` (`19.63 MiB`), `catalog-service` (`18.10 MiB`), `tracker-service` (`17.91 MiB`), `interaction-service` (`18.40 MiB`), `notification-service` (`20.89 MiB`), `caddy` (`21.62 MiB`) | **130.41 MiB** |
+| **TOTAL 13 KONTAINER AKTIF** | Seluruh stack Production & Staging menyala serentak | **257.41 MiB** |
+
+* **Metrik Host (`free -m`):** Used **`795 MB`** (**40.42%** dari `1.967 MB`), Available **`1.172 MB`** (**59.58%**), Buff/Cache `1.278 MB`, Swap `23 MB / 2.047 MB` — **lebih rendah dari proyeksi awal `845 MB` (`42.96%`)** dan jauh di bawah ambang batas 75% PRD (`1.536 MB`).
+
 ---
 
 ## 4. Perbandingan Anggaran Teoritis vs Pengukuran Riil (6 Microservices)

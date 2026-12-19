@@ -35,7 +35,7 @@
 
 Mojiji AnimeList adalah aplikasi web full-stack modern yang dibangun untuk memenuhi standar rekayasa perangkat lunak pada mata kuliah Pemrograman Web Framework. Proyek ini mengimplementasikan pola arsitektur **microservices terdistribusi** yang berjalan di atas infrastruktur awan berbasis biaya nol (*zero-cost cloud infrastructure*).
 
-Sistem ini memisahkan secara tegas tanggung jawab antarmuka pengguna, gerbang routing (*API gateway*), dan 6 layanan mikro domain bisnis. Dengan menerapkan optimasi runtime Node.js (`mem_limit: 96m`, heap limit `64 MB`) dan kompilasi statis Next.js, seluruh ekosistem aplikasi dapat beroperasi secara simultan di atas server VPS Xeon Shared berkapasitas 2 GB RAM dan 20 GB NVMe dengan stabilitas tinggi (total konsumsi aktual 6 service Staging + Caddy sekitar **125 MiB**, dan total 11 kontainer Staging + Production bersamaan sekitar **246.6 MiB**).
+Sistem ini memisahkan secara tegas tanggung jawab antarmuka pengguna, gerbang routing (*API gateway*), dan 6 layanan mikro domain bisnis. Dengan menerapkan optimasi runtime Node.js (`mem_limit: 96m`, heap limit `64 MB`) dan kompilasi statis Next.js, seluruh ekosistem aplikasi dapat beroperasi secara simultan di atas server VPS Xeon Shared berkapasitas 2 GB RAM dan 20 GB NVMe dengan stabilitas tinggi (total konsumsi aktual **13 kontainer** 6 Staging + 6 Production + Caddy bersamaan sekitar **257.4 MiB**, dengan RAM terpakai host **40.42%**).
 
 *Pernyataan Kepatuhan Konten:* Mojiji berfokus sepenuhnya pada fungsi manajemen katalog, pencatatan progres daftar pantau (*watchlist tracker*), dan interaksi personal penggemar. Platform ini **tidak menyediakan fasilitas penayangan video streaming maupun pembacaan manga secara ilegal**, melainkan memanfaatkan metadata legal dari Tenrai API v1.
 
@@ -45,8 +45,8 @@ Sistem ini memisahkan secara tegas tanggung jawab antarmuka pengguna, gerbang ro
 
 | Lingkungan | Status Operasional | Tautan URL Publik | Tahap Milestone |
 | :--- | :--- | :--- | :--- |
-| **Staging** | **Online (Always-On)** | [staging.mojiji.web.id](https://staging.mojiji.web.id) | Sprint 2 Release Candidate (`v1.1.0-rc1` — MJ-163) |
-| **Production** | **Live (MVP `v1.0.0-mvp`)** | [mojiji.web.id](https://mojiji.web.id) | Rilis Publik Sprint 1 (Bersiap menuju rilis Sprint 2 `v1.1.0`) |
+| **Staging** | **Online (Always-On)** | [staging.mojiji.web.id](https://staging.mojiji.web.id) | Sprint 2 Release Candidate (`v1.1.0-rc1` — MJ-163) & Stabilisasi |
+| **Production** | **Live (`v1.1.0` — Sprint 2)** | [mojiji.web.id](https://mojiji.web.id) | Rilis Lengkap Sprint 2 (`v1.1.0` — MJ-180) |
 | **Dokumentasi** | **Docusaurus-Ready** | Direktori `docs/` | Navigasi Terstruktur (Posisi 1 s.d. 12) & Diagram Mermaid |
 
 ---
@@ -213,7 +213,7 @@ mojiji-animelist/
 
 Infrastruktur Mojiji dirancang dengan kepatuhan terhadap prinsip rekayasa sistem yang andal:
 * **Zero-Build on VPS:** Peladen VPS dilarang keras menjalankan kompilasi berat seperti `docker build` atau `npm run build`. Seluruh proses build diselesaikan oleh runner GitHub Actions di cloud, dan VPS hanya bertindak sebagai runtime penarik image matang dari GitHub Container Registry (GHCR).
-* **Alokasi Memori Efisien:** Setiap kontainer backend dibatasi `mem_limit: 96m` pada level cgroup Docker dan batas heap V8 `NODE_OPTIONS="--max-old-space-size=64"`. Berdasarkan pengukuran empiris live di VPS (Sprint 2), total konsumsi **6 microservices Staging + Caddy** hanya menyentuh **~125 MiB** (dan **~246.6 MiB** saat Staging + Production berjalan bersamaan dari kapasitas 2 GB RAM fisik).
+* **Alokasi Memori Efisien:** Setiap kontainer backend dibatasi `mem_limit: 96m` pada level cgroup Docker dan batas heap V8 `NODE_OPTIONS="--max-old-space-size=64"`. Berdasarkan pengukuran empiris live di VPS pasca-rilis `v1.1.0`, total konsumsi **13 kontainer** (6 Staging + 6 Production + Caddy) hanya **257.41 MiB** (**40.42%** RAM host terpakai dari 2 GB RAM fisik).
 * **Zero Data Loss Rollback:** Skrip rollback (`deploy.sh` dan `rollback.sh`) dirancang untuk tidak pernah menjalankan pembatalan migrasi `dbmate down` secara otomatis guna mencegah hilangnya data pengguna. Seluruh perubahan skema DDL wajib bersifat kompatibel maju (*backward-compatible*).
 
 ---
