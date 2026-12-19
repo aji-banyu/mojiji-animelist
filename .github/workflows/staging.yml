@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - develop
+  workflow_dispatch:
 
 concurrency:
   group: deploy-staging
@@ -16,6 +17,7 @@ env:
 
 jobs:
   build-frontend:
+    name: Build Frontend Staging (Next.js Static Export)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -25,6 +27,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: 'apps/web/package-lock.json'
 
       - name: Build Next.js Static Site
         working-directory: ./apps/web
@@ -45,6 +49,7 @@ jobs:
           path: ./apps/web/out/
 
   build-backend:
+    name: Build & Push Backend Images Staging (GHCR)
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -71,6 +76,7 @@ jobs:
           TAG=latest docker compose -f infra/compose/docker-compose.server.yml push
 
   transfer-to-vps:
+    name: Transfer Release Files to Staging VPS
     needs: [build-frontend, build-backend]
     runs-on: ubuntu-latest
     steps:
@@ -94,6 +100,7 @@ jobs:
           target: "/home/${{ secrets.USERNAME_VPS }}/mojiji-staging"
 
   deploy:
+    name: Execute Staging Deployment & Rollout
     needs: transfer-to-vps
     runs-on: ubuntu-latest
     steps:
