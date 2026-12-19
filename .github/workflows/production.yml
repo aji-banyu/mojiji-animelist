@@ -212,22 +212,31 @@ jobs:
 
             echo "Pemeriksaan kesehatan API Gateway & layanan Production..."
             HEALTH_OK=false
+            LAST_FAIL=""
             for i in $(seq 1 12); do
-              if docker exec mojiji_gateway_server_production wget -qO- http://127.0.0.1:5000/health > /dev/null 2>&1 \
-                && docker exec mojiji_gateway_server_production wget -qO- http://127.0.0.1:5000/api/auth/health > /dev/null 2>&1 \
-                && docker exec mojiji_gateway_server_production wget -qO- http://127.0.0.1:5000/api/catalog/health > /dev/null 2>&1 \
-                && docker exec mojiji_gateway_server_production wget -qO- http://127.0.0.1:5000/api/comments/health > /dev/null 2>&1 \
-                && docker exec mojiji_gateway_server_production wget -qO- http://127.0.0.1:5000/api/notifications/health > /dev/null 2>&1 \
-                && curl -fsS --resolve mojiji.web.id:443:127.0.0.1 https://mojiji.web.id/api/health > /dev/null 2>&1; then
+              LAST_FAIL=""
+              if ! docker exec mojiji_gateway_server_production wget -qO- http://127.0.0.1:5000/health >/dev/null 2>&1; then
+                LAST_FAIL="gateway /health"
+              elif ! docker exec mojiji_gateway_server_production wget -qO- http://127.0.0.1:5000/api/auth/health >/dev/null 2>&1; then
+                LAST_FAIL="user-service /api/auth/health"
+              elif ! docker exec mojiji_gateway_server_production wget -qO- http://127.0.0.1:5000/api/catalog/health >/dev/null 2>&1; then
+                LAST_FAIL="catalog-service /api/catalog/health"
+              elif ! docker exec mojiji_gateway_server_production wget -qO- http://127.0.0.1:5000/api/comments/health >/dev/null 2>&1; then
+                LAST_FAIL="interaction-service /api/comments/health"
+              elif ! docker exec mojiji_gateway_server_production wget -qO- http://127.0.0.1:5000/api/notifications/health >/dev/null 2>&1; then
+                LAST_FAIL="notification-service /api/notifications/health"
+              elif ! curl -fsS --max-time 5 --resolve mojiji.web.id:443:127.0.0.1 https://mojiji.web.id/api/health >/dev/null 2>&1; then
+                LAST_FAIL="caddy https://mojiji.web.id/api/health"
+              else
                 HEALTH_OK=true
                 break
               fi
-              echo "Menunggu seluruh service production sehat... ($i/12)"
+              echo "Menunggu service production sehat ($i/12) - belum siap: $LAST_FAIL"
               sleep 5
             done
 
             if [ "$HEALTH_OK" != "true" ]; then
-              echo "❌ Healthcheck Production GAGAL! Memulai Auto-Rollback ke tag stabil: $PREV_TAG"
+              echo "❌ Healthcheck Production GAGAL pada: $LAST_FAIL"
               docker compose -p mojiji-prod --env-file .env -f infra/compose/docker-compose.prod.yml logs --tail=40 || true
               sed -i "s/^TAG=.*/TAG=${PREV_TAG}/" .env
               TAG="$PREV_TAG" docker compose -p mojiji-prod --env-file .env -f infra/compose/docker-compose.prod.yml pull api-gateway user-service catalog-service tracker-service interaction-service notification-service || true

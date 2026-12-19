@@ -104,10 +104,10 @@ jobs:
           username: ${{ secrets.USERNAME_VPS }}
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: ${{ secrets.PORT_VPS || 21185 }}
-          script_stop: true
           script: |
             set -e
-            
+
+            echo "[1/6] Masuk ke direktori staging & catat tag sebelumnya..."
             cd /home/${{ secrets.USERNAME_VPS }}/mojiji-staging
 
             if [ -f .last_good_tag ] && [ -s .last_good_tag ]; then
@@ -117,7 +117,9 @@ jobs:
             else
               PREV_TAG="latest"
             fi
+            echo "Tag stabil sebelumnya: $PREV_TAG | Tag baru: ${{ env.IMAGE_TAG }}"
 
+            echo "[2/6] Menulis .env staging (chmod 600)..."
             # Tanda kutip ganda ditambahkan pada rahasia agar aman dari karakter khusus
             cat << 'ENVFILE' > .env
             APP_ENV=staging
@@ -142,32 +144,49 @@ jobs:
 
             chmod 600 .env
 
-            docker compose --env-file .env -f infra/compose/docker-compose.server.yml pull caddy api-gateway user-service catalog-service tracker-service interaction-service notification-service
+            echo "[3/6] Pull 6 image backend staging dari GHCR..."
+            docker compose --env-file .env -f infra/compose/docker-compose.server.yml pull api-gateway user-service catalog-service tracker-service interaction-service notification-service
+
+            echo "[4/6] Menjalankan migrasi database staging (dbmate up)..."
             docker compose --env-file .env -f infra/compose/docker-compose.server.yml run --rm -e DATABASE_URL="${{ secrets.STAGING_DATABASE_URL }}" migrate --migrations-dir /db/migrations --no-dump-schema up
+
+            echo "[5/6] Menyalakan container staging & reload Caddy..."
             docker compose --env-file .env -f infra/compose/docker-compose.server.yml up -d --remove-orphans caddy api-gateway user-service catalog-service tracker-service interaction-service notification-service
             sleep 2
             docker exec mojiji_caddy_server_staging caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile 2>/dev/null || docker restart mojiji_caddy_server_staging
 
+            echo "[6/6] Verifikasi healthcheck seluruh layanan staging..."
             HEALTH_OK=false
+            LAST_FAIL=""
             for i in $(seq 1 12); do
-              if docker exec mojiji_gateway_server_staging wget -qO- http://127.0.0.1:4000/health > /dev/null 2>&1 \
-                && docker exec mojiji_gateway_server_staging wget -qO- http://127.0.0.1:4000/api/auth/health > /dev/null 2>&1 \
-                && docker exec mojiji_gateway_server_staging wget -qO- http://127.0.0.1:4000/api/catalog/health > /dev/null 2>&1 \
-                && docker exec mojiji_gateway_server_staging wget -qO- http://127.0.0.1:4000/api/comments/health > /dev/null 2>&1 \
-                && docker exec mojiji_gateway_server_staging wget -qO- http://127.0.0.1:4000/api/notifications/health > /dev/null 2>&1 \
-                && curl -fsS --resolve staging.mojiji.web.id:443:127.0.0.1 https://staging.mojiji.web.id/api/health > /dev/null 2>&1; then
+              LAST_FAIL=""
+              if ! docker exec mojiji_gateway_server_staging wget -qO- http://127.0.0.1:4000/health >/dev/null 2>&1; then
+                LAST_FAIL="gateway /health"
+              elif ! docker exec mojiji_gateway_server_staging wget -qO- http://127.0.0.1:4000/api/auth/health >/dev/null 2>&1; then
+                LAST_FAIL="user-service /api/auth/health"
+              elif ! docker exec mojiji_gateway_server_staging wget -qO- http://127.0.0.1:4000/api/catalog/health >/dev/null 2>&1; then
+                LAST_FAIL="catalog-service /api/catalog/health"
+              elif ! docker exec mojiji_gateway_server_staging wget -qO- http://127.0.0.1:4000/api/comments/health >/dev/null 2>&1; then
+                LAST_FAIL="interaction-service /api/comments/health"
+              elif ! docker exec mojiji_gateway_server_staging wget -qO- http://127.0.0.1:4000/api/notifications/health >/dev/null 2>&1; then
+                LAST_FAIL="notification-service /api/notifications/health"
+              elif ! curl -fsS --max-time 5 --resolve staging.mojiji.web.id:443:127.0.0.1 https://staging.mojiji.web.id/api/health >/dev/null 2>&1; then
+                LAST_FAIL="caddy https://staging.mojiji.web.id/api/health"
+              else
                 HEALTH_OK=true
                 break
               fi
-              echo "Menunggu seluruh service staging sehat... ($i/12)"
+              echo "Menunggu service staging sehat ($i/12) - belum siap: $LAST_FAIL"
               sleep 5
             done
 
             if [ "$HEALTH_OK" != "true" ]; then
-              echo "❌ Healthcheck Staging GAGAL! Memulai Auto-Rollback ke tag stabil: $PREV_TAG"
+              echo "❌ Healthcheck Staging GAGAL pada: $LAST_FAIL"
+              echo "=== Log Container Staging (40 baris terakhir) ==="
               docker compose --env-file .env -f infra/compose/docker-compose.server.yml logs --tail=40 || true
+              echo "=== Memulai Auto-Rollback ke tag stabil: $PREV_TAG ==="
               sed -i "s/^TAG=.*/TAG=${PREV_TAG}/" .env
-              TAG="$PREV_TAG" docker compose --env-file .env -f infra/compose/docker-compose.server.yml pull caddy api-gateway user-service catalog-service tracker-service interaction-service notification-service || true
+              TAG="$PREV_TAG" docker compose --env-file .env -f infra/compose/docker-compose.server.yml pull api-gateway user-service catalog-service tracker-service interaction-service notification-service || true
               TAG="$PREV_TAG" docker compose --env-file .env -f infra/compose/docker-compose.server.yml up -d --remove-orphans caddy api-gateway user-service catalog-service tracker-service interaction-service notification-service
               docker exec mojiji_caddy_server_staging caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile 2>/dev/null || docker restart mojiji_caddy_server_staging
               exit 1
