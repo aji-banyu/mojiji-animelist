@@ -226,7 +226,7 @@ Seluruh berkas dokumentasi di folder `docs/` telah dipasangi metadata frontmatte
   * [Peta Environment & Manajemen Rahasia](docs/deployment/environment.md) (Posisi 1 - MJ-035)
   * [Panduan Docker Dev Lokal & Konvensi Peran Tim](docs/deployment/panduan-docker-tim.md) (Posisi 2 - MJ-051)
   * [Setup, Hardening & Keamanan Peladen VPS](docs/deployment/setup-vps.md) (Posisi 3 - MJ-053)
-  * [Konfigurasi Domain, Caddy & HTTPS Otomatis](docs/deployment/domain-https.md) (Posisi 4 - MJ-054)
+  * [Konfigurasi Domain, Caddy & HTTPS Otomatis](docs/deployment/domain-https.md) (Posisi 4 - MJ-054 & MJ-182)
   * [Laporan Pengukuran RAM Empiris & Mode Always-On](docs/deployment/ram.md) (Posisi 5 - MJ-089, MJ-127, MJ-144)
   * [Panduan Deployment CI/CD Zero-Build & SOP Server](docs/deployment/deployment.md) (Posisi 6 - MJ-090)
   * [Inventaris Batasan Free Hosting & Mitigasi Risiko](docs/deployment/batas-hosting.md) (Posisi 7 - MJ-090 & MJ-164)
