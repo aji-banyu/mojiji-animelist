@@ -1001,7 +1001,8 @@ div[data-nextjs-dev-tools-indicator] {
 }
 
 /* Sembunyikan Navbar pada halaman 404 (not-found.js) */
-body:has([data-not-found="true"]) > header {
+body:has([data-not-found="true"]) > header,
+body:has([data-not-found="true"]) > nav[aria-label="Navigasi Mobile"] {
   display: none;
 }
 

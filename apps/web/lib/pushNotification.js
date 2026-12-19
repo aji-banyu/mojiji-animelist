@@ -1,6 +1,25 @@
 import { getVapidPublicKeyApi, subscribePushApi } from "@/lib/api";
 
 const SERVICE_WORKER_PATH = "/sw.js";
+const PERMISSION_PROMPT_TIMEOUT_MS = 8000;
+const SW_READY_TIMEOUT_MS = 8000;
+const PUSH_SUBSCRIBE_TIMEOUT_MS = 10000;
+
+/**
+ * Membungkus promise API peramban dengan batas waktu agar UI tidak tertahan saat dialog izin/SW macet.
+ */
+function withTimeout(promise, ms, timeoutMessage) {
+  let timerId;
+  const timeoutPromise = new Promise((_, reject) => {
+    timerId = setTimeout(() => {
+      reject(new Error(timeoutMessage));
+    }, ms);
+  });
+
+  return Promise.race([Promise.resolve(promise), timeoutPromise]).finally(() => {
+    clearTimeout(timerId);
+  });
+}
 
 /**
  * Mengecek apakah browser mendukung Service Worker, Notification API, dan PushManager.
@@ -69,7 +88,11 @@ export async function registerReminderServiceWorker() {
     throw new Error("Peramban tidak mendukung Service Worker atau Web Push.");
   }
   await navigator.serviceWorker.register(SERVICE_WORKER_PATH, { scope: "/" });
-  return await navigator.serviceWorker.ready;
+  return await withTimeout(
+    navigator.serviceWorker.ready,
+    SW_READY_TIMEOUT_MS,
+    "Service Worker belum aktif tepat waktu. Muat ulang halaman atau buka lewat peramban reguler."
+  );
 }
 
 function extractSubscriptionPayload(subscription) {
@@ -129,7 +152,33 @@ export async function syncPushSubscription({ requestPermissionIfDefault = false 
       };
     }
 
-    permission = await window.Notification.requestPermission();
+    try {
+      permission = await withTimeout(
+        window.Notification.requestPermission(),
+        PERMISSION_PROMPT_TIMEOUT_MS,
+        "PERMISSION_TIMEOUT"
+      );
+    } catch (err) {
+      const currentPermission = getBrowserNotificationPermission();
+      if (err?.message === "PERMISSION_TIMEOUT") {
+        return {
+          ok: false,
+          status: "permission_timeout",
+          permission: currentPermission,
+          subscribed: false,
+          message:
+            "Dialog izin notifikasi tidak merespons pada peramban atau mode saat ini. Pastikan tidak memakai mode penyamaran, atau izinkan notifikasi lewat ikon gembok di bilah alamat.",
+        };
+      }
+      return {
+        ok: false,
+        status: "error",
+        permission: currentPermission,
+        subscribed: false,
+        message:
+          err?.message || "Gagal meminta izin notifikasi dari peramban.",
+      };
+    }
   }
 
   if (permission === "denied") {
@@ -222,7 +271,11 @@ export async function syncPushSubscription({ requestPermissionIfDefault = false 
 
   let subscription = null;
   try {
-    subscription = await registration.pushManager.getSubscription();
+    subscription = await withTimeout(
+      registration.pushManager.getSubscription(),
+      5000,
+      "GET_SUBSCRIPTION_TIMEOUT"
+    );
   } catch {
     subscription = null;
   }
@@ -244,10 +297,14 @@ export async function syncPushSubscription({ requestPermissionIfDefault = false 
 
   if (!subscription) {
     try {
-      subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey,
-      });
+      subscription = await withTimeout(
+        registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey,
+        }),
+        PUSH_SUBSCRIBE_TIMEOUT_MS,
+        "Permintaan langganan Web Push melewati batas waktu. Silakan coba lagi."
+      );
     } catch (err) {
       return {
         ok: false,

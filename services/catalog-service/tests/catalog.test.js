@@ -1,6 +1,7 @@
 const assert = require("assert");
 const { normalizeItem, normalizeList } = require("../src/adapters/catalogAdapter");
 const { verifyInternalKey } = require("../src/middlewares/internalAuthMiddleware");
+const { fetchTenrai } = require("../src/services/tenraiClient");
 
 function createMockRes() {
   return {
@@ -17,10 +18,11 @@ function createMockRes() {
   };
 }
 
-function runTests() {
+async function runTests() {
   console.log("\n[TEST] Memulai pengujian unit Catalog Service...");
 
   const originalInternalKey = process.env.INTERNAL_KEY;
+  const originalFetch = global.fetch;
   process.env.INTERNAL_KEY = "catalog-internal-secret";
 
   try {
@@ -117,11 +119,47 @@ function runTests() {
     else process.env.APP_ENV = prevAppEnv;
     console.log("  [PASS] 5. verifyInternalKey() menerapkan fail-closed (500) saat INTERNAL_KEY kosong di production");
 
-    console.log("\n[SUCCESS] Semua 5 pengujian unit Catalog Service berhasil 100%!\n");
+    // 6. fetchTenrai melakukan 1x retry pada error jaringan sesaat (mencegah 500 intermiten)
+    let attemptCount = 0;
+    global.fetch = async () => {
+      attemptCount += 1;
+      if (attemptCount === 1) {
+        const netErr = new TypeError("fetch failed");
+        netErr.cause = { code: "ECONNRESET" };
+        throw netErr;
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ data: { mal_id: 11, title: "Naruto" } }),
+      };
+    };
+    const retriedPayload = await fetchTenrai("/manga/11");
+    assert.strictEqual(attemptCount, 2);
+    assert.strictEqual(retriedPayload.data.mal_id, 11);
+    console.log("  [PASS] 6. fetchTenrai() berhasil melakukan 1x retry pada error jaringan sesaat");
+
+    // 7. fetchTenrai menormalisasi error jaringan berulang menjadi UPSTREAM_ERROR (bukan error mentah 500)
+    global.fetch = async () => {
+      const netErr = new TypeError("fetch failed");
+      netErr.cause = { code: "ECONNRESET" };
+      throw netErr;
+    };
+    let caughtCode = null;
+    try {
+      await fetchTenrai("/manga/11");
+    } catch (err) {
+      caughtCode = err.code;
+    }
+    assert.strictEqual(caughtCode, "UPSTREAM_ERROR");
+    console.log("  [PASS] 7. fetchTenrai() memetakan error jaringan persisten ke UPSTREAM_ERROR");
+
+    console.log("\n[SUCCESS] Semua 7 pengujian unit Catalog Service berhasil 100%!\n");
   } catch (err) {
     console.error("\n[FAIL] Pengujian Catalog Service gagal:", err);
     process.exitCode = 1;
   } finally {
+    global.fetch = originalFetch;
     if (originalInternalKey === undefined) delete process.env.INTERNAL_KEY;
     else process.env.INTERNAL_KEY = originalInternalKey;
   }

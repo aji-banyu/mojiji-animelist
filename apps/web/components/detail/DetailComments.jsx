@@ -145,9 +145,8 @@ function Avatar({ size = "md", avatarUrl = "", label = "", className = "" }) {
   return (
     <span
       aria-hidden="true"
-      className={`${
-        isSmall ? "h-5 w-5 sm:h-7 sm:w-7" : "h-6 w-6 sm:h-8 sm:w-8"
-      } shrink-0 overflow-hidden rounded-full bg-surface-2 border border-border text-text-2 flex items-center justify-center select-none ${className}`}
+      className={`${isSmall ? "h-5 w-5 sm:h-7 sm:w-7" : "h-6 w-6 sm:h-8 sm:w-8"
+        } shrink-0 overflow-hidden rounded-full bg-surface-2 border border-border text-text-2 flex items-center justify-center select-none ${className}`}
     >
       {resolvedUrl && !imgFailed ? (
         /* eslint-disable-next-line @next/next/no-img-element */
@@ -156,6 +155,8 @@ function Avatar({ size = "md", avatarUrl = "", label = "", className = "" }) {
           alt=""
           width={32}
           height={32}
+          loading="lazy"
+          decoding="async"
           onError={() => setImgFailed(true)}
           className="h-full w-full object-cover"
         />
@@ -1122,8 +1123,8 @@ export default function DetailComments({ type, malId }) {
               {sortedComments.map((comment) => {
                 const isOwner = Boolean(
                   user?.id &&
-                    comment.userId &&
-                    String(user.id) === String(comment.userId)
+                  comment.userId &&
+                  String(user.id) === String(comment.userId)
                 );
                 const replies = Array.isArray(comment.replies) ? comment.replies : [];
                 const isThreadExpanded = Boolean(expandedThreads[comment.id]);
@@ -1169,8 +1170,8 @@ export default function DetailComments({ type, malId }) {
                         {visibleReplies.map((reply) => {
                           const isReplyOwner = Boolean(
                             user?.id &&
-                              reply.userId &&
-                              String(user.id) === String(reply.userId)
+                            reply.userId &&
+                            String(user.id) === String(reply.userId)
                           );
                           return (
                             <CommentItem
