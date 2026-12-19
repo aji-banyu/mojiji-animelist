@@ -3,6 +3,14 @@
   <p><strong>Platform Pencatatan dan Pelacakan Anime & Manga Terpadu Berbasis Microservices</strong></p>
   <p>Aplikasi web modern berkinerja tinggi yang dirancang untuk memantau, mengkurasi, dan mengelola daftar tontonan anime serta bacaan manga secara terpadu, aman, dan efisien.</p>
 
+  <!-- CI/CD & Health Status Badges -->
+  <a href="https://github.com/aji-banyu/mojiji-animelist/actions/workflows/ci.yml" target="_blank"><img src="https://github.com/aji-banyu/mojiji-animelist/actions/workflows/ci.yml/badge.svg?branch=develop" alt="CI (Lint, Build & Test)" /></a>
+  <a href="https://github.com/aji-banyu/mojiji-animelist/actions/workflows/staging.yml" target="_blank"><img src="https://github.com/aji-banyu/mojiji-animelist/actions/workflows/staging.yml/badge.svg?branch=develop" alt="Staging Pipeline" /></a>
+  <a href="https://github.com/aji-banyu/mojiji-animelist/actions/workflows/production.yml" target="_blank"><img src="https://github.com/aji-banyu/mojiji-animelist/actions/workflows/production.yml/badge.svg?branch=main" alt="Production Pipeline" /></a>
+  <a href="https://github.com/aji-banyu/mojiji-animelist/actions/workflows/health-monitor.yml" target="_blank"><img src="https://github.com/aji-banyu/mojiji-animelist/actions/workflows/health-monitor.yml/badge.svg?branch=develop" alt="Health Monitor" /></a>
+
+  <br />
+
   <!-- Frontend Stack -->
   <a href="https://nextjs.org/docs" target="_blank"><img src="https://img.shields.io/badge/Next.js%2015-000000?style=for-the-badge&logo=next.js&logoColor=white" alt="Next.js" /></a>
   <a href="https://react.dev/" target="_blank"><img src="https://img.shields.io/badge/React%2019-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React" /></a>
@@ -47,7 +55,20 @@ Sistem ini memisahkan secara tegas tanggung jawab antarmuka pengguna, gerbang ro
 | :--- | :--- | :--- | :--- |
 | **Staging** | **Online (Always-On)** | [staging.mojiji.web.id](https://staging.mojiji.web.id) | Sprint 2 Release Candidate (`v1.1.0-rc1` — MJ-163) & Stabilisasi |
 | **Production** | **Live (`v1.1.0` — Sprint 2)** | [mojiji.web.id](https://mojiji.web.id) | Rilis Lengkap Sprint 2 (`v1.1.0` — MJ-180) |
-| **Dokumentasi** | **Docusaurus-Ready** | Direktori `docs/` | Navigasi Terstruktur (Posisi 1 s.d. 12) & Diagram Mermaid |
+| **Dokumentasi** | **Docusaurus-Ready** | Direktori `docs/` | Navigasi Terstruktur (Posisi 1 s.d. 14) & Diagram Mermaid |
+
+---
+
+## Pipeline CI/CD & Otomasi GitHub Actions
+
+| Workflow | Pemicu | Cakupan Utama |
+| :--- | :--- | :--- |
+| **`CI (Lint, Build & Test)`** (`.github/workflows/ci.yml`) | PR & push ke `develop`, manual | Lint, unit test, build 6 service & Next.js web, plus 23 skenario regression Postman/Newman (`postman-regression-report`). |
+| **`Staging Pipeline`** (`.github/workflows/staging.yml`) | Push ke `develop`, manual | Build static export & 6 image GHCR (`staging-<sha>`), migrasi `dbmate up`, deploy VPS, reload Caddy, healthcheck & auto-rollback. |
+| **`Production Pipeline`** (`.github/workflows/production.yml`) | Push ke `main`, manual | Build prod, push GHCR (`prod-<sha>`), backup `pg_dump` wajib, migrasi `dbmate up`, deploy terisolasi (`mojiji_prod_internal`), healthcheck & auto-rollback. |
+| **`Health Monitor`** (`.github/workflows/health-monitor.yml`) | Cron tiap 6 jam & manual | Probe `/health` & DB read pada Production/Staging + inspeksi RAM/Disk/Docker VPS via SSH. |
+| **`Staging Environment Toggle`** (`.github/workflows/staging-toggle.yml`) | Manual (`UP` / `DOWN`) | Menyalakan atau mematikan 6 kontainer backend Staging tanpa akses SSH. |
+| **`Ops - Caddy Server Control`** (`.github/workflows/ops-restart-caddy.yml`) | Manual (`reload` / `restart`) | Menyegarkan Caddy Reverse Proxy tanpa downtime. |
 
 ---
 
