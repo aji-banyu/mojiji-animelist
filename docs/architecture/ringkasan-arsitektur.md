@@ -7,8 +7,8 @@ tags: [architecture, backend, microservices, gateway, database, cache, docusauru
 # Ringkasan Arsitektur Sistem — Mojiji AnimeList
 
 * **Pemilik Dokumen:** Backend Engineering (Syafii)
-* **Referensi Awal:** `MJ-007` (diperbarui menyeluruh mengikuti arsitektur final 6 microservices Sprint 1 + Sprint 2)
-* **Status:** Terverifikasi terhadap implementasi `develop` (`v1.1.0-rc1` + `MJ-171` & `MJ-173`)
+* **Referensi Awal:** `MJ-007` (diperbarui menyeluruh mengikuti arsitektur final 6 microservices rilis `v1.1.0` — `MJ-191`)
+* **Status:** Terverifikasi terhadap implementasi `develop` & `main` (`v1.1.0` + `MJ-171`, `MJ-172`, `MJ-173`, `MJ-190`)
 
 ---
 
@@ -31,6 +31,7 @@ flowchart TB
     GW -->|/api/notifications, /api/notification| NotifSvc["Notification Service (:4005 / :5005)"]
 
     TrackerSvc -.->|/internal/catalog/* + x-internal-key| CatalogSvc
+    InteractSvc -.->|GET /api/users/public-profiles| UserSvc
     CatalogSvc --> Redis["Upstash Redis Cache"]
     CatalogSvc -->|Max 4 req/s| Tenrai["Tenrai API v1"]
 
@@ -49,11 +50,11 @@ Seluruh port microservice bersifat internal dalam jaringan Docker (`compose_defa
 
 | Layanan | Direktori | Port Staging / Lokal | Port Production | Penyimpanan / Upstream | Tanggung Jawab Utama |
 | :--- | :--- | :---: | :---: | :--- | :--- |
-| **API Gateway** | `services/api-gateway` | `4000` | `5000` | Stateless | Entry point `/api/*`, anti-spoofing header (`sanitizeHeaders`), verifikasi JWT cookie/Bearer, proteksi rute privat, dan injeksi `x-user-*` + `x-internal-key`. |
-| **User Service** | `services/user-service` | `4001` | `5001` | PostgreSQL (`user_service`) | Registrasi (`bcryptjs` cost 10), normalisasi email lowercase, login/logout cookie `HttpOnly`, rate limit login (15/15m), dan profil `GET /api/users/me`. |
-| **Catalog Service** | `services/catalog-service` | `4002` | `5002` | Upstash Redis + Tenrai API | Pencarian & detail anime/manga, adapter normalisasi metadata, antrean rate limit Tenrai (`4 req/detik`), cache TTL + stale fallback, serta rute internal `/internal/catalog/*`. |
-| **Tracker Service** | `services/tracker-service` | `4003` | `5003` | PostgreSQL (`tracker_service`) + Catalog Internal | Manajemen watchlist (`GET`/`POST`/`PATCH`/`DELETE`), increment progres `+1`, status canonical lowercase, dan isolasi kepemilikan data per `user_id`. |
-| **Interaction Service** | `services/interaction-service` | `4004` | `5004` | PostgreSQL (`interaction_service`) | Komentar publik berpaginasi, tulis komentar (sanitasi XSS + anti-spam 5/menit), dan hapus komentar milik sendiri (*strict ownership*). |
+| **API Gateway** | `services/api-gateway` | `4000` | `5000` | Stateless | Entry point `/api/*`, sanitasi header (`sanitizeHeaders`), verifikasi JWT cookie (`mojiji_session`/`mj_session`) atau Bearer, proteksi rute privat & mutasi komentar (`requireAuthForMutations`), dan injeksi `x-user-*` + `x-internal-key`. |
+| **User Service** | `services/user-service` | `4001` | `5001` | PostgreSQL (`user_service`) | Registrasi (`bcryptjs` cost 10), normalisasi email lowercase, login/logout cookie `HttpOnly`, rate limit login (15/15m), profil kustom `PATCH /api/users/me`, unggah media biner `user_media` (`2 MB`, magic bytes), dan `GET /api/users/public-profiles`. |
+| **Catalog Service** | `services/catalog-service` | `4002` | `5002` | Upstash Redis + Tenrai API | Pencarian & detail anime/manga, adapter normalisasi metadata, antrean rate limit Tenrai (`4 req/detik`) + 1x retry error jaringan, cache TTL + stale fallback, serta rute internal `/internal/catalog/*`. |
+| **Tracker Service** | `services/tracker-service` | `4003` | `5003` | PostgreSQL (`tracker_service`) + Catalog Internal | Manajemen watchlist (`GET`/`POST`/`PATCH`/`DELETE`), increment progres `+1`, status canonical lowercase, log historis `tracker_activities` (`GET`/`DELETE /activities`), dan isolasi kepemilikan data per `user_id`. |
+| **Interaction Service** | `services/interaction-service` | `4004` | `5004` | PostgreSQL (`interaction_service`) + User Service | Komentar publik & thread balasan (`parent_id`), SSE stream realtime (`/stream`), riwayat komentar profil (`/me`), pengayaan profil publik, sanitasi XSS + anti-spam 5/menit, dan hapus milik sendiri. |
 | **Notification Service** | `services/notification-service` | `4005` | `5005` | PostgreSQL (`notification_service`) + Web Push | Penyajian `VAPID_PUBLIC_KEY`, UPSERT Web Push subscription, CRUD pengingat (`remindAt >= +1m`), serta background worker polling 60 detik (`LIMIT 50`, auto-cleanup `404`/`410`). |
 
 ---
@@ -63,7 +64,8 @@ Seluruh port microservice bersifat internal dalam jaringan Docker (`compose_defa
 1. **Zero-Trust Header Eksternal:** `api-gateway` membersihkan seluruh header `x-user-id`, `x-user-name`, `x-user-email`, dan `x-internal-key` dari klien eksternal sebelum memverifikasi JWT dan menyuntikkan identitas resmi ke downstream.
 2. **Otorisasi Internal Fail-Closed:** Komunikasi downstream dilindungi `x-internal-key`. Pada lingkungan `production`, middleware internal menerapkan mode *fail-closed* (menolak permintaan bila `INTERNAL_KEY` belum terkonfigurasi).
 3. **Isolasi Kepemilikan Data (*Multi-Tenancy*):** Seluruh operasi baca/ubah/hapus data personal di `tracker-service`, `interaction-service`, dan `notification-service` memverifikasi kepemilikan terhadap `x-user-id` dari gateway dan mengembalikan `404 NOT_FOUND` untuk upaya akses lintas pengguna.
-4. **Logical Schema Separation:** Empat skema PostgreSQL (`user_service`, `tracker_service`, `interaction_service`, `notification_service`) terisolasi tanpa *cross-service foreign key*, dikelola sepenuhnya melalui migrasi bernomor `dbmate` (`001`–`007`), dengan 0 runtime DDL di kode aplikasi.
+4. **Logical Schema Separation:** Empat skema PostgreSQL (`user_service`, `tracker_service`, `interaction_service`, `notification_service`) terisolasi tanpa *cross-service foreign key*, dikelola sepenuhnya melalui migrasi bernomor `dbmate` (`001`–`008`), dengan 0 runtime DDL di kode aplikasi.
+5. **Ketahanan Koneksi Database & Upstream:** Keempat service ber-database menerapkan `keepAlive`, `idleTimeoutMillis: 15000`, `connectionTimeoutMillis: 5000`, dan 1x *transient retry* saat koneksi pooler Supabase terputus, sementara `catalog-service` melakukan 1x retry error jaringan (tanpa mengulang `429`).
 
 ---
 
@@ -87,6 +89,9 @@ Seluruh port microservice bersifat internal dalam jaringan Docker (`compose_defa
 * Kontrak API Komentar: [docs/api/interaction.md](../api/interaction.md)
 * Kontrak API Notifikasi & Reminder: [docs/api/notification.md](../api/notification.md)
 * Audit Keamanan Backend: [docs/api/keamanan.md](../api/keamanan.md)
+* Performa Cache & Batas Free Hosting: [docs/api/performa-dan-batas-hosting.md](../api/performa-dan-batas-hosting.md)
+* Uji Routing Gateway Production: [docs/api/hasil-uji-routing-production.md](../api/hasil-uji-routing-production.md)
 * Technical Review Lintas Service: [docs/architecture/technical-review.md](./technical-review.md)
 * Skema Database Lengkap Sprint 2: [docs/database/skema-sprint2.md](../database/skema-sprint2.md)
+* Review Migrasi Production (`004`–`008`): [docs/database/review-migrasi-production.md](../database/review-migrasi-production.md)
 * Konfigurasi Produksi Backend: [docs/deployment/konfigurasi-produksi.md](../deployment/konfigurasi-produksi.md)

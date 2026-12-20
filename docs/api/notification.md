@@ -6,12 +6,12 @@ tags: [backend, api, notification, reminder, web-push, sprint-2, docusaurus]
 
 # Dokumentasi API Notification Service & AC Reminder
 
-* **Tiket Terkait:** `MJ-116` (AC US-006), `MJ-124` (Review QA), `MJ-134`–`MJ-137` (Implementasi & Worker), & **`MJ-155` (Dokumentasi API Final Sprint 2)**
+* **Tiket Terkait:** `MJ-116` (AC US-006), `MJ-124` (Review QA), `MJ-134`–`MJ-137` (Implementasi & Worker), `MJ-155` (Sprint 2), & **`MJ-191` (Finalisasi API)**
 * **Fitur / Lingkup:** `US-006` — Pengingat Manual (*Manual Reminder*) & Web Push Notification
-* **Status Dokumen:** **Final Sprint 2** — 100% dicocokkan dengan kode aktual `services/notification-service` & `services/api-gateway` (9 Desember 2026)
+* **Status Dokumen:** **Final** — 100% dicocokkan dengan kode aktual `services/notification-service` & `services/api-gateway` (20 Desember 2026)
 * **Pemilik Dokumen:** Syafii (Backend)
 * **Reviewer:** Dika (Frontend), Nadia (QA), Ryan (DBA), Aji (DevOps)
-* **Port Layanan (Lokal):** `services/notification-service` (Port `4005`), diakses publik via API Gateway pada rute kanonikal `/api/notifications/*` (mendukung alias singular `/api/notification/*`)
+* **Port Layanan:** `services/notification-service` (Port `4005` Lokal/Staging, `5005` Production), diakses publik via API Gateway pada rute kanonikal `/api/notifications/*` (mendukung alias singular `/api/notification/*`)
 
 ---
 
@@ -391,7 +391,7 @@ Menghapus/membatalkan pengingat milik pengguna sendiri (*Strict Ownership Deleti
 ## 5. Skema Basis Data & Operasional Worker (VPS 2 GB)
 
 * **Migrasi DBA:** `database/migrations/007_create_notification_schema.sql` (`notification_service.reminders` dengan `updated_at` trigger + `notification_service.push_subscriptions` + 3 indeks). Lihat [skema-sprint2.md](../database/skema-sprint2.md).
-* **Connection Pool:** `max: 3` koneksi PostgreSQL.
+* **Connection Pool:** `max: 3` koneksi PostgreSQL dengan `keepAlive` dan 1x *transient retry*.
 * **Scheduler & Pengiriman Web Push (`reminderWorker.js`):**
   * Menggunakan `setInterval` native Node.js tiap **60 detik** (`REMINDER_POLL_INTERVAL_MS`, default `60000`) dengan *overlap lock* (`isRunning`) dan `.unref()` agar hemat RAM (`mem_limit: 96m`) serta berhenti bersih saat `SIGTERM`/`SIGINT`.
   * Memproses maksimal **50 reminder per siklus** (`LIMIT 50`).

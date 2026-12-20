@@ -6,12 +6,12 @@ tags: [backend, api, interaction, comments, sprint-2, docusaurus]
 
 # Dokumentasi API Interaction Service — Komentar
 
-* **Tiket Terkait:** `MJ-116` (Kontrak Awal), `MJ-118` (Implementasi), `MJ-124` (Review QA), & **`MJ-155` (Dokumentasi API Final Sprint 2)**
-* **Fitur / Lingkup:** `US-005` — Komentar & Ulasan Judul Anime/Manga
-* **Status Dokumen:** **Final Sprint 2** — 100% dicocokkan dengan kode aktual `services/interaction-service` & `services/api-gateway` (9 Desember 2026)
+* **Tiket Terkait:** `MJ-116` (Kontrak Awal), `MJ-118` (Implementasi), `MJ-124` (Review QA), `MJ-155` (Sprint 2), `MJ-172` (Gate Gateway), & **`MJ-191` (Finalisasi API)**
+* **Fitur / Lingkup:** `US-005` — Komentar, Balasan Thread, Stream Realtime (SSE), & Riwayat Komentar Profil
+* **Status Dokumen:** **Final** — 100% dicocokkan dengan kode aktual `services/interaction-service` & `services/api-gateway` (20 Desember 2026)
 * **Pemilik Dokumen:** Syafii (Backend)
-* **Reviewer:** Dika (Frontend), Nadia (QA), Ryan (DBA)
-* **Port Layanan (Lokal):** `services/interaction-service` (Port `4004`), diakses publik via API Gateway pada rute kanonikal `/api/comments/*` (mendukung alias kompatibilitas `/api/interaction/*`)
+* **Reviewer:** Dika (Frontend), Nadia (QA), Ryan (DBA), Aji (DevOps)
+* **Port Layanan:** `services/interaction-service` (Port `4004` Lokal/Staging, `5004` Production), diakses publik via API Gateway pada rute kanonikal `/api/comments/*` (mendukung alias kompatibilitas `/api/interaction/*`)
 
 ---
 
@@ -21,8 +21,10 @@ tags: [backend, api, interaction, comments, sprint-2, docusaurus]
 | :---: | :--- | :--- | :---: | :---: | :--- |
 | `GET` | `/api/comments/health` | `/api/interaction/health`, `/health`, `/api/health` | Publik | `200 OK` | `500` |
 | `GET` | `/api/comments/:mediaType/:malId` | `/api/comments?type=&malId=`, `/api/interaction/comments` | Publik | `200 OK` | `400`, `500` |
-| `POST` | `/api/comments/:mediaType/:malId` | `/api/interaction/comments` (body `mediaType`, `malId`, `content`) | Login + Internal Key | `201 Created` | `400`, `401`, `403`, `429`, `500` |
-| `DELETE` | `/api/comments/:id` | `/api/interaction/comments/:id` | Login + Internal Key + Owner | `204 No Content` | `400`, `401`, `403`, `404`, `500` |
+| `GET` | `/api/comments/:mediaType/:malId/stream` | `/api/interaction/comments/:mediaType/:malId/stream` | Publik (SSE) | `200 OK` (`text/event-stream`) | `400` |
+| `GET` | `/api/comments/me` | `/api/interaction/comments/me` | Login (Gateway) + Internal Key | `200 OK` | `400`, `401`, `403`, `500` |
+| `POST` | `/api/comments/:mediaType/:malId` | `/api/interaction/comments` (body `mediaType`, `malId`, `content`, opsional `parentId`) | Login (Gateway `requireAuthForMutations`) + Internal Key | `201 Created` | `400`, `401`, `403`, `404`, `429`, `500` |
+| `DELETE` | `/api/comments/:id` | `/api/interaction/comments/:id` | Login (Gateway `requireAuthForMutations`) + Internal Key + Owner | `204 No Content` | `400`, `401`, `403`, `404`, `500` |
 
 ---
 
@@ -33,34 +35,37 @@ sequenceDiagram
     autonumber
     actor User as Pengguna / Browser
     participant Caddy as Caddy Reverse Proxy (:80/:443)
-    participant Gateway as API Gateway (:4000)
-    participant InteractSvc as Interaction Service (:4004)
+    participant Gateway as API Gateway (:4000/:5000)
+    participant InteractSvc as Interaction Service (:4004/:5004)
+    participant UserSvc as User Service (:4001/:5001)
     participant DB as PostgreSQL (interaction_service)
 
-    Note over User,Caddy: 1. Baca Komentar (Publik)
+    Note over User,Caddy: 1. Baca Komentar & Thread Balasan (Publik)
     User->>Caddy: GET /api/comments/anime/20?page=1&limit=20
     Caddy->>Gateway: Proxy /api/comments/*
     Gateway->>InteractSvc: Forward GET /api/comments/anime/20
-    InteractSvc->>DB: SELECT ... FROM interaction_service.comments
-    DB-->>InteractSvc: Daftar Komentar + Total
-    InteractSvc-->>User: HTTP 200 OK (comments + pagination)
+    InteractSvc->>DB: SELECT komentar induk + replies (parent_id)
+    DB-->>InteractSvc: Daftar Komentar & Balasan
+    InteractSvc->>UserSvc: GET /api/users/public-profiles?ids=...
+    UserSvc-->>InteractSvc: Peta displayName & avatarUrl
+    InteractSvc-->>User: HTTP 200 OK (comments + replies + pagination)
 
-    Note over User,Caddy: 2. Tulis Komentar (Wajib Login)
-    User->>Caddy: POST /api/comments/anime/20 (Cookie mojiji_session)
+    Note over User,Caddy: 2. Tulis Komentar / Balasan (Wajib Login)
+    User->>Caddy: POST /api/comments/anime/20 (Cookie sesi)
     Caddy->>Gateway: Proxy /api/comments/*
-    Note over Gateway: Verifikasi JWT & Inject x-user-id, x-user-name, x-internal-key
+    Note over Gateway: requireAuthForMutations -> Inject x-user-id, x-user-name, x-internal-key
     Gateway->>InteractSvc: Forward POST + Header Terverifikasi
-    InteractSvc->>DB: INSERT INTO interaction_service.comments
+    InteractSvc->>DB: INSERT INTO interaction_service.comments (opsional parent_id)
     DB-->>InteractSvc: Record Komentar Baru
-    InteractSvc-->>User: HTTP 201 Created
+    InteractSvc-->>User: HTTP 201 Created (+ event SSE comment_created)
 
     Note over User,Caddy: 3. Hapus Komentar Sendiri (Strict Ownership)
-    User->>Caddy: DELETE /api/comments/:id (Cookie mojiji_session)
+    User->>Caddy: DELETE /api/comments/:id (Cookie sesi)
     Caddy->>Gateway: Proxy /api/comments/*
     Gateway->>InteractSvc: Forward DELETE + x-user-id + x-internal-key
     InteractSvc->>DB: DELETE FROM interaction_service.comments WHERE id=$1 AND user_id=$2
     DB-->>InteractSvc: rowCount = 1 (atau 0 -> 404)
-    InteractSvc-->>User: HTTP 204 No Content
+    InteractSvc-->>User: HTTP 204 No Content (+ event SSE comment_deleted)
 ```
 
 > [!NOTE]
@@ -112,18 +117,23 @@ Host: staging.mojiji.web.id
         "id": "7b8e1f2a-9c4d-4a1e-8b5a-3f2d1e0c9b8a",
         "userId": "e4b2d56a-1f87-4948-a0c5-343219488a01",
         "username": "syafii_dev",
+        "displayName": "Syafii Dev",
+        "avatarUrl": "/api/users/media/9d1e2f3a-4b5c-6d7e-8f90-1a2b3c4d5e6f",
         "mediaType": "anime",
         "malId": 20,
+        "parentId": null,
         "content": "Pertarungan Naruto vs Sasuke di Lembah Akhir bener-bener legendaris!",
         "createdAt": "2026-11-18T10:30:00.000Z",
-        "updatedAt": "2026-11-18T10:30:00.000Z"
+        "updatedAt": "2026-11-18T10:30:00.000Z",
+        "replies": []
       }
     ],
     "pagination": {
       "page": 1,
       "limit": 20,
       "total": 45,
-      "totalPages": 3
+      "totalRoots": 32,
+      "totalPages": 2
     }
   }
 }
@@ -179,6 +189,7 @@ Menambahkan komentar baru pada judul anime atau manga.
   * Minimal **1 karakter** dan maksimal **500 karakter** setelah di-*trim*
   * Dilarang hanya berisi spasi kosong (*whitespace only*)
   * Karakter HTML khusus (`&`, `<`, `>`, `"`, `'`) disanitasi (HTML entity escape) untuk mencegah XSS
+* `parentId` *(UUID string | null, opsional; alias: `parent_id`)*: ID komentar induk jika mengirim balasan; jika merujuk ke balasan lain, server meratakan ke thread induk 1 level. Mengembalikan `404 NOT_FOUND` jika `parentId` tidak ditemukan atau berbeda judul/media.
 
 #### Contoh Request (Kanonikal)
 ```http
@@ -331,10 +342,33 @@ Menghapus komentar milik pengguna sendiri (*Strict Ownership Deletion*).
 
 ---
 
+### 4.4 `GET /api/comments/me` *(Riwayat Komentar Pengguna — Halaman Profil)*
+Mengambil daftar seluruh komentar dan balasan milik pengguna yang sedang login, diurutkan dari terbaru (`created_at DESC`).
+
+* **Metode HTTP:** `GET` (alias: `GET /api/interaction/comments/me`)
+* **Autentikasi:** Wajib Login (Gateway `requireAuth`) + `x-internal-key`
+* **Parameter Query:** `page` (default `1`), `limit` (1–50, default `20`)
+* **Respons Berhasil (`200 OK`):** `{ "success": true, "data": { "comments": [...], "pagination": { "page", "limit", "total", "totalPages" } } }`
+
+---
+
+### 4.5 `GET /api/comments/:mediaType/:malId/stream` *(Realtime SSE Stream)*
+Membuka koneksi Server-Sent Events (*SSE*) publik agar komentar atau balasan baru dari pengguna lain langsung diperbarui di peramban tanpa perlu *polling* berulang.
+
+* **Metode HTTP:** `GET` (alias: `GET /api/interaction/comments/:mediaType/:malId/stream`)
+* **Autentikasi:** Publik
+* **Header Respons:** `Content-Type: text/event-stream`, `Cache-Control: no-cache, no-transform`, `X-Accel-Buffering: no`.
+* **Event yang Dipancarkan:**
+  * `connected`: `{ "channel": "anime:20" }`
+  * `comment_update`: `{ "eventType": "comment_created" | "comment_deleted", "mediaType": "anime", "malId": 20, "commentId": "...", "parentId": null }`
+  * Heartbeat komentar `: ping` setiap 25 detik.
+
+---
+
 ## 5. Skema Basis Data & Batasan Operasional
 
-Skema dikelola penuh oleh DBA melalui `dbmate` (`004_schema_interaction_dan_tabel_komen.sql` & `006_update_interaction_schema_and_comments.sql`):
-* **Tabel:** `interaction_service.comments` (`id`, `user_id`, `username`, `media_type`, `mal_id`, `content`, `created_at`, `updated_at` + trigger `trg_comments_set_updated_at`).
-* **Index:** `idx_comments_media_mal_created (media_type, mal_id, created_at DESC)` & `idx_comments_user_id (user_id)`.
-* **Connection Pool:** `max: 3` koneksi PostgreSQL.
+Skema dikelola penuh oleh DBA melalui `dbmate` (`004_schema_interaction_dan_tabel_komen.sql`, `006_update_interaction_schema_and_comments.sql`, dan `008_add_user_profile_and_tracker_activities.sql`):
+* **Tabel:** `interaction_service.comments` (`id`, `user_id`, `username`, `media_type`, `mal_id`, `parent_id`, `content`, `created_at`, `updated_at` + trigger `trg_comments_set_updated_at`).
+* **Index:** `idx_comments_media_mal_created (media_type, mal_id, created_at DESC)`, `idx_comments_user_id (user_id)`, & `idx_comments_parent_id (parent_id)`.
+* **Connection Pool:** `max: 3` koneksi PostgreSQL dengan 1x *transient retry*.
 * **Referensi Skema Lengkap:** Lihat [skema-sprint2.md](../database/skema-sprint2.md).

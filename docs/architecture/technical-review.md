@@ -6,9 +6,9 @@ tags: [backend, architecture, technical-review, security, microservices, sprint-
 
 # Technical Review Kode Backend Lintas Service (MJ-153)
 
-* **Tiket:** `MJ-153` — Technical Review Kode Backend Lintas Service (diperbarui pasca hardening `MJ-171` & `MJ-173`)
+* **Tiket:** `MJ-153` — Technical Review Kode Backend Lintas Service (diperbarui pasca hardening `MJ-171`, `MJ-172`, `MJ-173`, & `MJ-190`)
 * **PIC / Role:** Syafii (Backend)
-* **Tanggal Review:** 9 Desember 2026 *(Pembaruan terakhir: 15 Desember 2026)*
+* **Tanggal Review:** 9 Desember 2026 *(Pembaruan terakhir: 20 Desember 2026)*
 * **Prasyarat:** `MJ-137` (Pengiriman notifikasi terjadwal — Done)
 * **Cakupan Audit:** Seluruh 6 layanan backend pada monorepo `services/`:
   1. `api-gateway` (`:4000`)
@@ -32,7 +32,7 @@ tags: [backend, architecture, technical-review, security, microservices, sprint-
 | **Pool Koneksi DB (`max: 3`)** | N/A | `max: 3` | N/A (Redis) | `max: 3` | `max: 3` | `max: 3` | **LULUS** |
 | **Graceful Shutdown (`SIGTERM`/`SIGINT`)** | Diperbaiki (`server.close`) | Lulus (`server` + `pool.end`) | Diperbaiki (`server` + `redisClient.quit`) | Lulus (`server` + `pool.end`) | Lulus (`server` + `pool.end`) | Lulus (`worker.stop` + `server` + `pool.end`) | **LULUS** |
 | **Secret Hygiene (0 Hardcoded Secret)** | Lulus | Lulus | Lulus | Lulus | Lulus | Lulus | **LULUS** |
-| **Anti-Spoofing & `x-internal-key`** | Diperbaiki (alias singular) | Lulus (`JWT` / `INTERNAL_KEY`) | Lulus (`/internal/catalog/*`) | Lulus (`verifyInternalAccess`) | Lulus (`verifyInternalAccess` + `requireAuth`) | Lulus (`verifyInternalAccess` + `requireAuth`) | **LULUS** |
+| **Anti-Spoofing & `x-internal-key`** | Diperbaiki (`requireAuthForMutations` + alias singular) | Lulus (`JWT` / fail-closed `INTERNAL_KEY`) | Lulus (`/internal/catalog/*`, fail-closed) | Lulus (`verifyInternalAccess`, fail-closed) | Lulus (`verifyInternalAccess`, fail-closed) | Lulus (`verifyInternalAccess`, fail-closed) | **LULUS** |
 | **Hardening Header (`x-powered-by` off)** | Lulus | Lulus | Lulus | Lulus | Lulus | Lulus | **LULUS** |
 
 ---
@@ -71,9 +71,9 @@ Seluruh temuan penting berikut telah langsung diperbaiki tanpa mengubah kontrak 
 
 ---
 
-## 4. Penyempurnaan Lanjutan (`MJ-171` & `MJ-173`) serta Catatan Backlog
+## 4. Penyempurnaan Lanjutan (`MJ-171`, `MJ-172`, `MJ-173`, `MJ-180`, & `MJ-190`) serta Catatan Backlog
 
-Temuan minor yang tercatat pada review awal telah ditindaklanjuti pada tiket hardening pra-produksi (`MJ-171` & `MJ-173`):
+Temuan minor yang tercatat pada review awal telah ditindaklanjuti pada tiket hardening dan uji pasca-rilis:
 
 1. **In-Memory Fallback pada `interaction-service` (`commentController.js`) — SELESAI (`MJ-171`):**
    * Fallback `inMemoryComments` kini dibatasi hanya untuk lingkungan lokal/development (`APP_ENV !== "staging" && APP_ENV !== "production"`), sehingga gangguan database di staging/production tidak pernah menulis ke memori sementara.
@@ -82,7 +82,10 @@ Temuan minor yang tercatat pada review awal telah ditindaklanjuti pada tiket har
 3. **Normalisasi Email Case-Insensitive & Keseragaman Health Route — SELESAI (`MJ-173`):**
    * `user-service` menormalisasi email ke huruf kecil saat validasi serta mencocokkan dengan `LOWER(email) = LOWER($1)`.
    * Rute health diseragamkan lintas service dengan penambahan `GET /api/catalog/health` (menutup observasi QA `OBS-RC-01`), `GET /api/auth/health`, dan `GET /api/users/health`.
-4. **Catatan Backlog Non-Blocker:**
+4. **Gerbang Autentikasi Mutasi Komentar & Ketahanan Koneksi — SELESAI (`MJ-172`, `MJ-180`, `MJ-190`):**
+   * API Gateway menambahkan `requireAuthForMutations` pada `/api/comments` dan `/api/interaction` sehingga tamu yang memanggil `POST`/`DELETE` ditolak `401 UNAUTHORIZED` sebelum diteruskan ke downstream (`MJ-172`).
+   * Keempat service ber-database menambahkan `keepAlive`, `idleTimeoutMillis: 15000`, `connectionTimeoutMillis: 5000`, dan 1x *transient retry* pada error pooler (`PR #465`), sementara `catalog-service` menerapkan 1x retry error jaringan serta pemetaan `429`/timeout yang teruji otomatis (`MJ-190`).
+5. **Catatan Backlog Non-Blocker:**
    * Konsistensi guard `if (require.main === module)` pada entrypoint Sprint 1 (`user-service`, `catalog-service`, `tracker-service`).
    * Pengetatan verifikasi sertifikat CA penuh pada koneksi TLS Redis (`catalog-service/src/config/redis.js`) setelah verifikasi sertifikat produksi Upstash.
 
@@ -90,17 +93,17 @@ Temuan minor yang tercatat pada review awal telah ditindaklanjuti pada tiket har
 
 ## 5. Hasil Verifikasi Unit & Integrasi Lintas Service
 
-Seluruh 6 paket test backend dijalankan ulang setelah seluruh perbaikan `MJ-153`, `MJ-154`, `MJ-171`, dan `MJ-173`:
+Seluruh 6 paket test backend dijalankan ulang setelah seluruh pembaruan rilis `v1.1.0`, `MJ-172`, dan `MJ-190`:
 
 | Service | Perintah Uji | Hasil |
 | :--- | :--- | :---: |
-| `services/api-gateway` | `npm test` (`tests/gateway.test.js`) | **6/6 PASS** |
-| `services/user-service` | `npm test` (`tests/user.test.js`) | **7/7 PASS** |
-| `services/catalog-service` | `npm test` (`tests/catalog.test.js`) | **5/5 PASS** |
-| `services/tracker-service` | `npm test` (`tests/tracker.test.js`) | **8/8 PASS** |
-| `services/interaction-service` | `npm test` (`tests/comment.test.js`) | **18/18 PASS** |
+| `services/api-gateway` | `npm test` (`tests/gateway.test.js`) | **7/7 PASS** |
+| `services/user-service` | `npm test` (`tests/user.test.js`) | **12/12 PASS** |
+| `services/catalog-service` | `npm test` (`tests/catalog.test.js`) | **10/10 PASS** |
+| `services/tracker-service` | `npm test` (`tests/tracker.test.js`) | **10/10 PASS** |
+| `services/interaction-service` | `npm test` (`tests/comment.test.js`) | **23/23 PASS** |
 | `services/notification-service` | `npm test` (`notification.test.js` + `reminder-e2e.test.js`) | **20/20 PASS** |
-| **Total Backend** | **6 Microservices (Unit, Integrasi, & E2E Web Push)** | **64/64 PASS (100%)** |
+| **Total Backend** | **6 Microservices (Unit, Integrasi, & E2E Web Push)** | **82/82 PASS (100%)** |
 
 ---
 
