@@ -3,7 +3,6 @@ const pool = require("../src/config/db");
 const {
   createTracker,
   getTrackers,
-  updateTrackerStatus,
   incrementTrackerProgress,
   deleteTracker,
   getTrackerActivities,

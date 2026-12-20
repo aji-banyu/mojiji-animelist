@@ -80,28 +80,30 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Jalankan server
-const server = app.listen(PORT, () => {
-  console.log(`User Service running on http://localhost:${PORT}`);
-});
-
-// Penanganan Graceful Shutdown saat menerima sinyal terminasi
-function gracefulShutdown(signal) {
-  console.log(`Menerima sinyal ${signal}. Menutup server dan koneksi database dengan rapi...`);
-  server.close(async () => {
-    try {
-      await closeRedis();
-      await pool.end();
-      console.log("Koneksi database PostgreSQL berhasil ditutup.");
-      process.exit(0);
-    } catch (err) {
-      console.error("Gagal menutup koneksi database:", err.message);
-      process.exit(1);
-    }
+let server;
+if (require.main === module) {
+  server = app.listen(PORT, () => {
+    console.log(`User Service running on http://localhost:${PORT}`);
   });
-}
 
-process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
-process.on("SIGINT", () => gracefulShutdown("SIGINT"));
+  // Penanganan Graceful Shutdown saat menerima sinyal terminasi
+  const gracefulShutdown = (signal) => {
+    console.log(`Menerima sinyal ${signal}. Menutup server dan koneksi database dengan rapi...`);
+    server.close(async () => {
+      try {
+        await closeRedis();
+        await pool.end();
+        console.log("Koneksi database PostgreSQL berhasil ditutup.");
+        process.exit(0);
+      } catch (err) {
+        console.error("Gagal menutup koneksi database:", err.message);
+        process.exit(1);
+      }
+    });
+  };
+
+  process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
+  process.on("SIGINT", () => gracefulShutdown("SIGINT"));
+}
 
 module.exports = app;

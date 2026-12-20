@@ -88,8 +88,10 @@ Temuan minor yang tercatat pada review awal telah ditindaklanjuti pada tiket har
 5. **Pencabutan Token JWT Pasca-Logout via Redis (`OBS-PROD-01`) — SELESAI (`MJ-189`):**
    * `user-service` menyertakan klaim `jti` unik saat login dan mencabut token terverifikasi ke blacklist Redis (`auth:revoked:jti:<jti>`, fallback `sha256`) sesuai sisa TTL token saat `POST /api/auth/logout`.
    * `api-gateway` (`extractSession`) dan `user-service` (`requireAuth`) menolak token tercabut dengan `401 UNAUTHORIZED` serta menerapkan *fail-open* yang aman saat Redis offline.
-6. **Catatan Backlog Non-Blocker:**
-   * Konsistensi guard `if (require.main === module)` pada entrypoint Sprint 1 (`user-service`, `catalog-service`, `tracker-service`).
+6. **Standarisasi Guard Entrypoint & Kebersihan Repo — SELESAI (`MJ-207`):**
+   * Menambahkan guard `if (require.main === module)` pada entrypoint Sprint 1 (`user-service`, `catalog-service`, `tracker-service`) agar konsisten lintas seluruh 6 service.
+   * Melengkapi `README.md` di setiap service serta membersihkan file/impor usang di `services/`.
+7. **Catatan Backlog Non-Blocker:**
    * Pengetatan verifikasi sertifikat CA penuh pada koneksi TLS Redis (`catalog-service/src/config/redis.js`) setelah verifikasi sertifikat produksi Upstash.
 
 ---
