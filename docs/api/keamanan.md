@@ -124,7 +124,7 @@ sequenceDiagram
 * **Proteksi Kata Sandi:** Kata sandi pengguna selalu di-hash menggunakan algoritma `bcryptjs` dengan faktor *cost* salt 10. Nilai `password_hash` tidak pernah disertakan dalam respons API publik maupun catatan log.
 * **Global Error Sanitization:** Semua unhandled error atau kegagalan parsing JSON ditangani secara terpusat oleh *global error handler* tanpa membocorkan *stack trace*, path sistem berkas, atau detail koneksi database.
 
-### 3.7 Penguatan Keamanan Sprint 2 & Hardening Pra-Produksi (`MJ-118`, `MJ-134`–`137`, `MJ-171`, `MJ-173`)
+### 3.7 Penguatan Keamanan Sprint 2 & Hardening Pra-Produksi (`MJ-118`, `MJ-134`–`137`, `MJ-171`, `MJ-173`, `MJ-189`)
 
 * **Interaction Service (`US-005`):**
   * Sanitasi HTML entity escape pada konten komentar untuk mitigasi XSS.
@@ -139,6 +139,10 @@ sequenceDiagram
   * Seluruh middleware internal (`catalog-service`, `tracker-service`, `interaction-service`, `notification-service`) dan jalur header gateway `user-service` menerapkan kebijakan *fail-closed* saat `APP_ENV=production`: permintaan ditolak bila `INTERNAL_KEY` tidak dikonfigurasi.
 * **Normalisasi Email Case-Insensitive (`MJ-173`):**
   * `user-service` menormalisasi email ke huruf kecil saat validasi Zod dan mencocokkan menggunakan `LOWER(email) = LOWER($1)` untuk mencegah akun duplikat beda kapitalisasi serta kegagalan login akibat huruf besar/kecil.
+* **Pencabutan Token JWT Pasca-Logout via Redis (`OBS-PROD-01` / `MJ-189`):**
+  * `user-service` menerbitkan token JWT dengan klaim unik `jti` (`crypto.randomUUID()`).
+  * Saat `POST /api/auth/logout` dipanggil, selain mengirim `clearCookie`, `user-service` menyimpan key blacklist `auth:revoked:jti:<jti>` (atau fallback SHA-256 untuk token lama tanpa `jti`) ke Redis menggunakan `REDIS_KEY_PREFIX` dengan TTL sesuai sisa masa berlaku token (`exp`).
+  * `api-gateway` (`extractSession`) dan `user-service` (`requireAuth`) memeriksa blacklist Redis tersebut sehingga replay cookie/Bearer JWT lama setelah logout ditolak `401 UNAUTHORIZED`, namun tetap bersifat *fail-open* apabila koneksi Redis terganggu.
 
 ---
 
@@ -154,6 +158,7 @@ sequenceDiagram
 | **SEC-06** | Pengiriman percobaan login gagal sebanyak 16 kali berturut-turut dari IP yang sama | Percobaan ke-16 ditolak dengan HTTP `429 Rate Limited` | **LULUS** |
 | **SEC-07** | Pemanggilan langsung ke Tracker Service tanpa header `X-Internal-Key` yang sah | Ditolak dengan HTTP `403 Forbidden` (saat `INTERNAL_KEY` aktif) | **LULUS** |
 | **SEC-08** | Menambahkan tracker dengan status `watching`, `plan`, `reading` | Berhasil disimpan ke database sesuai constraint DB dan dikembalikan dalam format API yang sesuai | **LULUS** |
+| **SEC-09** | Replay cookie / Bearer JWT lama setelah memanggil `POST /api/auth/logout` (`OBS-PROD-01` / `MJ-189`) | Token tercatat di Redis blacklist (`auth:revoked:*`) dan permintaan pasca-logout ditolak `401 Unauthorized` | **LULUS** |
 
 ---
 

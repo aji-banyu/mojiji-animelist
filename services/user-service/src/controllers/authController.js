@@ -1,6 +1,8 @@
 const bcrypt = require("bcryptjs");
+const crypto = require("crypto");
 const jwt = require("jsonwebtoken");
 const pool = require("../config/db");
+const { extractRequestToken, revokeToken } = require("../services/tokenBlacklist");
 
 function formatUserProfile(user) {
   return {
@@ -171,7 +173,7 @@ async function login(req, res) {
       });
     }
 
-    // Buat token JWT berlaku selama 7 hari
+    // Buat token JWT berlaku selama 7 hari dengan klaim jti unik untuk pencabutan sesi saat logout (MJ-189)
     const token = jwt.sign(
       {
         id: user.id,
@@ -179,7 +181,7 @@ async function login(req, res) {
         email: user.email,
       },
       jwtSecret,
-      { expiresIn: "7d" }
+      { expiresIn: "7d", jwtid: crypto.randomUUID() }
     );
 
     // Konfigurasi cookie sesi httpOnly sesuai panduan keamanan tim di PRD
@@ -216,8 +218,8 @@ async function login(req, res) {
 }
 
 /**
- * 3. POST /api/auth/logout (Tiket MJ-044)
- * Mengakhiri sesi pengguna dengan menghapus cookie sesi
+ * 3. POST /api/auth/logout (Tiket MJ-044 & MJ-189)
+ * Mengakhiri sesi pengguna dengan menghapus cookie sesi dan mencabut token JWT aktif di Redis
  */
 async function logout(req, res) {
   try {
@@ -226,6 +228,17 @@ async function logout(req, res) {
       process.env.APP_ENV === "production" ||
       process.env.APP_ENV === "staging" ||
       process.env.NODE_ENV === "production";
+
+    const token = extractRequestToken(req);
+    const jwtSecret = process.env.JWT_SECRET;
+    if (token && jwtSecret) {
+      try {
+        const decoded = jwt.verify(token, jwtSecret);
+        await revokeToken(token, decoded);
+      } catch (_) {
+        // Token sudah kedaluwarsa atau tidak valid; tetap lanjutkan penghapusan cookie
+      }
+    }
 
     // Hapus cookie sesi
     res.clearCookie(cookieName, {

@@ -6,6 +6,7 @@ const path = require("path");
 require("dotenv").config({ path: path.resolve(__dirname, "../../../.env") });
 
 const pool = require("./config/db");
+const { closeRedis } = require("./config/redis");
 const authRoutes = require("./routes/authRoutes");
 const userRoutes = require("./routes/userRoutes");
 
@@ -89,6 +90,7 @@ function gracefulShutdown(signal) {
   console.log(`Menerima sinyal ${signal}. Menutup server dan koneksi database dengan rapi...`);
   server.close(async () => {
     try {
+      await closeRedis();
       await pool.end();
       console.log("Koneksi database PostgreSQL berhasil ditutup.");
       process.exit(0);

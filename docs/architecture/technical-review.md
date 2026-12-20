@@ -6,7 +6,7 @@ tags: [backend, architecture, technical-review, security, microservices, sprint-
 
 # Technical Review Kode Backend Lintas Service (MJ-153)
 
-* **Tiket:** `MJ-153` — Technical Review Kode Backend Lintas Service (diperbarui pasca hardening `MJ-171`, `MJ-172`, `MJ-173`, & `MJ-190`)
+* **Tiket:** `MJ-153` — Technical Review Kode Backend Lintas Service (diperbarui pasca hardening `MJ-171`, `MJ-172`, `MJ-173`, `MJ-189`, & `MJ-190`)
 * **PIC / Role:** Syafii (Backend)
 * **Tanggal Review:** 9 Desember 2026 *(Pembaruan terakhir: 20 Desember 2026)*
 * **Prasyarat:** `MJ-137` (Pengiriman notifikasi terjadwal — Done)
@@ -71,7 +71,7 @@ Seluruh temuan penting berikut telah langsung diperbaiki tanpa mengubah kontrak 
 
 ---
 
-## 4. Penyempurnaan Lanjutan (`MJ-171`, `MJ-172`, `MJ-173`, `MJ-180`, & `MJ-190`) serta Catatan Backlog
+## 4. Penyempurnaan Lanjutan (`MJ-171`, `MJ-172`, `MJ-173`, `MJ-180`, `MJ-189`, & `MJ-190`) serta Catatan Backlog
 
 Temuan minor yang tercatat pada review awal telah ditindaklanjuti pada tiket hardening dan uji pasca-rilis:
 
@@ -85,7 +85,10 @@ Temuan minor yang tercatat pada review awal telah ditindaklanjuti pada tiket har
 4. **Gerbang Autentikasi Mutasi Komentar & Ketahanan Koneksi — SELESAI (`MJ-172`, `MJ-180`, `MJ-190`):**
    * API Gateway menambahkan `requireAuthForMutations` pada `/api/comments` dan `/api/interaction` sehingga tamu yang memanggil `POST`/`DELETE` ditolak `401 UNAUTHORIZED` sebelum diteruskan ke downstream (`MJ-172`).
    * Keempat service ber-database menambahkan `keepAlive`, `idleTimeoutMillis: 15000`, `connectionTimeoutMillis: 5000`, dan 1x *transient retry* pada error pooler (`PR #465`), sementara `catalog-service` menerapkan 1x retry error jaringan serta pemetaan `429`/timeout yang teruji otomatis (`MJ-190`).
-5. **Catatan Backlog Non-Blocker:**
+5. **Pencabutan Token JWT Pasca-Logout via Redis (`OBS-PROD-01`) — SELESAI (`MJ-189`):**
+   * `user-service` menyertakan klaim `jti` unik saat login dan mencabut token terverifikasi ke blacklist Redis (`auth:revoked:jti:<jti>`, fallback `sha256`) sesuai sisa TTL token saat `POST /api/auth/logout`.
+   * `api-gateway` (`extractSession`) dan `user-service` (`requireAuth`) menolak token tercabut dengan `401 UNAUTHORIZED` serta menerapkan *fail-open* yang aman saat Redis offline.
+6. **Catatan Backlog Non-Blocker:**
    * Konsistensi guard `if (require.main === module)` pada entrypoint Sprint 1 (`user-service`, `catalog-service`, `tracker-service`).
    * Pengetatan verifikasi sertifikat CA penuh pada koneksi TLS Redis (`catalog-service/src/config/redis.js`) setelah verifikasi sertifikat produksi Upstash.
 
@@ -93,17 +96,17 @@ Temuan minor yang tercatat pada review awal telah ditindaklanjuti pada tiket har
 
 ## 5. Hasil Verifikasi Unit & Integrasi Lintas Service
 
-Seluruh 6 paket test backend dijalankan ulang setelah seluruh pembaruan rilis `v1.1.0`, `MJ-172`, dan `MJ-190`:
+Seluruh 6 paket test backend dijalankan ulang setelah seluruh pembaruan rilis `v1.1.0`, `MJ-172`, `MJ-189`, dan `MJ-190`:
 
 | Service | Perintah Uji | Hasil |
 | :--- | :--- | :---: |
-| `services/api-gateway` | `npm test` (`tests/gateway.test.js`) | **7/7 PASS** |
-| `services/user-service` | `npm test` (`tests/user.test.js`) | **12/12 PASS** |
+| `services/api-gateway` | `npm test` (`tests/gateway.test.js`) | **8/8 PASS** |
+| `services/user-service` | `npm test` (`tests/user.test.js`) | **13/13 PASS** |
 | `services/catalog-service` | `npm test` (`tests/catalog.test.js`) | **10/10 PASS** |
 | `services/tracker-service` | `npm test` (`tests/tracker.test.js`) | **10/10 PASS** |
 | `services/interaction-service` | `npm test` (`tests/comment.test.js`) | **23/23 PASS** |
 | `services/notification-service` | `npm test` (`notification.test.js` + `reminder-e2e.test.js`) | **20/20 PASS** |
-| **Total Backend** | **6 Microservices (Unit, Integrasi, & E2E Web Push)** | **82/82 PASS (100%)** |
+| **Total Backend** | **6 Microservices (Unit, Integrasi, & E2E Web Push)** | **84/84 PASS (100%)** |
 
 ---
 
