@@ -4,6 +4,7 @@ const {
   sanitizeHeaders,
   extractSession,
   requireAuth,
+  requireAuthForMutations,
 } = require("../src/middlewares/authMiddleware");
 
 function createMockRes() {
@@ -92,7 +93,28 @@ function runTests() {
     assert.strictEqual(next6, true);
     console.log("  [PASS] 6. requireAuth() meloloskan pengguna terautentikasi");
 
-    console.log("\n[SUCCESS] Semua 6 pengujian unit API Gateway berhasil 100%!\n");
+    // 7. requireAuthForMutations meloloskan GET publik & menolak POST/DELETE tamu dengan 401 (MJ-172)
+    let nextGet = false;
+    requireAuthForMutations({ method: "GET", user: null }, createMockRes(), () => { nextGet = true; });
+    assert.strictEqual(nextGet, true);
+
+    const resPostGuest = createMockRes();
+    let nextPostGuest = false;
+    requireAuthForMutations({ method: "POST", user: null }, resPostGuest, () => { nextPostGuest = true; });
+    assert.strictEqual(nextPostGuest, false);
+    assert.strictEqual(resPostGuest.statusCode, 401);
+    assert.strictEqual(resPostGuest.body.error.code, "UNAUTHORIZED");
+
+    const resDelGuest = createMockRes();
+    requireAuthForMutations({ method: "DELETE", user: null }, resDelGuest, () => {});
+    assert.strictEqual(resDelGuest.statusCode, 401);
+
+    let nextPostAuth = false;
+    requireAuthForMutations({ method: "POST", user: { id: "user-123" } }, createMockRes(), () => { nextPostAuth = true; });
+    assert.strictEqual(nextPostAuth, true);
+    console.log("  [PASS] 7. requireAuthForMutations() menjaga GET publik & menolak mutasi tamu -> 401");
+
+    console.log("\n[SUCCESS] Semua 7 pengujian unit API Gateway berhasil 100%!\n");
   } catch (err) {
     console.error("\n[FAIL] Pengujian API Gateway gagal:", err);
     process.exitCode = 1;

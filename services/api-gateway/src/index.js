@@ -3,7 +3,12 @@ const cors = require("cors");
 const cookieParser = require("cookie-parser");
 const path = require("path");
 const { createProxyMiddleware } = require("http-proxy-middleware");
-const { sanitizeHeaders, extractSession, requireAuth } = require("./middlewares/authMiddleware");
+const {
+  sanitizeHeaders,
+  extractSession,
+  requireAuth,
+  requireAuthForMutations,
+} = require("./middlewares/authMiddleware");
 
 // Muat environment variables dari .env root saat dijalankan secara lokal
 require("dotenv").config({ path: path.resolve(__dirname, "../../../.env") });
@@ -124,11 +129,13 @@ const createServiceProxyOptions = (serviceName, targetUrl) => ({
   },
 });
 
-// Proteksi endpoint terlindungi di level API Gateway (Tiket MJ-064 & MJ-134)
-// Endpoint /api/users/me, /api/comments/me, serta endpoint privat notifikasi wajib login
+// Proteksi endpoint terlindungi di level API Gateway (Tiket MJ-064, MJ-134, MJ-172)
+// Endpoint privat dan operasi mutasi komentar wajib login agar tamu ditolak 401 UNAUTHORIZED
 app.use("/api/users/me", requireAuth);
 app.use("/api/comments/me", requireAuth);
 app.use("/api/interaction/comments/me", requireAuth);
+app.use("/api/comments", requireAuthForMutations);
+app.use("/api/interaction", requireAuthForMutations);
 app.use("/api/notifications/subscriptions", requireAuth);
 app.use("/api/notifications/reminders", requireAuth);
 app.use("/api/notification/subscriptions", requireAuth);
