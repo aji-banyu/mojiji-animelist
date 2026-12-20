@@ -71,9 +71,23 @@ function requireAuth(req, res, next) {
   next();
 }
 
+/**
+ * Middleware proteksi rute campuran (GET publik, mutasi POST/PUT/PATCH/DELETE wajib login).
+ * Memastikan tamu yang memanggil endpoint mutasi ditolak 401 UNAUTHORIZED di Gateway
+ * sebelum diteruskan ke downstream service yang mewajibkan x-internal-key (MJ-172).
+ */
+function requireAuthForMutations(req, res, next) {
+  const method = String(req.method || "GET").toUpperCase();
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
+    return next();
+  }
+  return requireAuth(req, res, next);
+}
+
 module.exports = {
   sanitizeHeaders,
   extractSession,
   requireAuth,
+  requireAuthForMutations,
 };
 
