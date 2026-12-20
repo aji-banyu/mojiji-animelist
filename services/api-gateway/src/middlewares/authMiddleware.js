@@ -1,4 +1,5 @@
 const jwt = require("jsonwebtoken");
+const { extractRequestToken, isTokenRevoked } = require("../services/tokenBlacklist");
 
 /**
  * Middleware untuk membersihkan header identitas dari request klien eksternal.
@@ -14,20 +15,11 @@ function sanitizeHeaders(req, res, next) {
 
 /**
  * Middleware untuk mengekstrak dan memverifikasi sesi login (JWT) pengguna.
- * Memeriksa cookie sesi (mojiji_session) atau header Authorization: Bearer <token>.
- * Jika token valid, informasi pengguna disimpan pada req.user.
+ * Memeriksa cookie sesi (mojiji_session) atau header Authorization: Bearer <token>,
+ * serta memastikan token belum dicabut melalui logout (OBS-PROD-01 / MJ-189).
  */
-function extractSession(req, res, next) {
-  const cookieName = process.env.COOKIE_NAME || "mojiji_session";
-  let token = req.cookies ? req.cookies[cookieName] : null;
-
-  // Mendukung header Authorization: Bearer <token> (untuk Postman / Mobile / API Client)
-  if (!token && req.headers.authorization) {
-    const parts = req.headers.authorization.split(" ");
-    if (parts.length === 2 && parts[0] === "Bearer") {
-      token = parts[1];
-    }
-  }
+async function extractSession(req, res, next) {
+  const token = extractRequestToken(req);
 
   if (!token) {
     req.user = null;
@@ -43,14 +35,19 @@ function extractSession(req, res, next) {
 
   try {
     const decoded = jwt.verify(token, jwtSecret);
-    req.user = decoded; // { id, username, email, iat, exp }
+    if (await isTokenRevoked(token, decoded)) {
+      req.user = null;
+      req.authError = "TokenRevokedError";
+      return next();
+    }
+    req.user = decoded; // { id, username, email, jti, iat, exp }
   } catch (err) {
     // Sesi kedaluwarsa atau token tidak valid
     req.user = null;
     req.authError = err.name; // e.g. 'TokenExpiredError', 'JsonWebTokenError'
   }
 
-  next();
+  return next();
 }
 
 /**

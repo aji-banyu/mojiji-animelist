@@ -1,11 +1,16 @@
 const assert = require("assert");
 const jwt = require("jsonwebtoken");
+
+const originalNodeEnv = process.env.NODE_ENV;
+process.env.NODE_ENV = "test";
+
 const {
   sanitizeHeaders,
   extractSession,
   requireAuth,
   requireAuthForMutations,
 } = require("../src/middlewares/authMiddleware");
+const { __setRedisClientForTest, closeRedis } = require("../src/config/redis");
 
 function createMockRes() {
   return {
@@ -22,7 +27,7 @@ function createMockRes() {
   };
 }
 
-function runTests() {
+async function runTests() {
   console.log("\n[TEST] Memulai pengujian unit API Gateway...");
 
   const originalSecret = process.env.JWT_SECRET;
@@ -55,11 +60,11 @@ function runTests() {
     const validToken = jwt.sign(
       { id: "user-123", username: "syafii", email: "syafii@example.com" },
       process.env.JWT_SECRET,
-      { expiresIn: "1h" }
+      { expiresIn: "1h", jwtid: "jti-gateway-valid-1" }
     );
     const req2 = { cookies: { mojiji_session: validToken }, headers: {} };
     let next2 = false;
-    extractSession(req2, createMockRes(), () => { next2 = true; });
+    await extractSession(req2, createMockRes(), () => { next2 = true; });
     assert.strictEqual(next2, true);
     assert.strictEqual(req2.user.id, "user-123");
     assert.strictEqual(req2.user.username, "syafii");
@@ -67,13 +72,13 @@ function runTests() {
 
     // 3. extractSession mendukung Authorization: Bearer <token>
     const req3 = { cookies: {}, headers: { authorization: `Bearer ${validToken}` } };
-    extractSession(req3, createMockRes(), () => {});
+    await extractSession(req3, createMockRes(), () => {});
     assert.strictEqual(req3.user.id, "user-123");
     console.log("  [PASS] 3. extractSession() mendukung header Authorization Bearer");
 
     // 4. extractSession menolak token invalid/kedaluwarsa (req.user = null)
     const req4 = { cookies: { mojiji_session: "invalid.jwt.token" }, headers: {} };
-    extractSession(req4, createMockRes(), () => {});
+    await extractSession(req4, createMockRes(), () => {});
     assert.strictEqual(req4.user, null);
     assert.ok(req4.authError);
     console.log("  [PASS] 4. extractSession() menetapkan req.user = null saat token tidak valid");
@@ -114,15 +119,51 @@ function runTests() {
     assert.strictEqual(nextPostAuth, true);
     console.log("  [PASS] 7. requireAuthForMutations() menjaga GET publik & menolak mutasi tamu -> 401");
 
-    console.log("\n[SUCCESS] Semua 7 pengujian unit API Gateway berhasil 100%!\n");
+    // 8. extractSession menolak token yang sudah dicabut di Redis blacklist (OBS-PROD-01 / MJ-189)
+    const revokedStore = new Map([["auth:revoked:jti:jti-revoked-1", "1"]]);
+    __setRedisClientForTest({
+      get: async (key) => revokedStore.get(key) || null,
+    });
+    const revokedToken = jwt.sign(
+      { id: "user-123", username: "syafii", email: "syafii@example.com" },
+      process.env.JWT_SECRET,
+      { expiresIn: "1h", jwtid: "jti-revoked-1" }
+    );
+    const reqRevoked = { cookies: { mojiji_session: revokedToken }, headers: {} };
+    await extractSession(reqRevoked, createMockRes(), () => {});
+    assert.strictEqual(reqRevoked.user, null);
+    assert.strictEqual(reqRevoked.authError, "TokenRevokedError");
+
+    const resRevokedAuth = createMockRes();
+    requireAuth(reqRevoked, resRevokedAuth, () => {});
+    assert.strictEqual(resRevokedAuth.statusCode, 401);
+
+    // Pastikan token lain yang tidak masuk blacklist tetap diterima & fail-open jika Redis error
+    const reqUnrevoked = { cookies: { mojiji_session: validToken }, headers: {} };
+    await extractSession(reqUnrevoked, createMockRes(), () => {});
+    assert.strictEqual(reqUnrevoked.user.id, "user-123");
+
+    __setRedisClientForTest({
+      get: async () => { throw new Error("Redis unavailable"); },
+    });
+    const reqFailOpen = { cookies: { mojiji_session: validToken }, headers: {} };
+    await extractSession(reqFailOpen, createMockRes(), () => {});
+    assert.strictEqual(reqFailOpen.user.id, "user-123");
+    console.log("  [PASS] 8. extractSession() menolak JWT yang dicabut di Redis & fail-open saat Redis gangguan");
+
+    console.log("\n[SUCCESS] Semua 8 pengujian unit API Gateway berhasil 100%!\n");
   } catch (err) {
     console.error("\n[FAIL] Pengujian API Gateway gagal:", err);
     process.exitCode = 1;
   } finally {
+    __setRedisClientForTest(null);
+    await closeRedis();
     if (originalSecret === undefined) delete process.env.JWT_SECRET;
     else process.env.JWT_SECRET = originalSecret;
     if (originalCookieName === undefined) delete process.env.COOKIE_NAME;
     else process.env.COOKIE_NAME = originalCookieName;
+    if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = originalNodeEnv;
   }
 }
 

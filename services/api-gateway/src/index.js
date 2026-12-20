@@ -9,6 +9,7 @@ const {
   requireAuth,
   requireAuthForMutations,
 } = require("./middlewares/authMiddleware");
+const { closeRedis } = require("./config/redis");
 
 // Muat environment variables dari .env root saat dijalankan secara lokal
 require("dotenv").config({ path: path.resolve(__dirname, "../../../.env") });
@@ -227,12 +228,13 @@ if (require.main === module) {
   const gracefulShutdown = (signal) => {
     console.log(`Menerima sinyal ${signal}. Menutup API Gateway dengan rapi...`);
     if (server) {
-      server.close(() => {
+      server.close(async () => {
+        await closeRedis();
         console.log("API Gateway berhasil ditutup.");
         process.exit(0);
       });
     } else {
-      process.exit(0);
+      closeRedis().finally(() => process.exit(0));
     }
   };
 

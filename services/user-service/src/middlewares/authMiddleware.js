@@ -1,14 +1,14 @@
 const jwt = require("jsonwebtoken");
+const { extractRequestToken, isTokenRevoked } = require("../services/tokenBlacklist");
 
 /**
  * Middleware untuk memproteksi endpoint privat (seperti GET /api/users/me)
- * Mendukung autentikasi via Cookie sesi httpOnly (JWT) maupun header yang diteruskan oleh Gateway
+ * Mendukung autentikasi via Cookie sesi httpOnly / Bearer JWT maupun header yang diteruskan oleh Gateway
  */
-function requireAuth(req, res, next) {
-  const cookieName = process.env.COOKIE_NAME || "mojiji_session";
-  const token = req.cookies ? req.cookies[cookieName] : null;
+async function requireAuth(req, res, next) {
+  const token = extractRequestToken(req);
 
-  // 1. Metode Utama: Verifikasi Cookie Sesi JWT
+  // 1. Metode Utama: Verifikasi Token JWT (Cookie atau Bearer)
   if (token) {
     const jwtSecret = process.env.JWT_SECRET;
     if (!jwtSecret) {
@@ -25,7 +25,17 @@ function requireAuth(req, res, next) {
 
     try {
       const decoded = jwt.verify(token, jwtSecret);
-      req.user = decoded; // { id, username, email, iat, exp }
+      if (await isTokenRevoked(token, decoded)) {
+        return res.status(401).json({
+          success: false,
+          error: {
+            code: "UNAUTHORIZED",
+            message: "Sesi telah diakhiri. Silakan login kembali.",
+            details: [],
+          },
+        });
+      }
+      req.user = decoded; // { id, username, email, jti, iat, exp }
       return next();
     } catch (err) {
       return res.status(401).json({

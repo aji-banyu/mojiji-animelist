@@ -1,9 +1,14 @@
 const assert = require("assert");
 const jwt = require("jsonwebtoken");
+
+const originalNodeEnv = process.env.NODE_ENV;
+process.env.NODE_ENV = "test";
+
 const pool = require("../src/config/db");
+const { __setRedisClientForTest, closeRedis } = require("../src/config/redis");
 const { validateRegister, validateLogin, validateUpdateProfile } = require("../src/validators/authValidator");
 const { requireAuth } = require("../src/middlewares/authMiddleware");
-const { register, getCurrentUser, updateCurrentUser, getPublicProfiles } = require("../src/controllers/authController");
+const { register, logout, getCurrentUser, updateCurrentUser, getPublicProfiles } = require("../src/controllers/authController");
 const {
   detectImageMimeFromMagicBytes,
   uploadProfileMedia,
@@ -14,9 +19,13 @@ function createMockRes() {
   return {
     statusCode: 200,
     headers: {},
+    clearedCookies: [],
     body: null,
     setHeader(name, val) {
       this.headers[name.toLowerCase()] = val;
+    },
+    clearCookie(name, options) {
+      this.clearedCookies.push({ name, options });
     },
     status(code) {
       this.statusCode = code;
@@ -77,13 +86,13 @@ async function runTests() {
     const token = jwt.sign({ id: "u-1", username: "syafii", email: "syafii@example.com" }, process.env.JWT_SECRET);
     const reqCookie = { cookies: { mojiji_session: token }, headers: {} };
     let nextCookie = false;
-    requireAuth(reqCookie, createMockRes(), () => { nextCookie = true; });
+    await requireAuth(reqCookie, createMockRes(), () => { nextCookie = true; });
     assert.strictEqual(nextCookie, true);
     assert.strictEqual(reqCookie.user.id, "u-1");
 
     const resSpoof = createMockRes();
     let nextSpoof = false;
-    requireAuth(
+    await requireAuth(
       { cookies: {}, headers: { "x-user-id": "u-1", "x-internal-key": "salah" } },
       resSpoof,
       () => { nextSpoof = true; }
@@ -319,16 +328,58 @@ async function runTests() {
     assert.strictEqual(resPub.body.data.profiles[uidA].password_hash, undefined);
     console.log("  [PASS] 12. getPublicProfiles() mengembalikan avatar & nama publik tanpa membocorkan email");
 
-    console.log("\n[SUCCESS] Semua 12 pengujian unit User Service berhasil 100%!\n");
+    // 13. logout() mencabut token JWT ke blacklist Redis & requireAuth() menolaknya (OBS-PROD-01 / MJ-189)
+    const redisStore = new Map();
+    __setRedisClientForTest({
+      set: async (key, val, mode, ttl) => {
+        redisStore.set(key, { val, mode, ttl });
+        return "OK";
+      },
+      get: async (key) => {
+        const entry = redisStore.get(key);
+        return entry ? entry.val : null;
+      },
+    });
+    const sessionToken = jwt.sign(
+      { id: uidA, username: "aji", email: "aji@example.com" },
+      process.env.JWT_SECRET,
+      { expiresIn: "1h", jwtid: "jti-logout-test-1" }
+    );
+    const resLogout = createMockRes();
+    await logout({ cookies: { mojiji_session: sessionToken }, headers: {} }, resLogout);
+    assert.strictEqual(resLogout.statusCode, 200);
+    assert.strictEqual(resLogout.clearedCookies.length, 1);
+    assert.strictEqual(redisStore.has("auth:revoked:jti:jti-logout-test-1"), true);
+
+    const resAfterLogout = createMockRes();
+    let nextAfterLogout = false;
+    await requireAuth({ cookies: { mojiji_session: sessionToken }, headers: {} }, resAfterLogout, () => {
+      nextAfterLogout = true;
+    });
+    assert.strictEqual(nextAfterLogout, false);
+    assert.strictEqual(resAfterLogout.statusCode, 401);
+
+    // Pastikan logout tetap sukses (graceful) meski Redis sedang tidak aktif
+    __setRedisClientForTest(null);
+    const resLogoutNoRedis = createMockRes();
+    await logout({ cookies: { mojiji_session: sessionToken }, headers: {} }, resLogoutNoRedis);
+    assert.strictEqual(resLogoutNoRedis.statusCode, 200);
+    console.log("  [PASS] 13. logout() mencabut JWT di Redis & menolak replay pasca-logout (401)");
+
+    console.log("\n[SUCCESS] Semua 13 pengujian unit User Service berhasil 100%!\n");
   } catch (err) {
     console.error("\n[FAIL] Pengujian User Service gagal:", err);
     process.exitCode = 1;
   } finally {
+    __setRedisClientForTest(null);
+    await closeRedis();
     pool.query = originalQuery;
     if (originalSecret === undefined) delete process.env.JWT_SECRET;
     else process.env.JWT_SECRET = originalSecret;
     if (originalInternalKey === undefined) delete process.env.INTERNAL_KEY;
     else process.env.INTERNAL_KEY = originalInternalKey;
+    if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = originalNodeEnv;
     await pool.end().catch(() => {});
   }
 }
