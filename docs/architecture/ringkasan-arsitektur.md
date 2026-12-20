@@ -92,6 +92,7 @@ Seluruh port microservice bersifat internal dalam jaringan Docker (`compose_defa
 * Performa Cache & Batas Free Hosting: [docs/api/performa-dan-batas-hosting.md](../api/performa-dan-batas-hosting.md)
 * Uji Routing Gateway Production: [docs/api/hasil-uji-routing-production.md](../api/hasil-uji-routing-production.md)
 * Technical Review Lintas Service: [docs/architecture/technical-review.md](./technical-review.md)
+* Catatan Keputusan Arsitektur & Pelajaran Teknis: [docs/architecture/keputusan.md](./keputusan.md)
 * Skema Database Lengkap Sprint 2: [docs/database/skema-sprint2.md](../database/skema-sprint2.md)
 * Review Migrasi Production (`004`–`008`): [docs/database/review-migrasi-production.md](../database/review-migrasi-production.md)
 * Konfigurasi Produksi Backend: [docs/deployment/konfigurasi-produksi.md](../deployment/konfigurasi-produksi.md)
