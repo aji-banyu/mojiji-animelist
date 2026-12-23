@@ -6,7 +6,7 @@ tags: [infrastruktur, devops, memory, ram, vps, staging, always-on, shared-hosti
 
 # Laporan Pengukuran RAM & Kebijakan Alokasi Memori (MJ-089, MJ-127, MJ-144)
 
-Dokumen ini mencatat metodologi, hasil pengukuran empiris *live* di peladen NAT VPS Xeon Shared pada **Sprint 1 (4 Microservices)** hingga **Sprint 2 (6 Microservices penuh termasuk Interaction & Notification Service)**, perbandingan anggaran teoritis versus data riil, verifikasi kesehatan endpoint Staging, serta keputusan resmi operasional lingkungan Staging (**Mode A: Always-On**) sesuai tiket **MJ-089**, **MJ-127**, dan **MJ-144**.
+Dokumen ini mencatat metodologi, hasil pengukuran empiris *live* di peladen NAT VPS Xeon Shared pada **Sprint 1 (4 Microservices)**, **Sprint 2 (6 Microservices Staging + 4 Production)**, hingga pengukuran penuh pasca-rilis **`v1.1.0` (`MJ-180`, 13 kontainer aktif = `257.41 MiB`, host `40.42%` pada Bagian 3.G)**, perbandingan anggaran teoritis versus data riil, verifikasi kesehatan endpoint Staging, serta keputusan resmi operasional lingkungan Staging (**Mode A: Always-On**) sesuai tiket **MJ-089**, **MJ-127**, dan **MJ-144**.
 
 ---
 
@@ -246,4 +246,4 @@ sudo dmesg -T | grep -i -E "oom|killed process"
 ```
 
 ---
-*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai bukti kepatuhan terhadap Acceptance Criteria tiket **MJ-089** (Minggu 7), **MJ-127** (Minggu 9), dan **MJ-144** (Minggu 10).*
+*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai bukti kepatuhan terhadap Acceptance Criteria tiket **MJ-089** (Minggu 7), **MJ-127** (Minggu 9), **MJ-144** (Minggu 10), dan rilis **MJ-180** / **MJ-199**.*

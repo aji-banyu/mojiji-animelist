@@ -19,8 +19,8 @@ Dokumen ini merupakan serah terima teknis (*Engineering Handoff*) konfigurasi li
 | **Pengirim (*Sender*)** | Syafii (Backend) |
 | **Penerima (*Receiver*)** | Aji (DevOps Engineer) — Dependensi ke tiket **`MJ-180`** (Deploy versi lengkap ke production) |
 | **Tembusan (*CC*)** | Ryan (DBA — `MJ-174`), Nadia (QA — `MJ-159`/`MJ-177`) |
-| **Status Handoff** | **Siap Deploy Production (Sprint 2 Complete — 6 Microservices)** |
-| **Pembaruan Terakhir** | 9 Desember 2026 |
+| **Status Handoff** | **Selesai & Live Production (`v1.1.0` — 6 Microservices aktif di `https://mojiji.web.id`)** |
+| **Pembaruan Terakhir** | 20 Desember 2026 (`MJ-180`), diselaraskan **MJ-199** |
 
 ---
 
@@ -139,7 +139,7 @@ Hasil verifikasi terhadap `infra/compose/docker-compose.prod.yml`, `services/int
    * **Logging Dasar Aman (*Basic Request & Startup Logging*):** Kedua service kini mencatat ringkasan konfigurasi startup (`env`, `port`, `poolMax=3`, `internalKey`, `vapidConfigured`) dan log permintaan HTTP dasar (`METHOD PATH -> STATUS (DURATIONms)`) tanpa mencatat noise `/health`, cookie, header rahasia, kunci VAPID, maupun request body.
    * **Kebijakan Fail-Closed `INTERNAL_KEY` di Production (`MJ-173`):** Seluruh middleware internal dan jalur header gateway `user-service` menolak permintaan bila `PROD_INTERNAL_KEY` kosong di lingkungan `production`, sehingga variabel `PROD_INTERNAL_KEY` di GitHub Secrets bersifat wajib.
    * **Healthcheck Docker & Gateway:** Seluruh service mengekspos `/health` internal serta rute publik via Gateway (`/api/health`, `/api/auth/health`, `/api/users/health`, `/api/catalog/health`, `/api/comments/health`, `/api/notifications/health`).
-   * **Isolasi Port Jaringan:** Tidak ada port microservice (`5000`–`5005`) yang dipublikasikan ke internet; seluruh trafik publik masuk melalui Caddy (`:80`/`:443`).
+   * **Isolasi Port & Jaringan:** Tidak ada port microservice (`5000`–`5005`) yang dipublikasikan ke internet; trafik publik masuk melalui Caddy (`:80`/`:443`) ke `api-gateway` lewat `compose_default`, sedangkan komunikasi internal 6 service Production diisolasi di jaringan **`mojiji_prod_internal`**.
 
 ---
 
@@ -176,4 +176,4 @@ Respons yang diharapkan:
 - [x] Batas memori (`mem_limit: 96m`, `NODE_OPTIONS=--max-old-space-size=64`) dan batas pool DB (`max: 3`, total 12 koneksi) terverifikasi.
 - [x] Logging dasar aman dan nonaktifnya dev in-memory fallback di lingkungan produksi sudah diterapkan & teruji.
 - [x] Review migrasi Sprint 2 (`004–008`) & kesiapan pre-migration `pg_dump` + `dbmate up` otomatis di Production selesai (`MJ-174`, [`review-migrasi-production.md`](../database/review-migrasi-production.md)).
-- [ ] **Langkah DevOps (`MJ-180`):** Pastikan seluruh GitHub Secrets `PROD_*` (termasuk `PROD_VAPID_PUBLIC_KEY` & `PROD_VAPID_PRIVATE_KEY` yang terpisah dari Staging) sudah terisi, lalu jalankan deploy `main` setelah QA meluluskan RC (`MJ-159` & `MJ-163`).
+- [x] **Langkah DevOps (`MJ-180`):** Seluruh GitHub Secrets `PROD_*` (termasuk `PROD_INTERNAL_KEY` dan `PROD_VAPID_*` terpisah) telah terisi, `production.yml` (`5b537d6` / tag `v1.1.0`) berhasil deploy otomatis (`pg_dump` + migrasi `001–008`), dan keenam `/health` serta `/api/notifications/public-key` live di `https://mojiji.web.id`.

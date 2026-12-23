@@ -1,12 +1,12 @@
 ---
-title: "Peta Environment & Manajemen Rahasia (MJ-035)"
+title: "Peta Environment & Manajemen Rahasia (MJ-035 & MJ-199)"
 sidebar_position: 1
 tags: [infrastruktur, devops, environment, secrets, config, staging, production]
 ---
 
-# Peta Lingkungan & Manajemen Rahasia (MJ-035)
+# Peta Lingkungan, URL & Kamus Variabel Konfigurasi (MJ-035 & MJ-199)
 
-Dokumen ini memetakan seluruh lingkungan komputasi (*environments*), topologi isolasi infrastruktur, kamus variabel konfigurasi, serta tata kelola pengelolaan rahasia (*secret management*) untuk proyek **Mojiji AnimeList** sesuai tiket **MJ-035**.
+Dokumen ini memetakan seluruh lingkungan komputasi (*environments*), URL layanan, topologi isolasi infrastruktur, kamus nama variabel konfigurasi (tanpa nilai rahasia), serta tata kelola pengelolaan rahasia (*secret management*) untuk proyek **Mojiji AnimeList** sesuai tiket **MJ-035** dan finalisasi **MJ-199**.
 
 ---
 
@@ -45,15 +45,18 @@ Seluruh nilai rahasia, koneksi database, dan domain publik wajib dipisahkan agar
 | :--- | :--- | :--- | :--- |
 | **Lokasi Peladen** | Komputer / Laptop Pengembang | Host VPS Ubuntu (`/home/aji/mojiji-staging`) | Host VPS Ubuntu (`/home/aji/mojiji-production`) |
 | **Pemicu Rilis (CI/CD)** | Manual (`npm run dev` / Compose) | Otomatis saat PR di-merge ke `develop` | Otomatis saat PR di-merge ke `main` (atau `workflow_dispatch`) |
-| **Alamat URL Publik** | `http://localhost:3000` | `https://staging.mojiji.web.id` | `https://mojiji.web.id` |
+| **Alamat URL Publik Web** | `http://localhost:3000` | `https://staging.mojiji.web.id` | `https://mojiji.web.id` |
+| **Endpoint API Gateway** | `http://localhost:4000/api/*` | `https://staging.mojiji.web.id/api/*` *(via Caddy)* | `https://mojiji.web.id/api/*` *(via Caddy)* |
+| **API Eksternal Katalog** | `https://api.tenrai.org/v1` | `https://api.tenrai.org/v1` | `https://api.tenrai.org/v1` |
 | **Port Internal Backend** | `4000–4005` | `4000–4005` | `5000–5005` |
+| **Jaringan Docker** | `compose_default` | `compose_default` | `compose_default` (Gateway ingress) & `mojiji_prod_internal` (isolasi 6 service) |
 | **Database PostgreSQL** | Kontainer Docker Lokal (`postgres:15-alpine`) | Supabase Project 1 (`mojiji-staging`) | Supabase Project 2 (`mojiji-production`) |
 | **Cache & Session (Redis)** | Kontainer Docker Lokal (`redis:7-alpine`) | Upstash Cloud (`mojiji_staging:`) | Upstash Cloud (`mojiji_prod:`) |
 | **Nama Cookie Sesi** | `mojiji_session` | `mojiji_session` | `mj_session` |
 | **Logging Level** | `debug` (verbose di terminal) | `info` (tercatat di Docker logs) | `warn` / `error` (tercatat di Docker logs) |
 
 > [!NOTE]
-> Meskipun Staging dan Production berbagi satu peladen fisik VPS (Shared VPS 2 GB RAM), kedua lingkungan tersebut diisolasi secara total menggunakan Docker Compose Project terpisah (`mojiji-staging` dan `mojiji-prod`), jaringan internal terpisah, serta berkas `.env` yang berlainan.
+> Meskipun Staging dan Production berbagi satu peladen fisik VPS (Shared VPS 2 GB RAM), kedua lingkungan tersebut diisolasi secara total menggunakan Docker Compose Project terpisah (`mojiji-staging` dan `mojiji-prod`), jaringan internal terpisah (`mojiji_prod_internal` pada `docker-compose.prod.yml`), serta berkas `.env` yang berlainan (`chmod 600`).
 
 ---
 
@@ -105,6 +108,37 @@ NEXT_PUBLIC_VAPID_PUBLIC_KEY=
 
 *Catatan:* Untuk template variabel server Staging dan Production (termasuk pemetaan port `5000–5005`), rujuk berkas `.env.server.example` di root repositori.
 
+### A. Inventaris Nama Variabel Server (Staging & Production — Tanpa Nilai Rahasia)
+
+| Nama Variabel `.env` | Sumber di Pipeline CI/CD | Lingkungan Staging | Lingkungan Production | Layanan Pengguna |
+| :--- | :--- | :--- | :--- | :--- |
+| `APP_ENV` | Tetap di workflow | `staging` | `production` | Semua 6 service + `migrate` |
+| `NODE_ENV` | Tetap di workflow | *(default container)* | `production` | Semua 6 service Production |
+| `TAG` | `staging-<sha>` / `prod-<sha>` | Image tag GHCR | Image tag GHCR | Seluruh container Compose |
+| `DATABASE_URL` | `STAGING_DATABASE_URL` / `PROD_DATABASE_URL` | Supabase #1 (Session Pooler) | Supabase #2 (Session Pooler) | `user`, `tracker`, `interaction`, `notification`, `migrate` |
+| `REDIS_URL` | `STAGING_REDIS_URL` / `PROD_REDIS_URL` | Upstash TLS (`rediss://...`) | Upstash TLS (`rediss://...`) | `api-gateway`, `user`, `catalog` |
+| `REDIS_KEY_PREFIX` | Tetap di workflow | `mojiji_staging:` | `mojiji_prod:` | Isolasi key cache & pencabutan JWT |
+| `TENRAI_BASE_URL` | Tetap di workflow | `https://api.tenrai.org/v1` | `https://api.tenrai.org/v1` | `api-gateway`, `catalog` |
+| `JWT_SECRET` | `STAGING_JWT_SECRET` / `PROD_JWT_SECRET` | Rahasia unik Staging | Rahasia unik Production | `api-gateway`, `user` |
+| `INTERNAL_KEY` | `INTERNAL_KEY` / `PROD_INTERNAL_KEY` | Kunci internal Staging | Kunci internal Production (**wajib/fail-closed**) | Semua 6 service |
+| `COOKIE_NAME` | Tetap di workflow | `mojiji_session` | `mj_session` | `api-gateway`, `user` |
+| `PORT_GATEWAY` .. `PORT_NOTIFICATION` | Tetap di workflow | `4000` .. `4005` | `5000` .. `5005` | Masing-masing service |
+| `USER_SERVICE_URL` .. `NOTIFICATION_SERVICE_URL` | Compose YAML | `http://<service>:4001..4005` | `http://mojiji_<svc>_server_production:5001..5005` | `api-gateway`, `tracker`, `interaction` |
+| `NODE_OPTIONS` | Compose YAML | `--max-old-space-size=64` | `--max-old-space-size=64` | Semua 6 service |
+| `VAPID_PUBLIC_KEY` | `STAGING_VAPID_PUBLIC_KEY` / `PROD_VAPID_PUBLIC_KEY` | Pasangan VAPID Staging | Pasangan VAPID Production | `notification` |
+| `VAPID_PRIVATE_KEY` | `STAGING_VAPID_PRIVATE_KEY` / `PROD_VAPID_PRIVATE_KEY` | Pasangan VAPID Staging | Pasangan VAPID Production | `notification` |
+| `VAPID_SUBJECT` | `STAGING_VAPID_SUBJECT` / `PROD_VAPID_SUBJECT` | Kontak VAPID (`mailto:...`) | Kontak VAPID (`mailto:...`) | `notification` |
+
+### B. Variabel Build-Time Frontend (`apps/web` di `staging.yml` & `production.yml`)
+
+| Nama Variabel Build | Staging (`develop`) | Production (`main`) | Keterangan |
+| :--- | :--- | :--- | :--- |
+| `NEXT_PUBLIC_TENRAI_BASE_URL` | `https://api.tenrai.org/v1` | `https://api.tenrai.org/v1` | URL sumber data katalog anime/manga |
+| `NEXT_PUBLIC_APP_ENV` | `staging` | `production` | Identitas runtime statis Next.js |
+| `NEXT_PUBLIC_USE_MOCK` | `"false"` | `"false"` | Memastikan frontend memanggil API riil |
+| `NEXT_PUBLIC_API_URL` | `https://staging.mojiji.web.id` | `https://mojiji.web.id` | Origin publik Caddy untuk pemanggilan `/api/*` |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | `STAGING_VAPID_PUBLIC_KEY` | `PROD_VAPID_PUBLIC_KEY` | Kunci publik Web Push untuk pendaftaran Service Worker |
+
 ---
 
 ## 4. Kebijakan Manajemen Rahasia (*Secret Management Policy*)
@@ -138,4 +172,4 @@ chmod 600 /home/aji/mojiji-production/.env
 ```
 
 ---
-*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-035** (Minggu 4) dan pembaruan arsitektur 6 layanan Sprint 2.*
+*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-035** (Minggu 4), pembaruan 6 layanan Sprint 2, dan finalisasi dokumentasi deployment **MJ-199** (Minggu 13).*

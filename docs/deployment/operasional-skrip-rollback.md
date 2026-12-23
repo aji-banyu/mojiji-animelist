@@ -16,7 +16,8 @@ Seluruh skrip otomasi disimpan di dalam direktori `infra/scripts/` pada reposito
 
 ```text
 infra/scripts/
-├── deploy.sh          # Orkestrator deployment otomatis (pull, migrasi, switch, healthcheck, auto-rollback)
+├── check-health.sh    # Pemeriksaan berkala /health 6 layanan + DB probe Staging & Production + RAM/Disk VPS (MJ-181)
+├── deploy.sh          # Orkestrator deployment otomatis (pull, pg_dump prod, migrasi, switch, healthcheck, auto-rollback)
 ├── rollback.sh        # Skrip darurat manual on-demand untuk kembali ke .last_good_tag
 ├── staging-up.sh      # Menyalakan 6 microservices staging & reload konfigurasi Caddy
 └── staging-down.sh    # Mematikan 6 microservices staging guna membebaskan RAM saat mode hemat
@@ -26,8 +27,9 @@ infra/scripts/
 
 | Nama Skrip | Lingkup & Peran | Pemicu / Pemanggil | Contoh Perintah Eksekusi |
 | :--- | :--- | :--- | :--- |
-| **`deploy.sh`** | Orkestrasi rilis baru secara menyeluruh: migrasi database, pull image GHCR, swap kontainer, reload Caddy, dan **auto-rollback** jika healthcheck gagal. | Runner GitHub Actions (CI/CD) atau DevOps di VPS | `./infra/scripts/deploy.sh staging <image_tag>` |
-| **`rollback.sh`** | Pemulihan darurat manual instan ke tag stabil sebelumnya yang tercatat di `.last_good_tag`. | DevOps Engineer via SSH terminal VPS | `./infra/scripts/rollback.sh staging` |
+| **`check-health.sh`** | Memeriksa `/api/health`, `/api/auth/health`, `/api/catalog/health`, `/api/comments/health`, `/api/notifications/health`, DB probe Supabase, serta RAM/disk/container VPS (`MJ-181`). | Workflow `health-monitor.yml` (setiap 6 jam) atau DevOps di VPS | `./infra/scripts/check-health.sh all` |
+| **`deploy.sh`** | Orkestrasi rilis baru secara menyeluruh: `pg_dump` (production), migrasi database, pull image GHCR, swap kontainer, reload Caddy (`--adapter caddyfile`), dan **auto-rollback** jika healthcheck gagal. | DevOps di VPS atau acuan alur CI/CD | `./infra/scripts/deploy.sh staging <image_tag>` |
+| **`rollback.sh`** | Pemulihan darurat manual instan ke tag stabil sebelumnya yang tercatat di `.last_good_tag`. | DevOps Engineer via SSH terminal VPS | `./infra/scripts/rollback.sh production` |
 | **`staging-up.sh`** | Menghidupkan microservices staging dan memuat ulang reverse proxy Caddy secara *zero-downtime*. | GitHub Actions Workflow Dispatch atau DevOps di VPS | `./infra/scripts/staging-up.sh` |
 | **`staging-down.sh`** | Menghentikan kontainer staging untuk menghemat penggunaan RAM VPS saat mode hemat diperlukan. | GitHub Actions Workflow Dispatch atau DevOps di VPS | `./infra/scripts/staging-down.sh` |
 
@@ -165,12 +167,12 @@ sequenceDiagram
 
 ---
 
-## 6. Rekap Kesiapan Infrastruktur (Sprint 1 ke Sprint 2)
+## 6. Rekap Kesiapan Infrastruktur Final (`v1.1.0` & Final Sprint)
 
-1. **Kestabilan Lingkungan Staging:** Aktif normal (**Mode A: Always-On**) di URL publik `https://staging.mojiji.web.id` dengan sertifikat SSL otomatis Let's Encrypt (HTTPS).
-2. **Kesehatan Endpoint Inti & Sprint 2:** Seluruh 6 microservice (`api-gateway`, `user-service`, `catalog-service`, `tracker-service`, `interaction-service`, `notification-service`) telah teruji dan lulus regresi penuh `MJ-159`.
-3. **Ketahanan Sistem (*Reliability*):** Mekanisme auto-rollback (`deploy.sh`), skrip pemulihan manual (`rollback.sh`), dan kontrol dinamis 6 service (`staging-toggle.yml`) telah tervalidasi pada peladen VPS.
-4. **Efisiensi Beban RAM:** Pada pengukuran aktual 6 service Staging + Caddy, total beban hanya **124.99 MiB** (dan **246.61 MiB** untuk 11 kontainer Staging + Production bersamaan, menyisakan **1.182 MB** RAM tersedia pada VPS 2 GB).
+1. **Kestabilan Lingkungan Staging & Production:** Staging aktif normal (**Mode A: Always-On**) di `https://staging.mojiji.web.id` dan Production rilis **`v1.1.0`** (`MJ-180`) aktif penuh di `https://mojiji.web.id` dengan sertifikat SSL otomatis Let's Encrypt.
+2. **Kesehatan Endpoint Inti & Sprint 2:** Seluruh 6 microservice di kedua lingkungan (`api-gateway`, `user-service`, `catalog-service`, `tracker-service`, `interaction-service`, `notification-service`) telah teruji dan dipantau setiap 6 jam melalui `check-health.sh` & workflow `health-monitor.yml` (`MJ-181`).
+3. **Ketahanan Sistem (*Reliability*):** Mekanisme auto-rollback (`deploy.sh` & workflow `staging.yml`/`production.yml`), skrip pemulihan manual (`rollback.sh`), isolasi jaringan `mojiji_prod_internal`, backup pre-migrasi `pg_dump`, dan kontrol dinamis 6 service (`staging-toggle.yml`) telah tervalidasi pada peladen VPS.
+4. **Efisiensi Beban RAM:** Pada pengukuran aktual `v1.1.0` (`MJ-180` — 20 Desember 2026) ketika **seluruh 13 kontainer** (`6 Staging + Caddy + 6 Production`) berjalan bersamaan, total beban kontainer hanya **`257.41 MiB`** dan RAM host **`795 MB` (`40.42%`)**, menyisakan **`1.172 MB` (`59.58%`)** RAM *available* pada VPS 2 GB.
 
 ---
-*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-091** (Minggu 7) dan pembaruan operasional 6 layanan Sprint 2.*
+*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-091** (Minggu 7), pembaruan 6 layanan Sprint 2, serta sinkronisasi final **MJ-199** (Minggu 13).*
