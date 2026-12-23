@@ -53,7 +53,7 @@ Sistem ini memisahkan secara tegas tanggung jawab antarmuka pengguna, gerbang ro
 
 | Lingkungan | Status Operasional | Tautan URL Publik | Tahap Milestone |
 | :--- | :--- | :--- | :--- |
-| **Staging** | **Online (Always-On)** | [staging.mojiji.web.id](https://staging.mojiji.web.id) | Sprint 2 Release Candidate (`v1.1.0-rc1` — MJ-163) & Stabilisasi |
+| **Staging** | **Online (Always-On)** | [staging.mojiji.web.id](https://staging.mojiji.web.id) | Final Release Candidate (`v1.2.0-rc` — MJ-197) |
 | **Production** | **Live (`v1.1.0` — Sprint 2)** | [mojiji.web.id](https://mojiji.web.id) | Rilis Lengkap Sprint 2 (`v1.1.0` — MJ-180) |
 | **Dokumentasi** | **Docusaurus-Ready** | Direktori `docs/` | Navigasi Terstruktur (Posisi 1 s.d. 14) & Diagram Mermaid |
 
