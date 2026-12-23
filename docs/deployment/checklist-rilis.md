@@ -16,7 +16,7 @@ Dokumen ini disusun sebagai bahan evaluasi bersama tim pada akhir **Final Sprint
 - [x] Seluruh 11 User Story (`US-001` s.d. `US-011`, termasuk `US-006` Manual Reminder) diverifikasi **LULUS** oleh QA pada [`verifikasi-ac-final-nfr.md`](../qa/verifikasi-ac-final-nfr.md) (`MJ-195`).
 - [x] Regression penuh Final RC (`MJ-194`) mencatat **0 bug blocker terbuka**; temuan hardening rendah `OBS-PROD-01` (pencabutan token JWT di Redis saat logout) sudah ditutup pada `PR #484` (`MJ-189`).
 - [x] Rilis lengkap `v1.1.0` (`MJ-180`) sudah live dan sehat pada Production (`https://mojiji.web.id`) maupun Staging (`https://staging.mojiji.web.id`).
-- [ ] **Final RC Tag (`MJ-197`):** Memberikan tag `v1.2.0-rc` setelah `MJ-199` dan `MJ-200` ter-merge ke `develop`, lalu memverifikasi `/health` & RAM pasca-deploy Staging.
+- [x] **Final RC Tag (`MJ-197`):** Tag **`v1.2.0-rc`** ditetapkan pada `develop` (`89e07e6`), Staging Pipeline Run `#188` hijau, dan seluruh `/health` Staging & Production (`200 OK`) terverifikasi.
 - [ ] **Rilis Penutup Minggu 14 (`MJ-214` – `MJ-216`):** Sinkronisasi `develop` → `main` untuk rilis final Production dan verifikasi pasca-rilis.
 
 ### B. Kelengkapan Dokumentasi
@@ -59,7 +59,7 @@ Dokumen ini disusun sebagai bahan evaluasi bersama tim pada akhir **Final Sprint
 Hal yang perlu dibahas singkat bersama seluruh anggota tim (Andika, Syafii, Ryan, Nadia, Ichsan):
 1. **DBA (Ryan):** Konfirmasi penyelesaian `MJ-175` (panduan ekspor `pg_dump` & batas free tier di `docs/database/`) dan `MJ-176` (seed data demo versi lengkap) sebelum rilis akhir Minggu 14.
 2. **UI/UX (Ichsan):** Pastikan aset demo/presentasi (`MJ-166`, `MJ-185`, `MJ-201`) terunggah ke `docs/ui-ux/` untuk kelengkapan presentasi dan portal dokumentasi.
-3. **DevOps & QA (Aji & Nadia):** Setelah `MJ-200` ter-merge ke `develop`, DevOps mengeksekusi **`MJ-197`** (tag `v1.2.0-rc` dan cek Staging) sebagai Final RC sebelum masuk tahap rilis akhir **`MJ-214`** (Minggu 14).
+3. **DevOps & QA (Aji & Nadia):** Final RC **`v1.2.0-rc`** (`MJ-197`) sudah diverifikasi pada Staging (`https://staging.mojiji.web.id`); langkah berikutnya di Minggu 14 adalah menuntaskan rilis penutup **`MJ-214`** (`develop` → `main`) setelah seluruh tiket penutup tim lengkap.
 
 ---
 *Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-200** (Minggu 13).*
