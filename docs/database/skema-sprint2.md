@@ -1,13 +1,13 @@
 ---
-title: "Dokumentasi Skema Database Lengkap Sprint 2 (MJ-157)"
+title: "Dokumentasi Skema Database Final (MJ-157, MJ-193)"
 sidebar_position: 14
-tags: [database, sprint-2, schema, erd, migration, docusaurus]
+tags: [database, sprint-2, schema, erd, migration, docusaurus, mj-193]
 ---
 
-# Dokumentasi Skema Database Lengkap Sprint 2 (MJ-157)
+# Dokumentasi Skema Database Final (`MJ-157`, `MJ-193`)
 
-* **Tiket:** `MJ-157` — Update Dokumentasi Skema Sprint 2 (Minggu 11)
-* **Prasyarat:** `MJ-139` (Verifikasi migrasi `005`–`007` di Supabase Staging)
+* **Tiket:** `MJ-157` (Skema Sprint 2) & `MJ-193` (Finalisasi Dokumentasi Skema & Alur Migrasi — Minggu 13)
+* **Prasyarat:** `MJ-139` & `MJ-157` — Done
 * **Lingkup:** Seluruh 4 skema microservices (`user_service`, `tracker_service`, `interaction_service`, `notification_service`) yang mencakup 7 tabel resmi beserta diagram ERD logis dan riwayat lengkap migrasi `001` s.d. `008`.
 
 ---
@@ -174,12 +174,12 @@ erDiagram
 | `003` | `003_add_tracker_constraints.sql` | Sprint 1 (MVP) | `MJ-067` | Check constraint `progress >= 0`, status awal, & index `idx_trackers_user_status` |
 | `004` | `004_schema_interaction_dan_tabel_komen.sql` | Sprint 2 | `MJ-120` | Inisialisasi skema awal `interaction_svc` dan tabel `comments` |
 | `005` | `005_update_tracker_status_constraint.sql` | Sprint 2 | `MJ-067` / Audit | Normalisasi data & check constraint status tracker ke canonical lowercase |
-| `006` | `006_update_interaction_schema_and_comments.sql` | Sprint 2 | `MJ-120` / `MJ-138` | Seragamkan `interaction_svc` $\rightarrow$ `interaction_service`, tambah `updated_at` + trigger + `idx_comments_user_id` |
+| `006` | `006_update_interaction_schema_and_comments.sql` | Sprint 2 | `MJ-120` / `MJ-138` | Seragamkan `interaction_svc` -> `interaction_service`, tambah `updated_at` + trigger + `idx_comments_user_id` |
 | `007` | `007_create_notification_schema.sql` | Sprint 2 | `MJ-138` | Inisialisasi skema `notification_service`, tabel `reminders` (+ trigger), `push_subscriptions`, & 3 index |
 | `008` | `008_add_user_profile_and_tracker_activities.sql` | Sprint 2 / Pra-Prod | `MJ-168` | Tambah kolom profil `users`, tabel `user_media`, tabel `tracker_activities`, & `parent_id` balasan komentar |
 
 ---
 
 ## 4. Handoff ke Tim Backend, QA, & DevOps
-* Dokumen ini bersama [kamus-data.md](./kamus-data.md), [staging.md](./staging.md), dan [review-migrasi-production.md](./review-migrasi-production.md) menjadi rujukan resmi skema basis data hingga rilis Production Sprint 2 (`001`–`008`).
-* Seluruh perubahan telah terverifikasi aktif di lingkungan **Supabase Staging** dan lulus review kesiapan eksekusi otomatis di Production (`MJ-174`).
+* Dokumen ini bersama [kamus-data.md](./kamus-data.md), [aturan-migration.md](./aturan-migration.md), [ekspor-data.md](./ekspor-data.md), [staging.md](./staging.md), dan [review-migrasi-production.md](./review-migrasi-production.md) menjadi rujukan resmi final skema basis data hingga rilis Production (`001`–`008`).
+* Backend (`Syafii`) dipersilakan meninjau kesesuaian dokumentasi skema final & alur migrasi ini bersama DevOps (`Aji`).
