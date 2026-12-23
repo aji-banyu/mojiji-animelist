@@ -1,12 +1,12 @@
 ---
-title: "Panduan Deployment, CI/CD Zero-Build & SOP Server (MJ-090)"
+title: "Panduan Deployment, CI/CD Zero-Build & SOP Server (MJ-090 & MJ-199)"
 sidebar_position: 6
 tags: [infrastruktur, devops, deployment, cicd, zero-build, github-actions, rollback, logs, staging, production]
 ---
 
-# Panduan Deployment, CI/CD Zero-Build & SOP Server (MJ-090)
+# Panduan Deployment, CI/CD Zero-Build & SOP Server (MJ-090 & MJ-199)
 
-Dokumen ini merupakan panduan operasional standar (*Standard Operating Procedure / SOP*) bagi seluruh anggota tim pengembang **Mojiji AnimeList** (DevOps, Backend, DBA, Frontend, QA). Panduan ini memuat tata letak arsitektur server VPS, alur otomatisasi deployment CI/CD tanpa beban di server (*Zero-Build Architecture*), penanganan *caching* & *hot-reload* web server, prosedur tanggap darurat (*rollback*), serta tata cara penelusuran log sistem.
+Dokumen ini merupakan panduan operasional standar (*Standard Operating Procedure / SOP*) bagi seluruh anggota tim pengembang **Mojiji AnimeList** (DevOps, Backend, DBA, Frontend, QA). Panduan ini memuat tata letak arsitektur server VPS final (pasca-rilis `v1.1.0` — 6 microservices Staging, 6 microservices Production, dan Caddy Ingress), alur otomatisasi deployment CI/CD tanpa beban di server (*Zero-Build Architecture*), penanganan *caching* & *hot-reload* web server, prosedur tanggap darurat (*rollback*), serta tata cara penelusuran log sistem.
 
 ---
 
@@ -14,9 +14,12 @@ Dokumen ini merupakan panduan operasional standar (*Standard Operating Procedure
 
 Peladen VPS Mojiji menggunakan sistem operasi **Ubuntu 24.04 LTS (x86_64)** pada kluster **Xeon Shared (NAT VPS)** dengan spesifikasi **2 vCPU Cores, 2 GB RAM fisik, 2 GB Swap, dan 20 GB NVMe Disk**. Seluruh beban kerja aplikasi dijalankan di dalam kontainer Docker yang diisolasi per lingkungan (*staging* dan *production*).
 
-### A. Kebijakan Keamanan Port Jaringan (Firewall UFW)
+### A. Kebijakan Keamanan Port Jaringan (Firewall UFW & Isolasi Docker)
 * **Port Publik Terbuka:** Hanya port **22** (SSH internal penerima NAT `21185`), **80** (HTTP), dan **443** (HTTPS).
-* **Port Internal (Tertutup dari Internet):** Port 6 microservices Staging (`4000–4005`) dan Production (`5000–5005`) **dilarang keras** dipublikasikan ke internet (*no host binding*). Seluruh trafik eksternal wajib melewati **Caddy Reverse Proxy** melalui jaringan Docker internal (`compose_default`).
+* **Port Internal (Tertutup dari Internet):** Port 6 microservices Staging (`4000–4005`) dan Production (`5000–5005`) **dilarang keras** dipublikasikan ke internet (*no host binding*).
+* **Isolasi Jaringan Container:**
+  * Caddy Reverse Proxy dan API Gateway terhubung ke jaringan Docker eksternal **`compose_default`**.
+  * Keenam microservices Production berkomunikasi antar-service melalui jaringan internal terisolasi **`mojiji_prod_internal`** pada `docker-compose.prod.yml` dengan nama container eksplisit (`mojiji_<service>_server_production`), sehingga trafik internal Production tidak pernah bersinggungan dengan container Staging.
 
 ### B. Struktur Direktori Server di Host VPS (`/home/aji/`)
 
@@ -24,6 +27,7 @@ Peladen VPS Mojiji menggunakan sistem operasi **Ubuntu 24.04 LTS (x86_64)** pada
 /home/aji/
 ├── mojiji-staging/                    # Lingkungan Staging (staging.mojiji.web.id)
 │   ├── .env                           # Konfigurasi secret staging (chmod 600, port 4000-4005)
+│   ├── .last_good_tag                 # Tag GHCR stabil terakhir untuk auto/manual rollback
 │   ├── infra/
 │   │   ├── compose/
 │   │   │   └── docker-compose.server.yml  # 6 Microservices staging & Ingress Caddy
@@ -33,8 +37,9 @@ Peladen VPS Mojiji menggunakan sistem operasi **Ubuntu 24.04 LTS (x86_64)** pada
 │       ├── (file statis staging)      # HTML/JS/CSS staging (staging.mojiji.web.id)
 │       └── production/                # Mount /srv/production untuk mojiji.web.id
 │
-└── mojiji-production/                 # Lingkungan Production (mojiji.web.id - MJ-106)
+└── mojiji-production/                 # Lingkungan Production (mojiji.web.id - MJ-106 & MJ-180)
     ├── .env                           # Konfigurasi secret production (chmod 600, port 5000-5005)
+    ├── .last_good_tag                 # Tag GHCR stabil terakhir untuk auto/manual rollback
     ├── infra/
     │   └── compose/
     │       └── docker-compose.prod.yml # 6 Microservices backend production (tanpa Caddy duplikat)
@@ -93,43 +98,43 @@ sequenceDiagram
 ## 3. Detail Pelaksanaan Tahapan Deployment
 
 ### A. Deployment Lingkungan Staging (`staging.mojiji.web.id`)
-1. **Pemicu (Trigger):** Setiap kali Pull Request di-merge ke branch **`develop`**.
+1. **Pemicu (Trigger):** Setiap kali Pull Request di-merge ke branch **`develop`** (atau manual `workflow_dispatch` pada `.github/workflows/staging.yml`).
 2. **Tahapan di GitHub Actions Runner:**
-   * Linting dan verifikasi kompilasi paket monorepo.
-   * Pembuatan Docker Image backend dengan tag commit (`staging-<short-sha>`).
-   * Ekspor frontend Next.js statis (`output: "export"` menghasilkan artefak di direktori `out/`).
-   * Pengiriman berkas rilis dan artefak frontend ke server VPS melalui jalur aman SSH.
-3. **Eksekusi di Peladen VPS (oleh Runner Pipeline):**
-   * Migrasi skema database dijalankan otomatis terlebih dahulu:
+   * Kompilasi ekspor statis Next.js (`output: "export"` ke `apps/web/out/`) dengan `NEXT_PUBLIC_API_URL=https://staging.mojiji.web.id` dan `STAGING_VAPID_PUBLIC_KEY`.
+   * Pembuatan dan unggah 6 Docker image backend ke GHCR dengan tag `staging-<github.sha>` dan `latest`.
+   * Pengiriman `infra/`, `frontend-build/`, dan `database/` ke `/home/aji/mojiji-staging` via SCP.
+3. **Eksekusi di Peladen VPS (oleh Pipeline `staging.yml`):**
+   * Penulisan `/home/aji/mojiji-staging/.env` dari GitHub Secrets dengan izin `chmod 600 .env`.
+   * Pull 6 image backend terbaru dari GHCR, lalu migrasi skema database otomatis:
      ```bash
-     docker compose --env-file .env -f infra/compose/docker-compose.server.yml run --rm -e DATABASE_URL="$STAGING_DATABASE_URL" migrate --migrations-dir /db/migrations up
+     docker compose --env-file .env -f infra/compose/docker-compose.server.yml run --rm -e DATABASE_URL="$STAGING_DATABASE_URL" migrate --migrations-dir /db/migrations --no-dump-schema up
      ```
-   * Jika migrasi berhasil, container aplikasi diperbarui:
+   * Jika migrasi berhasil, container aplikasi dan Caddy diperbarui:
      ```bash
-     docker compose -p mojiji-staging --env-file /home/aji/mojiji-staging/.env -f /home/aji/mojiji-staging/infra/compose/docker-compose.server.yml up -d --remove-orphans
+     docker compose --env-file .env -f infra/compose/docker-compose.server.yml up -d --remove-orphans caddy api-gateway user-service catalog-service tracker-service interaction-service notification-service
      ```
-   * Penukaran file web statis di folder `/home/aji/mojiji-staging/frontend-build` (ter-mount ke `/srv` Caddy).
-   * Memuat ulang konfigurasi web server Caddy:
+   * Memuat ulang konfigurasi web server Caddy (*zero-downtime*):
      ```bash
-     docker exec mojiji_caddy_server_staging caddy reload --config /etc/caddy/Caddyfile || docker restart mojiji_caddy_server_staging
+     docker exec mojiji_caddy_server_staging caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile 2>/dev/null || docker restart mojiji_caddy_server_staging
      ```
-   * Verifikasi kesehatan layanan (*healthcheck*) `/api/health`.
+   * Verifikasi healthcheck seluruh layanan internal (`/health`, `/api/auth/health`, `/api/catalog/health`, `/api/comments/health`, `/api/notifications/health`) serta ingress Caddy (`https://staging.mojiji.web.id/api/health`) hingga 12x5 detik; bila gagal, pipeline memicu **auto-rollback** ke `PREV_TAG` (`.last_good_tag`).
 
 ### B. Deployment Lingkungan Production (`mojiji.web.id` - Tiket MJ-106, MJ-107 & MJ-180)
 1. **Pemicu (Trigger):** Setelah seluruh Acceptance Criteria diverifikasi oleh QA (Nadia) di Staging, dibuat Pull Request rilis resmi dari `develop` ke **`main`**. Merge ke `main` (atau pemicu manual `workflow_dispatch`) menjalankan pipeline **`.github/workflows/production.yml`**.
 2. **Tahapan CI/CD Production:**
-   * **Build Frontend:** Kompilasi Next.js static export dengan target API publik `NEXT_PUBLIC_API_URL=https://mojiji.web.id` dan `NEXT_PUBLIC_VAPID_PUBLIC_KEY`.
-   * **Build Backend:** Kompilasi 6 Docker images microservices dan push ke GitHub Container Registry (`ghcr.io`).
-   * **Transfer Berkas:** SCP artefak rilis ke direktori peladen `/home/aji/mojiji-production`.
+   * **Build Frontend:** Kompilasi Next.js static export dengan target API publik `NEXT_PUBLIC_API_URL=https://mojiji.web.id` dan `PROD_VAPID_PUBLIC_KEY`.
+   * **Build Backend:** Kompilasi 6 Docker images microservices dan push ke GHCR dengan tag `prod-<github.sha>` dan `latest`.
+   * **Transfer Berkas:** SCP `infra/`, `frontend-build-prod/`, dan `database/` ke direktori peladen `/home/aji/mojiji-production`.
 3. **Prosedur Pengamanan & Eksekusi di Peladen VPS:**
-   * **Isolasi Port Jaringan:** Layanan backend production berjalan pada rentang port terpisah (**5000** Gateway, **5001** User, **5002** Catalog, **5003** Tracker, **5004** Interaction, **5005** Notification) melalui `docker-compose.prod.yml` untuk mencegah bentrokan dengan staging (port `4000–4005`).
-   * **Backup Otomatis Wajib (`pg_dump`):** Sebelum migrasi skema dieksekusi, runner secara otomatis melakukan backup database menggunakan image `postgres:17-alpine` ke `backups/mojiji_prod_backup_YYYYMMDD_HHMMSS.sql`.
-   * **Migrasi Skema Otomatis:** Menjalankan container ephemeral `dbmate up` pada database Supabase Production (`PROD_DATABASE_URL`).
-   * **Zero-Downtime Static Sync & Caddy Reload:** Berkas frontend produksi disinkronkan ke direktori `/home/aji/mojiji-staging/frontend-build/production` (terbaca oleh Caddy sebagai `/srv/production`), lalu Caddy dimuat ulang secara aman:
+   * **Penjagaan Secret Fail-Closed:** Menulis `.env` produksi (`chmod 600 .env`, `COOKIE_NAME=mj_session`, `REDIS_KEY_PREFIX=mojiji_prod:`) dan memastikan `PROD_INTERNAL_KEY` tidak kosong sebelum deploy dilanjutkan.
+   * **Isolasi Port & Jaringan:** Layanan backend production berjalan pada rentang port terpisah (**5000** Gateway, **5001** User, **5002** Catalog, **5003** Tracker, **5004** Interaction, **5005** Notification) melalui project `mojiji-prod`, `docker-compose.prod.yml`, dan jaringan `mojiji_prod_internal` untuk mencegah bentrokan dengan staging (`4000–4005`).
+   * **Backup Otomatis Wajib (`pg_dump`):** Sebelum migrasi skema dieksekusi, runner melakukan backup database menggunakan `postgres:17-alpine` (`set -a && . /tmp/.env && set +a && pg_dump "$DATABASE_URL"`) ke `backups/mojiji_prod_backup_YYYYMMDD_HHMMSS.sql`. Jika berkas backup kosong atau gagal, deploy dihentikan.
+   * **Migrasi Skema Otomatis:** Menjalankan container ephemeral `dbmate up` (`docker compose -p mojiji-prod --env-file .env -f infra/compose/docker-compose.prod.yml run --rm migrate --migrations-dir /db/migrations --no-dump-schema up`).
+   * **Zero-Downtime Static Sync & Caddy Reload:** Berkas frontend produksi disinkronkan ke `/home/aji/mojiji-staging/frontend-build/production` (terbaca oleh Caddy sebagai `/srv/production`), lalu Caddy dimuat ulang secara aman:
      ```bash
-     docker exec mojiji_caddy_server_staging caddy reload --config /etc/caddy/Caddyfile
+     docker exec mojiji_caddy_server_staging caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile 2>/dev/null || docker restart mojiji_caddy_server_staging
      ```
-   * **Healthcheck:** Verifikasi otomatis respons API Gateway production di `http://localhost:5000/health` dan `https://mojiji.web.id/api/health`.
+   * **Healthcheck Fail-Closed & Auto-Rollback:** Verifikasi internal `mojiji_gateway_server_production` port `5000` untuk semua 6 service ditambah `https://mojiji.web.id/api/health` (maksimal 12x5 detik). Bila gagal, pipeline mengembalikan container Production ke `PREV_TAG` (`.last_good_tag`).
 
 ---
 
@@ -138,10 +143,10 @@ sequenceDiagram
 > [!WARNING] Catatan Penanganan Insiden Caddy (Incident Retrospective)
 > Saat melakukan deployment perubahan konfigurasi Caddyfile atau penggantian berkas statis frontend:
 > 1. **Perilaku Docker Compose:** Docker Compose hanya mendeteksi perubahan konfigurasi kontainer pada file YAML. Jika image tag kontainer Caddy (`caddy:2-alpine`) tidak berubah, Docker Compose akan menandai Caddy sebagai *up-to-date* dan **TIDAK AKAN me-restart kontainer Caddy**.
-> 2. **In-Memory Cache Caddy:** Caddy memuat konfigurasi `Caddyfile` ke dalam memori RAM saat proses awal dinyalakan. Jika file `Caddyfile` yang di-mount berubah, Caddy tetap menggunakan konfigurasi lama di memori hingga diperintahkan *reload*.
-> 3. **Solusi Standar:** Setiap skrip deployment (`deploy.sh` dan `staging-up.sh`) wajib menyertakan perintah eksplisit pemuatan ulang Caddy:
+> 2. **In-Memory Cache Caddy:** Caddy memuat konfigurasi `Caddyfile` ke dalam memori RAM saat proses awal dinyalakan. Jika file `Caddyfile` yang di-mount berubah, Caddy tetap menggunakan konfigurasi lama di memori hingga diperintahkan *reload* (wajib menyertakan flag `--adapter caddyfile`).
+> 3. **Solusi Standar:** Setiap skrip dan workflow deployment menyertakan perintah eksplisit pemuatan ulang Caddy:
 >    ```bash
->    docker exec mojiji_caddy_server_staging caddy reload --config /etc/caddy/Caddyfile 2>/dev/null || docker restart mojiji_caddy_server_staging
+>    docker exec mojiji_caddy_server_staging caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile 2>/dev/null || docker restart mojiji_caddy_server_staging
 >    ```
 
 ---
@@ -156,10 +161,21 @@ Seluruh anggota tim yang memiliki akses ke server dapat memeriksa status sistem 
 docker ps --format "table {{.Names}}\t{{.Status}}"
 ```
 
-### B. Memeriksa Log Aplikasi (Troubleshooting Error)
-Gunakan opsi `--tail 100` dan `-f` (*follow*) untuk memantau log secara real-time tanpa membebani memori terminal:
+### B. Memeriksa Log Aplikasi & Kesehatan Berkala (Troubleshooting Error)
+Selain pemeriksaan otomatis terjadwal setiap 6 jam oleh **`.github/workflows/health-monitor.yml`** (`MJ-181`), pemantauan manual dapat dilakukan melalui `./infra/scripts/check-health.sh all` atau memeriksa log masing-masing kontainer dengan opsi `--tail 100` dan `-f` (*follow*):
 ```bash
-# Log 6 Microservices Staging & Caddy
+# Cek kesehatan seluruh endpoint Production & Staging sekaligus
+./infra/scripts/check-health.sh all
+
+# Log 6 Microservices Production
+docker logs --tail 100 -f mojiji_gateway_server_production
+docker logs --tail 100 -f mojiji_user_server_production
+docker logs --tail 100 -f mojiji_catalog_server_production
+docker logs --tail 100 -f mojiji_tracker_server_production
+docker logs --tail 100 -f mojiji_interaction_server_production
+docker logs --tail 100 -f mojiji_notification_server_production
+
+# Log 6 Microservices Staging & Caddy Shared
 docker logs --tail 100 -f mojiji_gateway_server_staging
 docker logs --tail 100 -f mojiji_user_server_staging
 docker logs --tail 100 -f mojiji_catalog_server_staging
@@ -213,10 +229,15 @@ flowchart TD
    ```
 2. Masuk ke direktori lingkungan terkait dan jalankan skrip pemulihan darurat:
    ```bash
+   # Untuk Staging:
    cd /home/aji/mojiji-staging
    ./infra/scripts/rollback.sh staging
+
+   # Untuk Production:
+   cd /home/aji/mojiji-production
+   ./infra/scripts/rollback.sh production
    ```
-3. Skrip akan membaca tag stabil dari `.last_good_tag`, menghidupkan kembali kontainer versi sebelumnya, memuat ulang Caddy, dan mengonfirmasi respons status `200 OK`.
+3. Skrip akan membaca tag stabil dari `.last_good_tag`, menghidupkan kembali kontainer versi sebelumnya, memuat ulang Caddy (`--adapter caddyfile`), dan mengonfirmasi respons status `200 OK`. Untuk panduan langkah demi langkah insiden dan restore database, rujuk [`runbook.md`](runbook.md).
 
 ### B. Filosofi Penanganan Database: Tidak Ada Rollback Skema Otomatis
 * **Aturan Baku:** Skrip deployment dan rollback **dilarang keras** menjalankan perintah `dbmate down` secara otomatis saat terjadi kegagalan aplikasi.
@@ -240,4 +261,4 @@ Untuk menjaga kesinambungan antar-peran dalam tim Mojiji:
    * Verifikasi pengujian Staging dapat dilakukan kapan saja di `https://staging.mojiji.web.id` (Mode Always-On) tanpa perlu meminta DevOps menyalakan server secara manual.
 
 ---
-*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-090** (Minggu 7) dan pembaruan 6 layanan Sprint 2.*
+*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-090** (Minggu 7), pembaruan 6 layanan Sprint 2, dan finalisasi dokumentasi deployment **MJ-199** (Minggu 13).*
