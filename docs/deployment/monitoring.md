@@ -1,10 +1,10 @@
 ---
-title: "Pemantauan Berkala & Penanganan Kegagalan Layanan (MJ-181)"
+title: "Pemantauan Berkala & Penanganan Kegagalan Layanan"
 sidebar_position: 13
 tags: [infrastruktur, devops, monitoring, healthcheck, logs, cron, github-actions, alert]
 ---
 
-# Pemantauan Berkala & Penanganan Kegagalan Layanan (MJ-181)
+# Pemantauan Berkala & Penanganan Kegagalan Layanan
 
 Dokumen ini menjelaskan standar pemantauan kesehatan layanan (*health monitoring*) secara berkala untuk lingkungan **Production** (`https://mojiji.web.id`) dan **Staging** (`https://staging.mojiji.web.id`), pembacaan log layanan, serta tindakan pemulihan cepat apabila ditemukan kegagalan sesuai tiket **MJ-181**.
 

@@ -1,10 +1,10 @@
 ---
-title: "Peta Environment & Manajemen Rahasia (MJ-035 & MJ-199)"
+title: "Peta Environment & Manajemen Rahasia"
 sidebar_position: 1
 tags: [infrastruktur, devops, environment, secrets, config, staging, production]
 ---
 
-# Peta Lingkungan, URL & Kamus Variabel Konfigurasi (MJ-035 & MJ-199)
+# Peta Lingkungan, URL & Kamus Variabel Konfigurasi
 
 Dokumen ini memetakan seluruh lingkungan komputasi (*environments*), URL layanan, topologi isolasi infrastruktur, kamus nama variabel konfigurasi (tanpa nilai rahasia), serta tata kelola pengelolaan rahasia (*secret management*) untuk proyek **Mojiji AnimeList** sesuai tiket **MJ-035** dan finalisasi **MJ-199**.
 

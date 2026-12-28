@@ -1,10 +1,10 @@
 ---
-title: "Panduan Deployment, CI/CD Zero-Build & SOP Server (MJ-090 & MJ-199)"
+title: "Panduan Deployment, CI/CD Zero-Build & SOP Server"
 sidebar_position: 6
 tags: [infrastruktur, devops, deployment, cicd, zero-build, github-actions, rollback, logs, staging, production]
 ---
 
-# Panduan Deployment, CI/CD Zero-Build & SOP Server (MJ-090 & MJ-199)
+# Panduan Deployment, CI/CD Zero-Build & SOP Server
 
 Dokumen ini merupakan panduan operasional standar (*Standard Operating Procedure / SOP*) bagi seluruh anggota tim pengembang **Mojiji AnimeList** (DevOps, Backend, DBA, Frontend, QA). Panduan ini memuat tata letak arsitektur server VPS final (pasca-rilis `v1.1.0` — 6 microservices Staging, 6 microservices Production, dan Caddy Ingress), alur otomatisasi deployment CI/CD tanpa beban di server (*Zero-Build Architecture*), penanganan *caching* & *hot-reload* web server, prosedur tanggap darurat (*rollback*), serta tata cara penelusuran log sistem.
 
@@ -119,7 +119,7 @@ sequenceDiagram
      ```
    * Verifikasi healthcheck seluruh layanan internal (`/health`, `/api/auth/health`, `/api/catalog/health`, `/api/comments/health`, `/api/notifications/health`) serta ingress Caddy (`https://staging.mojiji.web.id/api/health`) hingga 12x5 detik; bila gagal, pipeline memicu **auto-rollback** ke `PREV_TAG` (`.last_good_tag`).
 
-### B. Deployment Lingkungan Production (`mojiji.web.id` - Tiket MJ-106, MJ-107 & MJ-180)
+### B. Deployment Lingkungan Production (`mojiji.web.id`)
 1. **Pemicu (Trigger):** Setelah seluruh Acceptance Criteria diverifikasi oleh QA (Nadia) di Staging, dibuat Pull Request rilis resmi dari `develop` ke **`main`**. Merge ke `main` (atau pemicu manual `workflow_dispatch`) menjalankan pipeline **`.github/workflows/production.yml`**.
 2. **Tahapan CI/CD Production:**
    * **Build Frontend:** Kompilasi Next.js static export dengan target API publik `NEXT_PUBLIC_API_URL=https://mojiji.web.id` dan `PROD_VAPID_PUBLIC_KEY`.

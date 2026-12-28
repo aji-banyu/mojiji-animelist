@@ -1,10 +1,10 @@
 ---
-title: "Panduan Skrip Operasional, Auto-Rollback & Staging ON/OFF (MJ-091)"
+title: "Panduan Skrip Operasional, Auto-Rollback & Staging ON/OFF"
 sidebar_position: 8
 tags: [infrastruktur, devops, scripts, rollback, automation, staging, sprint-review]
 ---
 
-# Panduan Skrip Operasional, Auto-Rollback & Staging ON/OFF (MJ-091)
+# Panduan Skrip Operasional, Auto-Rollback & Staging ON/OFF
 
 Dokumen ini memuat panduan komprehensif penggunaan skrip otomasi infrastruktur peladen, perbandingan mekanisme rollback otomatis versus manual, tata cara penanganan insiden darurat, pengoperasian lingkungan Staging berbasis tombol (*Staging ON/OFF via GitHub Actions*), serta notulen kesiapan infrastruktur jelang **Sprint Review 1 (Minggu 7)** sesuai tiket **MJ-091**.
 

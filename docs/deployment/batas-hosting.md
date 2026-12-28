@@ -1,23 +1,23 @@
 ---
-title: "Inventaris Batasan Free Hosting & Mitigasi Risiko (MJ-090, MJ-164 & MJ-199)"
+title: "Inventaris Batasan Free Hosting & Mitigasi Risiko"
 sidebar_position: 7
 tags: [infrastruktur, devops, free-hosting, supabase, upstash, vps, shared-hosting, quota, mitigasi]
 ---
 
-# Inventaris Batasan Layanan Free Hosting & Mitigasi Risiko (MJ-090, MJ-164 & MJ-199)
+# Inventaris Batasan Layanan Free Hosting & Mitigasi Risiko
 
 Dokumen ini mencatat batasan teknis (*quotas & limitations*), hasil pemeriksaan angka kuota aktual (**baseline Sprint 2 — 9 Desember 2026** serta pembaruan pasca-rilis penuh `v1.1.0` — **20 Desember 2026**), potensi risiko kegagalan sistem, strategi mitigasi defensif, serta prosedur langkah antisipasi sebelum demo (*pre-demo checklist*) pada proyek **Mojiji AnimeList** sesuai tiket **MJ-090**, **MJ-164**, dan finalisasi **MJ-199**.
 
 ---
 
-## 1. Snapshot Pemeriksaan Kuota Aktual (`MJ-164` & Pembaruan Final `v1.1.0`)
+## 1. Snapshot Pemeriksaan Kuota Aktual (`v1.1.0`)
 
 Pemeriksaan langsung dilakukan terhadap seluruh komponen infrastruktur *free-tier* (audit `MJ-164` pada **9 Desember 2026** saat 11 kontainer menyala) dan diperbarui dengan pengukuran VPS pasca-rilis lengkap `v1.1.0` (`MJ-180` pada **20 Desember 2026** saat seluruh **13 kontainer** = 6 Staging + 1 Caddy + 6 Production menyala bersamaan):
 
 | Layanan & Lingkungan | Status Operasional | Konsumsi Aktual | Batas Free Tier / Kapasitas | Persentase Terpakai | Status Kuota |
 | :--- | :---: | :--- | :--- | :---: | :---: |
 | **Supabase Staging** *(Singapore `ap-southeast-1`)* | **Healthy / Active** *(8/60 conns, CPU 2%, RAM 53%)* | **11 MB** *(11.556.531 bytes)* | 500 MB DB Storage | **2.20%** | Sangat Aman |
-| **Supabase Production** *(Singapore `ap-southeast-1`)* | **Healthy / Active** | **11 MB** *(11.310.771 bytes)* | 500 MB DB Storage | **2.20%** | Sangat Aman |
+| **Supabase Production** *(Singapore `ap-southeast-1`, verifikasi `MJ-192` 23 Des 2026)* | **Healthy / Active** *(8/8 migrasi, 30 constraint)* | **11.36 MB** | 500 MB DB Storage | **2.27%** | Sangat Aman |
 | **Upstash Redis** *(Shared Staging & Prod, TLS `ap-southeast-1`)* | **Active ($0.00 Free Tier)** *(81 keys, `mojiji_staging:` / `mojiji_prod:`)* | • Commands: **420 / bulan**<br>• Storage: **606 KB**<br>• Bandwidth: **2 MB** | • 500.000 commands/bulan<br>• 250 MB Storage<br>• 10 GB Bandwidth | • **0.08%**<br>• **0.24%**<br>• **0.02%** | Sangat Aman |
 | **VPS RAM Fisik** *(NAT VPS Ubuntu 24.04 - `#1966`, snapshot 20 Des 2026)* | **13 Kontainer Live Healthy** *(6 Staging + Caddy + 6 Prod)* | • Used Host: **795 MB**<br>• Available: **1.172 MB**<br>• Beban 13 Kontainer: **257.41 MiB** | 1.967 MB RAM Kernel *(Ambang 75% PRD: 1.536 MB)* | **40.42%** *(Available 59.58%)* | Sangat Aman |
 | **VPS Swap** *(snapshot 20 Des 2026)* | **Aktif (`vm.swappiness=10`)** | **23 MB** | 2.047 MB | **1.12%** | Stabil / Aman |
@@ -122,7 +122,7 @@ async function getCatalogDetail(id) {
 
 ---
 
-## 6. Prosedur Antisipasi Sebelum Demo & Pemeliharaan Berkala (SOP MJ-164 & MJ-199)
+## 6. Prosedur Antisipasi Sebelum Demo & Pemeliharaan Berkala
 
 ### A. Langkah Antisipasi Wajib Sebelum Demo / Presentasi (H-1 & H-2 Jam)
 1. **Cek Status Supabase (Anti Auto-Pause 7 Hari):**

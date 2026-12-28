@@ -1,10 +1,10 @@
 ---
-title: "Handoff Konfigurasi Produksi Backend (MJ-099 & MJ-171)"
+title: "Handoff Konfigurasi Produksi Backend"
 sidebar_position: 9
 tags: [infrastruktur, backend, devops, production, handoff, config, sprint-2]
 ---
 
-# Handoff Konfigurasi Produksi Backend & Kesiapan Rilis (MJ-099 & MJ-171)
+# Handoff Konfigurasi Produksi Backend & Kesiapan Rilis
 
 Dokumen ini merupakan serah terima teknis (*Engineering Handoff*) konfigurasi lingkungan produksi (**Production Environment**) untuk seluruh **6 microservices backend** Mojiji AnimeList (`api-gateway`, `user-service`, `catalog-service`, `tracker-service`, **`interaction-service`**, dan **`notification-service`**) dari Backend Developer ke DevOps Engineer guna rilis Sprint 1 (`MJ-099` / `MJ-106`) dan rilis lengkap Sprint 2 (`MJ-171` / `MJ-180`).
 
@@ -112,7 +112,7 @@ PORT_TRACKER=5003
 PORT_INTERACTION=5004
 PORT_NOTIFICATION=5005
 
-# Web Push Notifications VAPID Production (Pasangan kunci terpisah dari Staging - MJ-145/MJ-171)
+# Web Push Notifications VAPID Production (Pasangan kunci terpisah dari Staging)
 VAPID_PUBLIC_KEY=<PROD_VAPID_PUBLIC_KEY_DARI_GITHUB_SECRETS>
 VAPID_PRIVATE_KEY=<PROD_VAPID_PRIVATE_KEY_DARI_GITHUB_SECRETS>
 VAPID_SUBJECT=mailto:admin@mojiji.web.id
@@ -123,7 +123,7 @@ VAPID_SUBJECT=mailto:admin@mojiji.web.id
 
 ---
 
-## 5. Verifikasi Batas Memori, Pool Koneksi, & Hardening Sprint 2 (`MJ-171`)
+## 5. Verifikasi Batas Memori, Pool Koneksi, & Hardening Sprint 2
 
 Hasil verifikasi terhadap `infra/compose/docker-compose.prod.yml`, `services/interaction-service`, dan `services/notification-service`:
 
@@ -143,7 +143,7 @@ Hasil verifikasi terhadap `infra/compose/docker-compose.prod.yml`, `services/int
 
 ---
 
-## 6. Prosedur Verifikasi `/health` Setelah Deploy Production (`MJ-180`)
+## 6. Prosedur Verifikasi `/health` Setelah Deploy Production
 
 Setelah DevOps menjalankan workflow `production.yml` (`MJ-180`), verifikasi kesehatan seluruh 6 service:
 
@@ -170,7 +170,7 @@ Respons yang diharapkan:
 
 ---
 
-## 7. Checklist Handoff ke DevOps (Aji — `MJ-180`)
+## 7. Checklist Handoff ke DevOps
 
 - [x] Daftar variabel environment produksi untuk `interaction-service` & `notification-service` (`DATABASE_URL`, `REDIS_KEY_PREFIX=mojiji_prod:`, `INTERNAL_KEY`, `PORT_INTERACTION=5004`, `PORT_NOTIFICATION=5005`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`) selaras 100% dengan `.github/workflows/production.yml` dan `infra/compose/docker-compose.prod.yml`.
 - [x] Batas memori (`mem_limit: 96m`, `NODE_OPTIONS=--max-old-space-size=64`) dan batas pool DB (`max: 3`, total 12 koneksi) terverifikasi.
