@@ -1,10 +1,10 @@
 ---
-title: "Setup, Hardening & Keamanan Peladen VPS (MJ-053)"
+title: "Setup, Hardening & Keamanan Peladen VPS"
 sidebar_position: 3
 tags: [infrastruktur, devops, vps, security, ufw, ssh, swap, docker, shared-hosting]
 ---
 
-# Setup, Hardening & Keamanan Peladen VPS (MJ-053)
+# Setup, Hardening & Keamanan Peladen VPS
 
 Dokumen ini memuat prosedur resmi penyusunan peladen (*server provisioning*), penguatan keamanan (*server hardening*), alokasi memori virtual (*swap*), konfigurasi Docker Engine, serta adaptasi arsitektur jaringan pada peladen **NAT VPS Xeon Shared (Ubuntu 24.04 LTS)** untuk proyek **Mojiji AnimeList** sesuai tiket **MJ-053**.
 
@@ -48,8 +48,8 @@ flowchart TD
 
     subgraph DOCKER_RUNTIME ["Lapisan 3: Runtime Kontainer Docker"]
         CADDY["Caddy Reverse Proxy (Port 80 & 443)"]
-        INTERNAL_NET["Bridge Network Internal (mojiji_internal)"]
-        SERVICES["Microservices Express.js & Dbmate\n(Tanpa Port Binding Publik)"]
+        INTERNAL_NET["Jaringan Docker: compose_default & mojiji_prod_internal"]
+        SERVICES["6+6 Microservices Express.js & Dbmate\n(Tanpa Port Binding Publik)"]
     end
 
     User -->|Akses Domain: staging.mojiji.web.id / mojiji.web.id| SNI_ROUTER
@@ -237,4 +237,4 @@ ssh -p 21185 aji@31.59.119.246
 ```
 
 ---
-*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-053** (Minggu 4) dan pembaruan hardening **MJ-162** (Minggu 11).*
+*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-053** (Minggu 4), pembaruan hardening **MJ-162** (Minggu 11), dan sinkronisasi **MJ-199** (Minggu 13).*

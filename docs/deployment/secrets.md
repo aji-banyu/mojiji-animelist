@@ -1,10 +1,10 @@
 ---
-title: "Manajemen Secret & Kunci VAPID Web Push (MJ-071 & MJ-145)"
+title: "Manajemen Secret & Kunci VAPID Web Push"
 sidebar_position: 10
 tags: [infrastruktur, devops, secrets, vapid, web-push, keamanan, staging, production]
 ---
 
-# Manajemen Secret & Kunci VAPID Web Push (MJ-071 & MJ-145)
+# Manajemen Secret & Kunci VAPID Web Push
 
 Dokumen ini menjadi rujukan resmi inventaris nama variabel rahasia (*secrets*) pada proyek **Mojiji AnimeList**, termasuk tata kelola pasangan kunci kriptografi **VAPID (*Voluntary Application Server Identification*)** untuk fitur *Web Push Notification* (`notification-service` & Frontend Service Worker) sesuai tiket **MJ-071** dan **MJ-145**.
 
@@ -39,10 +39,10 @@ Seluruh rahasia disimpan melalui menu **GitHub Repository → Settings → Secre
 ### A. Akses Infrastruktur VPS (Shared)
 | Nama GitHub Secret | Kegunaan | Lokasi Pemakaian |
 | :--- | :--- | :--- |
-| `HOST_VPS` | Alamat IP publik VPS (`31.59.119.246`) | `staging.yml`, `production.yml`, `staging-toggle.yml` |
-| `USERNAME_VPS` | Username SSH pada VPS | `staging.yml`, `production.yml`, `staging-toggle.yml` |
-| `PORT_VPS` | Port NAT SSH VPS (`21185`) | `staging.yml`, `production.yml`, `staging-toggle.yml` |
-| `SSH_PRIVATE_KEY` | Kunci privat SSH akses deployment | `staging.yml`, `production.yml`, `staging-toggle.yml` |
+| `HOST_VPS` | Alamat IP publik VPS (`31.59.119.246`) | `staging.yml`, `production.yml`, `staging-toggle.yml`, `health-monitor.yml`, `ops-restart-caddy.yml` |
+| `USERNAME_VPS` | Username SSH pada VPS | `staging.yml`, `production.yml`, `staging-toggle.yml`, `health-monitor.yml`, `ops-restart-caddy.yml` |
+| `PORT_VPS` | Port NAT SSH VPS (`21185`) | `staging.yml`, `production.yml`, `staging-toggle.yml`, `health-monitor.yml`, `ops-restart-caddy.yml` |
+| `SSH_PRIVATE_KEY` | Kunci privat SSH akses deployment | `staging.yml`, `production.yml`, `staging-toggle.yml`, `health-monitor.yml`, `ops-restart-caddy.yml` |
 
 ### B. Secret Lingkungan Staging (`develop` → `https://staging.mojiji.web.id`)
 | Nama GitHub Secret | Variabel `.env` / Build Tujuan | Sifat | Keterangan |
@@ -108,10 +108,10 @@ Langkah penerapan:
 
 ## 5. Checklist Verifikasi Keamanan Secret
 
-- [ ] Tidak ada nilai kunci asli yang muncul pada `git diff`, `.env.example`, `.env.server.example`, maupun `docs/deployment/secrets.md`.
-- [ ] Pasangan kunci VAPID Staging dan Production dipastikan berbeda.
-- [ ] Izin berkas `.env` di VPS diverifikasi `600` (`-rw-------`).
-- [ ] Endpoint `GET /api/notifications/public-key` pada Staging & Production mengembalikan `publicKey` tanpa membocorkan kunci privat.
+- [x] Tidak ada nilai kunci asli yang muncul pada `git diff`, `.env.example`, `.env.server.example`, maupun `docs/deployment/secrets.md`.
+- [x] Pasangan kunci VAPID Staging dan Production dipastikan berbeda (`BBP6g4nS...` di Staging vs `BBSOi5vD...` di Production).
+- [x] Izin berkas `.env` di VPS diverifikasi `600` (`-rw-------`).
+- [x] Endpoint `GET /api/notifications/public-key` pada Staging & Production mengembalikan `publicKey` (`200 OK`) tanpa membocorkan kunci privat.
 
 ---
-*Dokumen ini dikelola oleh Aji (DevOps Engineer) untuk pemenuhan Acceptance Criteria tiket **MJ-071** dan **MJ-145**.*
+*Dokumen ini dikelola oleh Aji (DevOps Engineer) untuk pemenuhan Acceptance Criteria tiket **MJ-071**, **MJ-145**, dan finalisasi **MJ-199**.*

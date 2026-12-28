@@ -283,6 +283,10 @@ Contoh Request:
     "id": "e4b2d56a-1f87-4948-a0c5-343219488a01",
     "username": "syafii_dev",
     "email": "syafii@example.com",
+    "displayName": "Syafii Dev",
+    "bio": "Penggemar anime shounen dan seinen.",
+    "avatarUrl": "/api/users/media/9d1e2f3a-4b5c-6d7e-8f90-1a2b3c4d5e6f",
+    "bannerUrl": "preset:seigaiha",
     "createdAt": "2026-11-03T10:00:00.000Z"
   }
 }
@@ -298,6 +302,53 @@ Contoh Request:
   }
 }
 ```
+
+---
+
+### 2.5 PATCH /api/users/me *(Lanjutan Profil — Migrasi `008`)*
+
+* **Tujuan:** Memperbarui profil kustom pengguna (`displayName`, `bio`, `avatarUrl`, `bannerUrl`).
+* **Autentikasi:** Wajib (Cookie sesi / Bearer JWT).
+* **Aturan Validasi Input:**
+  * `displayName` *(string | null, opsional)*: maksimal 50 karakter.
+  * `bio` *(string | null, opsional)*: maksimal 160 karakter.
+  * `avatarUrl` *(string | null, opsional)*: maksimal 500 karakter; wajib URL `http`/`https` valid atau path internal `/api/users/media/:uuid` (data Base64 ditolak).
+  * `bannerUrl` *(string | null, opsional)*: maksimal 500 karakter; menerima preset tema (`preset:seigaiha`, `preset:halftone`, `preset:asanoha`, `preset:cinema`, `preset:sakura-ink`, serta alias legacy), URL `http`/`https`, atau `/api/users/media/:uuid`.
+
+#### Status HTTP & Response
+* **`200 OK`**: Mengembalikan objek profil lengkap terbaru dengan format identik seperti `GET /api/users/me`.
+* **`400 Bad Request`** (`VALIDATION_ERROR`): Input tidak valid atau menggunakan URL `data:` Base64.
+
+---
+
+### 2.6 POST /api/users/me/media?kind=avatar|banner *(Unggah Media Profil — Migrasi `008`)*
+
+* **Tujuan:** Mengunggah berkas gambar biner (`image/jpeg`, `image/png`, `image/webp`) maksimal **2 MB** langsung ke tabel `user_service.user_media` dan memperbarui kolom `avatar_url` atau `banner_url` pengguna.
+* **Autentikasi:** Wajib.
+* **Validasi Keamanan:** Memeriksa *magic bytes* biner gambar untuk mencegah pemalsuan ekstensi/MIME, serta menghapus media lama berjenis sama milik pengguna.
+
+#### Status HTTP & Response
+* **`201 Created`**: Mengembalikan `{ id, kind, mimeType, url, user }`.
+* **`400 Bad Request`** (`VALIDATION_ERROR`): `kind` bukan `avatar`/`banner`, payload kosong, atau magic bytes bukan JPEG/PNG/WebP.
+* **`413 Payload Too Large`** (`PAYLOAD_TOO_LARGE`): Ukuran berkas melebihi 2 MB.
+
+---
+
+### 2.7 GET /api/users/media/:id *(Publik)*
+
+* **Tujuan:** Menyajikan berkas gambar biner profil dari `user_service.user_media`.
+* **Header Keamanan & Cache:** `X-Content-Type-Options: nosniff` dan `Cache-Control: public, max-age=31536000, immutable`.
+* **Status HTTP:** `200 OK` (biner gambar), `400 VALIDATION_ERROR` (bukan UUID), atau `404 NOT_FOUND`.
+
+---
+
+### 2.8 GET /api/users/public-profiles?ids=uuid1,uuid2,... *(Publik)*
+
+* **Tujuan:** Mengambil peta profil publik ringkas (maksimal 100 UUID unik per panggilan) untuk memperkaya tampilan avatar dan nama pada thread komentar (`interaction-service`).
+* **Keamanan:** Hanya mengembalikan `{ id, username, displayName, avatarUrl }` tanpa pernah menyertakan `email` maupun `password_hash`.
+
+#### Status HTTP & Response
+* **`200 OK`**: `{ "success": true, "data": { "profiles": { "<uuid>": { "id", "username", "displayName", "avatarUrl" } } } }`.
 
 ---
 
@@ -572,6 +623,7 @@ Contoh Request:
 | Field | Tipe | Wajib? | Keterangan |
 | :--- | :--- | :--- | :--- |
 | `status` | `string` | Ya | `plan`, `watching`, `reading`, `completed`, `on_hold`, `dropped` |
+| `progress` | `integer` | Tidak | Nilai progres eksplisit (`>= 0`, bilangan bulat) |
 
 Contoh Request:
 ```json
@@ -676,7 +728,56 @@ Contoh Request:
 
 ---
 
-### 4.6 GET /health & GET /api/health
+### 4.6 GET /api/tracker/activities?page=1&limit=30&order=desc *(Log Aktivitas — Migrasi `008`)*
+
+* **Tujuan:** Mengambil riwayat historis aktivitas pelacakan (`added`, `progress_incremented`, `progress_updated`, `status_changed`, `completed`, `deleted`) milik pengguna yang sedang login.
+* **Autentikasi:** Wajib.
+* **Query Parameters:** `page` (default `1`), `limit` (1–100, default `30`), `order` (`asc` | `desc`, default `desc`).
+* **Status HTTP `200 OK`:**
+```json
+{
+  "success": true,
+  "data": {
+    "activities": [
+      {
+        "id": "b1c2d3e4-5f6a-4789-8012-3456789abcde",
+        "userId": "e4b2d56a-1f87-4948-a0c5-343219488a01",
+        "trackerId": "c1f7a8b2-5e4d-4e2b-9a8c-7f6e5d4c3b2a",
+        "mediaType": "anime",
+        "malId": 20,
+        "title": "Naruto",
+        "imageUrl": "https://cdn.myanimelist.net/images/anime/1141/142503l.jpg",
+        "actionType": "progress_incremented",
+        "status": "watching",
+        "previousStatus": "watching",
+        "progress": 6,
+        "previousProgress": 5,
+        "total": 220,
+        "createdAt": "2026-12-16T08:15:00.000Z"
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "limit": 30,
+      "total": 1,
+      "totalPages": 1
+    },
+    "source": "activity_log"
+  }
+}
+```
+
+---
+
+### 4.7 DELETE /api/tracker/activities *(Hapus Log Aktivitas — Migrasi `008`)*
+
+* **Tujuan:** Mengosongkan riwayat log aktivitas pelacakan pengguna tanpa menghapus daftar koleksi tracker aktif.
+* **Autentikasi:** Wajib.
+* **Status HTTP `200 OK`:** `{ "success": true, "data": { "deletedCount": 12 } }`.
+
+---
+
+### 4.8 GET /health & GET /api/health
 
 * **Tujuan:** Endpoint pemantauan kesehatan layanan (*health check*) untuk Caddy, Docker Compose, dan deployment pipeline.
 * **Autentikasi:** Publik.

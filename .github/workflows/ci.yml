@@ -1,9 +1,17 @@
 name: CI (Lint, Build & Test)
 
 on:
+  push:
+    branches:
+      - develop
   pull_request:
     branches:
       - develop
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-and-lint:

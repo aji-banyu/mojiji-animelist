@@ -1,10 +1,10 @@
 ---
-title: "Panduan Docker Dev Lokal & Konvensi Peran Tim (MJ-051)"
+title: "Panduan Docker Dev Lokal & Konvensi Peran Tim"
 sidebar_position: 2
 tags: [infrastruktur, devops, docker, docker-compose, local-dev, panduan-tim]
 ---
 
-# Panduan Docker Dev Lokal & Konvensi Peran Tim (MJ-051)
+# Panduan Docker Dev Lokal & Konvensi Peran Tim
 
 Dokumen ini merupakan pedoman resmi pengoperasian Docker Compose di lingkungan lokal (*development*) bagi seluruh anggota tim pengembang **Mojiji AnimeList** sesuai tiket **MJ-051**.
 

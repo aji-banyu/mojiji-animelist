@@ -72,32 +72,34 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Jalankan server
-const server = app.listen(PORT, () => {
-  console.log(`Catalog Service running on http://localhost:${PORT}`);
-});
-
-// Penanganan Graceful Shutdown saat menerima sinyal terminasi (termasuk penutupan Redis)
-function gracefulShutdown(signal) {
-  console.log(`Menerima sinyal ${signal}. Menutup Catalog Service dengan rapi...`);
-  server.close(async () => {
-    try {
-      if (redisClient && typeof redisClient.quit === "function") {
-        await redisClient.quit();
-        console.log("Koneksi Redis Catalog Service berhasil ditutup.");
-      }
-    } catch (err) {
-      console.warn("Gagal menutup koneksi Redis secara rapi:", err.message);
-      if (redisClient && typeof redisClient.disconnect === "function") {
-        redisClient.disconnect();
-      }
-    }
-    console.log("Catalog Service berhasil ditutup.");
-    process.exit(0);
+let server;
+if (require.main === module) {
+  server = app.listen(PORT, () => {
+    console.log(`Catalog Service running on http://localhost:${PORT}`);
   });
-}
 
-process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
-process.on("SIGINT", () => gracefulShutdown("SIGINT"));
+  // Penanganan Graceful Shutdown saat menerima sinyal terminasi (termasuk penutupan Redis)
+  const gracefulShutdown = (signal) => {
+    console.log(`Menerima sinyal ${signal}. Menutup Catalog Service dengan rapi...`);
+    server.close(async () => {
+      try {
+        if (redisClient && typeof redisClient.quit === "function") {
+          await redisClient.quit();
+          console.log("Koneksi Redis Catalog Service berhasil ditutup.");
+        }
+      } catch (err) {
+        console.warn("Gagal menutup koneksi Redis secara rapi:", err.message);
+        if (redisClient && typeof redisClient.disconnect === "function") {
+          redisClient.disconnect();
+        }
+      }
+      console.log("Catalog Service berhasil ditutup.");
+      process.exit(0);
+    });
+  };
+
+  process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
+  process.on("SIGINT", () => gracefulShutdown("SIGINT"));
+}
 
 module.exports = app;

@@ -1,19 +1,19 @@
 ---
-title: "Kamus Data (Data Dictionary) (MJ-011)"
+title: "Kamus Data Final (Data Dictionary) (MJ-011, MJ-193)"
 sidebar_position: 2
-tags: [database, data-dictionary, schema, docusaurus]
+tags: [database, data-dictionary, schema, docusaurus, mj-193]
 ---
 
-# Kamus Data (Data Dictionary) - Momiji Project
+# Kamus Data (Data Dictionary) — Mojiji AnimeList
 
-Dokumentasi ini mendefinisikan struktur entitas, kolom, tipe data, serta aturan bisnis untuk basis data Momiji Project berdasarkan PRD Poin 17.
+Dokumentasi ini mendefinisikan struktur final entitas, kolom, tipe data, serta aturan bisnis untuk seluruh 4 schema (`user_service`, `tracker_service`, `interaction_service`, `notification_service` — Migrasi `001` s.d. `008`) pada **Mojiji AnimeList**.
 
-## 1. Entitas USER
-Menyimpan data informasi pengguna aplikasi.
+## 1. Entitas USER (`user_service.users`)
+Menyimpan data akun serta profil pengguna aplikasi.
 
 | Nama Kolom | Tipe Data | Boleh Kosong? (Nullable) | Nilai Awal (Default) | Keterangan |
 | :--- | :--- | :--- | :--- | :--- |
-| `id` | UUID / SERIAL | Tidak | `gen_random_uuid()` / Auto-increment | Primary Key |
+| `id` | UUID | Tidak | `gen_random_uuid()` | Primary Key |
 | `username` | VARCHAR(50) | Tidak | - | Unik, nama pengguna |
 | `email` | VARCHAR(255) | Tidak | - | Unik, surel pengguna |
 | `password_hash` | VARCHAR(255) | Tidak | - | Hash kata sandi |
@@ -40,20 +40,21 @@ Menyimpan biner gambar avatar dan banner pengguna secara terpusat di database ag
 
 ---
 
-## 2. Entitas TRACKER
+## 2. Entitas TRACKER (`tracker_service.trackers`)
 Menyimpan daftar pantauan anime/manga pengguna yang bersumber dari MyAnimeList (Tenrai API).
 
 | Nama Kolom | Tipe Data | Boleh Kosong? (Nullable) | Nilai Awal (Default) | Keterangan |
 | :--- | :--- | :--- | :--- | :--- |
-| `id` | UUID / SERIAL | Tidak | `gen_random_uuid()` / Auto-increment | Primary Key |
-| `user_id` | UUID / INT | Tidak | - | Referensi ke `USER.id` (tanpa foreign key fisik lintas service) |
+| `id` | UUID | Tidak | `gen_random_uuid()` | Primary Key |
+| `user_id` | UUID | Tidak | - | Referensi logis ke `user_service.users(id)` (tanpa foreign key fisik lintas service) |
 | `media_type` | VARCHAR(20) | Tidak | - | Jenis media (`anime` atau `manga`) |
 | `mal_id` | INT | Tidak | - | ID judul dari MyAnimeList |
 | `title` | VARCHAR(255) | Tidak | - | Judul anime/manga |
-| `image_url` | TEXT | Ya | - | Tautan gambar poster/cover |
+| `image_url` | TEXT | Ya | `NULL` | Tautan gambar poster/cover |
 | `total` | INT | Ya | `0` | Total episode/chapter |
-| `status` | VARCHAR(50) | Tidak | `'plan'` | Status tonton/baca kanonikal (`'plan'`, `'watching'`, `'reading'`, `'completed'`, `'on_hold'`, `'dropped'`) |
-| `progress` | INT | Tidak | `0` | Progress saat ini |
+| `status` | VARCHAR(50) | Tidak | - | Status tonton/baca kanonikal (`'plan'`, `'watching'`, `'reading'`, `'completed'`, `'on_hold'`, `'dropped'`) |
+| `progress` | INT | Tidak | `0` | Progress saat ini (`>= 0`) |
+| `created_at` | TIMESTAMPTZ | Tidak | `NOW()` | Waktu item pertama kali ditambahkan |
 | `updated_at` | TIMESTAMPTZ | Tidak | `NOW()` | Waktu pembaruan terakhir |
 
 ---

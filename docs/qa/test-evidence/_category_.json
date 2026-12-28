@@ -1,9 +1,9 @@
 {
-  "label": "Test Evidence MVP",
+  "label": "Test Evidence Akhir (US-001 s.d. US-011)",
   "position": 10,
   "collapsed": true,
   "link": {
     "type": "generated-index",
-    "description": "Kumpulan bukti uji resmi (Test Evidence) per User Story MVP: indeks keterlacakan AC, log respons API Staging tersensor, rujukan laporan Postman, dan folder tangkapan layar UI."
+    "description": "Kumpulan bukti uji resmi akhir (Test Evidence) untuk seluruh 11 User Story MVP & Sprint 2, metrik NFR, laporan bug beserta hasil retest, dan rujukan Postman Staging & Production."
   }
 }

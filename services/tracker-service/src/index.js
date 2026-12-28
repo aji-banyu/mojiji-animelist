@@ -67,26 +67,28 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Jalankan server HTTP
-const server = app.listen(PORT, () => {
-  console.log(`Tracker Service running on http://localhost:${PORT}`);
-});
-
-// Penanganan Graceful Shutdown
-function gracefulShutdown(signal) {
-  console.log(`Menerima sinyal ${signal}. Menutup Tracker Service dengan rapi...`);
-  server.close(async () => {
-    try {
-      await pool.end();
-      console.log("Koneksi database PostgreSQL Tracker Service berhasil ditutup.");
-    } catch (err) {
-      console.error("Error saat menutup pool database:", err.message);
-    }
-    process.exit(0);
+let server;
+if (require.main === module) {
+  server = app.listen(PORT, () => {
+    console.log(`Tracker Service running on http://localhost:${PORT}`);
   });
-}
 
-process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
-process.on("SIGINT", () => gracefulShutdown("SIGINT"));
+  // Penanganan Graceful Shutdown
+  const gracefulShutdown = (signal) => {
+    console.log(`Menerima sinyal ${signal}. Menutup Tracker Service dengan rapi...`);
+    server.close(async () => {
+      try {
+        await pool.end();
+        console.log("Koneksi database PostgreSQL Tracker Service berhasil ditutup.");
+      } catch (err) {
+        console.error("Error saat menutup pool database:", err.message);
+      }
+      process.exit(0);
+    });
+  };
+
+  process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
+  process.on("SIGINT", () => gracefulShutdown("SIGINT"));
+}
 
 module.exports = app;
