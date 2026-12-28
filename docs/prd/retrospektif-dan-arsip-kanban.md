@@ -31,7 +31,7 @@ Dokumen ini merangkum hasil evaluasi retrospektif lintas-peran proyek **Mojiji A
 1. **Ketidakselarasan Kontrak Data Awal Sprint 2:** Perbedaan penamaan nilai enum status (`WATCHING` vs `watching`, `on_hold`, `reading`) dan nama schema (`interaction_svc` vs `interaction_service`) sempat menimbulkan kegagalan constraint di awal Sprint 2 sebelum diselesaikan melalui migrasi normalisasi (`005` & `006`).
 2. **Eksekusi Migrasi Manual di Luar Pipeline:** Percobaan menjalankan migrasi SQL manual sebelum PR masuk branch sempat memicu konflik `schema_migrations_pkey` (`23505`) saat pipeline Dbmate otomatis berjalan di Staging.
 3. **Penumpukan Integrasi Menjelang Akhir Sprint:** Beberapa PR integrasi Frontend masuk berdekatan di akhir Sprint 2 sehingga ruang pengujian QA menjadi sempit dan beberapa tiket dokumentasi/presentasi non-blocker UI/UX tertunda hingga akhir Final Sprint.
-4. **Sinkronisasi Administratif Penutupan Issue GitHub:** Sebanyak `12` issue lama (DBA `8`, Backend `2`, Frontend `2`) yang artefak dan PR-nya sudah ter-merge ke `develop` tidak langsung tertaut kata kunci `Closes #<nomor>` sehingga tetap tercatat `open` di tab GitHub Issues meski pekerjaannya sudah selesai.
+4. **Sinkronisasi Administratif Penutupan Issue GitHub:** Sebanyak `10` issue lama (DBA `8`, Frontend `2`) yang artefak dan PR-nya sudah ter-merge ke `develop` tidak langsung tertaut kata kunci `Closes #<nomor>` sehingga tetap tercatat `open` di tab GitHub Issues meski pekerjaannya sudah selesai (sedangkan QA, Backend, dan DevOps sudah 100% tertutup rapi).
 5. **Ketergantungan Upstream Eksternal pada Runner CI:** Pemanggilan langsung Tenrai API dari IP bersama runner GitHub Actions sesekali memicu respons `HTTP 429` saat pengujian Newman berjalan rapat.
 
 ### C. Rencana Perbaikan untuk Proyek Berikutnya (*Try / Action Items*)
@@ -53,27 +53,27 @@ Seluruh daftar lengkap **`237` GitHub Issues / kartu papan Kanban** (diurutkan b
 
 * **Berkas Ekspor Mentah:** [`docs/prd/arsip-board-kanban.csv`](arsip-board-kanban.csv) *(UTF-8 BOM, siap dibuka langsung di Microsoft Excel / Google Sheets sebagai lampiran bukti kontribusi evaluasi UAS).*
 
-### B. Ringkasan Status Tiket Kanban per Peran (`29 Desember 2026`)
+### B. Ringkasan Status Tiket Kanban per Peran (`29 Desember 2026`, Sinkronisasi Pasca-`MJ-206`)
 
 | Label Peran | Total Tiket | Closed (Selesai) | Open | Catatan Verifikasi |
 | :--- | :---: | :---: | :---: | :--- |
 | **`role:qa`** | `37` | `37` | `0` | **100% selesai & ditutup.** |
-| **`role:devops`** | `40` | `37` | `3` | `MJ-214` (`PR #506`/`#507`, `v1.2.0`) & `MJ-215` (`PR #508`) sudah merged; `MJ-216` ditutup melalui PR ini (**40/40 selesai**). |
-| **`role:backend`** | `40` | `37` | `3` | `MJ-207` (`PR #486`) & `MJ-208` (`PR #487`) sudah merged; tersisa cek pasca-rilis `MJ-206`. |
+| **`role:backend`** | `40` | `40` | `0` | **100% selesai & ditutup** (termasuk cek akhir Production `MJ-206`, `PR #510`). |
+| **`role:devops`** | `40` | `40` | `0` | **100% selesai & ditutup** (termasuk `MJ-214`, `MJ-215`, `MJ-216`, tag `v1.2.0`). |
 | **`role:frontend`** | `40` | `37` | `3` | `MJ-152` & `MJ-170` sudah terselesaikan di RC; tersisa cek pasca-rilis `MJ-203`. |
 | **`role:dba`** | `23` | `15` | `8` | Seluruh 8 issue Sprint 2 (`#433`–`#440`) sudah selesai secara artefak & diverifikasi pada `PR #491`–`#495` (`MJ-174`–`176`, `MJ-192`–`193`, `MJ-210`). |
 | **`role:uiux`** | `36` | `20` | `16` | 8 dokumen desain dasar tersedia di `docs/ui-ux/`; sisa 16 issue dokumentasi/presentasi akhir bersifat non-blocker. |
 | **Fondasi / Umum (`unassigned`)** | `21` | `21` | `0` | **100% selesai & ditutup.** |
-| **Total Keseluruhan** | **`237`** | **`204`** | **`33`** | **`86.1%` closed di GitHub** (`218/237` atau `92.0%` selesai secara artefak termasuk `14` issue yang sudah merged/selesai: DevOps `2`, DBA `8`, BE `2`, FE `2`; menjadi `92.4%` setelah `MJ-216` di-merge). |
+| **Total Keseluruhan** | **`237`** | **`210`** | **`27`** | **`88.6%` closed di GitHub** (`220/237` atau `92.8%` selesai secara artefak termasuk `10` issue lama yang sudah selesai: DBA `8`, FE `2`). |
 
 ### C. Bukti Kontribusi Terukur per Anggota Tim (`6/6` Anggota Aktif)
 
-Berdasarkan data langsung GitHub API repositori `aji-banyu/mojiji-animelist` per `29 Desember 2026` (**`258` Pull Requests**, `0` PR terbuka, **`507` commits kontributor terindeks**):
+Berdasarkan data langsung GitHub API repositori `aji-banyu/mojiji-animelist` per `29 Desember 2026` (**`260` Pull Requests**, `0` PR terbuka, **`513` commits kontributor terindeks**):
 
 | Anggota Tim | Akun GitHub | Peran Utama | Total PR | Total Commit | Bukti Artefak Utama di Repositori |
 | :--- | :--- | :--- | :---: | :---: | :--- |
-| **Aji** | [`@aji-banyu`](https://github.com/aji-banyu) | DevOps Engineer & Admin | `98` | `224` | `infra/` (Caddy, Compose dev/staging/prod, skrip deploy/rollback/health), `.github/workflows/` (6 pipeline CI/CD), `docs/deployment/` (17 dok), 5 tag rilis (`v1.0.0-mvp` s.d. `v1.2.0`), `README.md` & `docs/prd/` |
-| **Syafii** | [`@spycy123`](https://github.com/spycy123) | Backend Developer | `55` | `113` | 6 microservices Express (`services/*`), JWT HttpOnly + Redis blacklist (`MJ-189`), `RateLimitedQueue` Tenrai, unit test lintas-service, `docs/api/` & `docs/architecture/keputusan.md` |
+| **Aji** | [`@aji-banyu`](https://github.com/aji-banyu) | DevOps Engineer & Admin | `99` | `228` | `infra/` (Caddy, Compose dev/staging/prod, skrip deploy/rollback/health), `.github/workflows/` (6 pipeline CI/CD), `docs/deployment/` (17 dok), 5 tag rilis (`v1.0.0-mvp` s.d. `v1.2.0`), `README.md` & `docs/prd/` |
+| **Syafii** | [`@spycy123`](https://github.com/spycy123) | Backend Developer | `56` | `115` | 6 microservices Express (`services/*`), JWT HttpOnly + Redis blacklist (`MJ-189`), `RateLimitedQueue` Tenrai, unit test lintas-service, `docs/api/` (termasuk `cek-akhir-production.md` `MJ-206`) & `docs/architecture/keputusan.md` |
 | **Nadia** | [`@nadiapatricia101`](https://github.com/nadiapatricia101) | Quality Assurance (QA) | `39` | `65` | `tests/api/mojiji.postman_collection.json` (23 skenario regression), `docs/qa/` (48 berkas: skenario, benchmark cache, hasil Staging/Production, Test Evidence, & `laporan-qa-final.md`) |
 | **Andika** | [`@andika-as`](https://github.com/andika-as) | Frontend Developer | `38` | `64` | `apps/web/` (Next.js 15 static export, UI Katalog/Detail/Tracker/Profil/Komentar/Reminder, Service Worker `/sw.js`, Optimistic UI, Dark/Light mode), panduan pengguna |
 | **Ryan** | [`@Muhammad-RYAN-Alfauzi`](https://github.com/Muhammad-RYAN-Alfauzi) | Database Administrator (DBA) | `22` | `35` | `database/migrations/` (8 migrasi Dbmate multi-schema), `database/seeds/`, `docs/database/` (18 berkas: kamus data, review migrasi, verifikasi Production, panduan ekspor) |
