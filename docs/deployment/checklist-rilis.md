@@ -18,7 +18,8 @@ Dokumen ini disusun sebagai bahan evaluasi bersama tim pada akhir **Final Sprint
 - [x] Rilis lengkap `v1.1.0` (`MJ-180`) sudah live dan sehat pada Production (`https://mojiji.web.id`) maupun Staging (`https://staging.mojiji.web.id`).
 - [x] **Final RC Tag (`MJ-197`):** Tag **`v1.2.0-rc`** ditetapkan pada `develop` (`89e07e6`), Staging Pipeline (`#188`, `#189`, `#197`) & Health Monitor (`#26`) hijau, dan seluruh `/health` Staging & Production (`200 OK`) terverifikasi.
 - [x] **Rilis Final Product (`MJ-214`):** `develop` telah dipromosikan ke `main` (`PR #506`, `9778576`), `Production Pipeline #8` selesai hijau, tag **`v1.2.0`** ditetapkan, `10/10` endpoint live smoke test `https://mojiji.web.id` lulus `200 OK` (termasuk pencarian ter-cache `257 ms` dan aktifnya pencabutan JWT Redis `MJ-189` di Production).
-- [ ] **Penutupan Akhir Minggu 14 (`MJ-215`–`MJ-216` & cek pasca-rilis tim):** Audit akhir repo/board (`MJ-215`), retrospektif & arsip board Kanban (`MJ-216`), serta cek akhir pasca-rilis (`MJ-203` FE, `MJ-206` BE, `MJ-209` DBA).
+- [x] **Audit Akhir Repositori & Board (`MJ-215`):** Audit menyeluruh (`docs/deployment/audit-akhir-repo-board.md`) memastikan `0` secret leak pada `409` berkas, `.env.example` lengkap, `README.md` valid (`29/29` tautan lokal), Plan vs Actual terisi penuh hingga `v1.2.0`, dan status 33 issue terbuka tercatat transparan.
+- [ ] **Penutupan Akhir Minggu 14 (`MJ-216` & cek pasca-rilis tim):** Retrospektif tim & arsip board Kanban (`MJ-216`), penutupan administratif issue lama, serta cek akhir pasca-rilis (`MJ-203` FE, `MJ-206` BE, `MJ-209` DBA).
 
 ### B. Kelengkapan Dokumentasi
 - [x] **README & Status CI/CD (`MJ-198`):** Badge workflow CI, Staging, Production, Health Monitor, dan tabel 6 alur kerja tersedia di `README.md`.
@@ -52,7 +53,7 @@ Dokumen ini disusun sebagai bahan evaluasi bersama tim pada akhir **Final Sprint
 | 6 | Pencarian dengan cache `< 300 ms` dan tidak terkena batas Tenrai saat pengujian | `20/20` kata kunci `< 300 ms` (rata-rata `79.7 ms` pada `MJ-143`; detail Final RC `50.3 ms`; Production `68.7–85.5 ms`), `0` error `429` | **Terpenuhi** |
 | 7 | Staging dan production berjalan di VPS dengan RAM terpakai `< 75%` | Beban aktual 13 kontainer bersamaan pasca-`v1.1.0` adalah `257.41 MiB` dengan RAM host **`795 MB` (`40.42%` dari `1.967 MB`)**, di bawah ambang `75%` (`1.536 MB`) | **Terpenuhi** |
 | 8 | Dokumentasi tersedia (`README`, API, arsitektur, deployment) | `README.md` (`MJ-198`), `docs/api/` & `docs/architecture/` (`MJ-191`, `MJ-208`), `docs/deployment/` (`MJ-199`), dan `docs/qa/` (`MJ-196`) tersedia | **Terpenuhi** |
-| 9 | Setiap anggota memiliki kontribusi yang dapat dibuktikan (tiket dan commit) | Riwayat PR & commit per peran tercatat di GitHub dan selaras dengan `docs/prd/team-breakdown.md` *(tindak lanjut non-blocker sisa tiket Minggu 12–13 dibahas bersama tim)* | **Dalam Finalisasi Tim** |
+| 9 | Setiap anggota memiliki kontribusi yang dapat dibuktikan (tiket dan commit) | **6/6 anggota tim** memiliki bukti commit aktif di GitHub (`aji-banyu` 224, `spycy123` 113, `nadiapatricia101` 65, `andika-as` 64, `Muhammad-RYAN-Alfauzi` 35, `massan19` 6) serta `251` PR merged; rincian 33 issue terbuka (termasuk 12 issue lama yang sudah selesai secara artefak & 16 UI/UX non-blocker) dijelaskan transparan pada [`audit-akhir-repo-board.md`](audit-akhir-repo-board.md) (`MJ-215`) | **Terpenuhi & Dijelaskan** |
 
 ---
 
@@ -64,4 +65,4 @@ Hal yang perlu dikoordinasikan bersama seluruh anggota tim (Andika, Syafii, Ryan
 3. **DevOps, Frontend, Backend (Aji, Andika, Syafii):** Rilis Final Product **`v1.2.0`** (`MJ-214`, `PR #506` / `9778576`) telah live dan terverifikasi pada `https://mojiji.web.id` (termasuk aktifnya `MJ-189` penutup `OBS-PROD-01`); langkah penutup tersisa adalah cek akhir pasca-rilis (`MJ-203` FE, `MJ-206` BE, `MJ-209` DBA) serta penutupan **`MJ-215`** (Audit akhir repo & board) dan **`MJ-216`** (Retrospektif & arsip Kanban).
 
 ---
-*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-200** (Minggu 13).*
+*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-200** (Minggu 13) dan diperbarui pada audit akhir **MJ-215** (Minggu 14).*

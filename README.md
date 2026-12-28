@@ -58,7 +58,7 @@
 | :--- | :--- | :--- | :--- |
 | **Staging** | **Online (Always-On)** | [staging.mojiji.web.id](https://staging.mojiji.web.id) | Final Release Candidate (`v1.2.0-rc`) |
 | **Production** | **Live (`v1.2.0`, Final Product)** | [mojiji.web.id](https://mojiji.web.id) | Rilis Final Product (`v1.2.0`) |
-| **Dokumentasi** | **Docusaurus-Ready** | Direktori `docs/` | Navigasi Terstruktur (Posisi 1 s.d. 16) & Diagram Mermaid |
+| **Dokumentasi** | **Docusaurus-Ready** | Direktori `docs/` | Navigasi Terstruktur (Posisi 1 s.d. 17) & Diagram Mermaid |
 
 ---
 
@@ -288,6 +288,7 @@ Seluruh berkas dokumentasi di folder `docs/` telah dipasangi metadata frontmatte
   * [Runbook Operasional Peladen](docs/deployment/runbook.md)
   * [Arsitektur Topologi Server VPS, Docker Compose & Caddy](docs/deployment/architecture.md)
   * [Checklist Kesiapan Rilis Final & Success Criteria](docs/deployment/checklist-rilis.md)
+  * [Audit Akhir Repositori, Dokumentasi & Board Kanban](docs/deployment/audit-akhir-repo-board.md)
 * **Produk (PRD):**
   * [Product Requirement Document & Plan vs Actual](docs/prd/README.md)
 * **API & Arsitektur:**
