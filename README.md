@@ -291,6 +291,7 @@ Seluruh berkas dokumentasi di folder `docs/` telah dipasangi metadata frontmatte
   * [Audit Akhir Repositori, Dokumentasi & Board Kanban](docs/deployment/audit-akhir-repo-board.md)
 * **Produk (PRD):**
   * [Product Requirement Document & Plan vs Actual](docs/prd/README.md)
+  * [Retrospektif Tim & Arsip Board Kanban](docs/prd/retrospektif-dan-arsip-kanban.md)
 * **API & Arsitektur:**
   * [Kontrak API Final MVP](docs/api/api-contract-mvp.md)
   * [Ringkasan Arsitektur Sistem](docs/architecture/ringkasan-arsitektur.md)

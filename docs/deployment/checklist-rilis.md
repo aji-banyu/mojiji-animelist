@@ -19,7 +19,8 @@ Dokumen ini disusun sebagai bahan evaluasi bersama tim pada akhir **Final Sprint
 - [x] **Final RC Tag (`MJ-197`):** Tag **`v1.2.0-rc`** ditetapkan pada `develop` (`89e07e6`), Staging Pipeline (`#188`, `#189`, `#197`) & Health Monitor (`#26`) hijau, dan seluruh `/health` Staging & Production (`200 OK`) terverifikasi.
 - [x] **Rilis Final Product (`MJ-214`):** `develop` telah dipromosikan ke `main` (`PR #506`, `9778576`), `Production Pipeline #8` selesai hijau, tag **`v1.2.0`** ditetapkan, `10/10` endpoint live smoke test `https://mojiji.web.id` lulus `200 OK` (termasuk pencarian ter-cache `257 ms` dan aktifnya pencabutan JWT Redis `MJ-189` di Production).
 - [x] **Audit Akhir Repositori & Board (`MJ-215`):** Audit menyeluruh (`docs/deployment/audit-akhir-repo-board.md`) memastikan `0` secret leak pada `409` berkas, `.env.example` lengkap, `README.md` valid (`29/29` tautan lokal), Plan vs Actual terisi penuh hingga `v1.2.0`, dan status 33 issue terbuka tercatat transparan.
-- [ ] **Penutupan Akhir Minggu 14 (`MJ-216` & cek pasca-rilis tim):** Retrospektif tim & arsip board Kanban (`MJ-216`), penutupan administratif issue lama, serta cek akhir pasca-rilis (`MJ-203` FE, `MJ-206` BE, `MJ-209` DBA).
+- [x] **Retrospektif Tim & Arsip Board Kanban (`MJ-216`):** Hasil retrospektif lintas-peran (`docs/prd/retrospektif-dan-arsip-kanban.md`) dan ekspor lengkap `237` tiket Kanban (`docs/prd/arsip-board-kanban.csv`) beserta bukti kontribusi `6/6` anggota tim (`258` PR, `507` commits) telah tersimpan di repositori.
+- [ ] **Tindak Lanjut Pasca-Rilis Non-DevOps:** Penutupan administratif 12 issue lama yang sudah merged, cek akhir pasca-rilis (`MJ-203` FE, `MJ-206` BE, `MJ-209` DBA), serta penyelesaian materi presentasi UI/UX (`docs/ui-ux/`).
 
 ### B. Kelengkapan Dokumentasi
 - [x] **README & Status CI/CD (`MJ-198`):** Badge workflow CI, Staging, Production, Health Monitor, dan tabel 6 alur kerja tersedia di `README.md`.
@@ -65,4 +66,4 @@ Hal yang perlu dikoordinasikan bersama seluruh anggota tim (Andika, Syafii, Ryan
 3. **DevOps, Frontend, Backend (Aji, Andika, Syafii):** Rilis Final Product **`v1.2.0`** (`MJ-214`, `PR #506` / `9778576`) telah live dan terverifikasi pada `https://mojiji.web.id` (termasuk aktifnya `MJ-189` penutup `OBS-PROD-01`); langkah penutup tersisa adalah cek akhir pasca-rilis (`MJ-203` FE, `MJ-206` BE, `MJ-209` DBA) serta penutupan **`MJ-215`** (Audit akhir repo & board) dan **`MJ-216`** (Retrospektif & arsip Kanban).
 
 ---
-*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-200** (Minggu 13) dan diperbarui pada audit akhir **MJ-215** (Minggu 14).*
+*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-200** (Minggu 13) dan diperbarui pada penutupan Minggu 14 (**MJ-214**, **MJ-215**, **MJ-216**).*
