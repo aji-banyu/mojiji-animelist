@@ -57,7 +57,7 @@
 | Lingkungan | Status Operasional | Tautan URL Publik | Tahap Milestone |
 | :--- | :--- | :--- | :--- |
 | **Staging** | **Online (Always-On)** | [staging.mojiji.web.id](https://staging.mojiji.web.id) | Final Release Candidate (`v1.2.0-rc`) |
-| **Production** | **Live (`v1.1.0`, Sprint 2)** | [mojiji.web.id](https://mojiji.web.id) | Rilis Lengkap Sprint 2 (`v1.1.0`) |
+| **Production** | **Live (`v1.2.0`, Final Product)** | [mojiji.web.id](https://mojiji.web.id) | Rilis Final Product (`v1.2.0`) |
 | **Dokumentasi** | **Docusaurus-Ready** | Direktori `docs/` | Navigasi Terstruktur (Posisi 1 s.d. 16) & Diagram Mermaid |
 
 ---
