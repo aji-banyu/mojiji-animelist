@@ -46,11 +46,9 @@
 
 ## Tentang Proyek
 
-Mojiji AnimeList adalah aplikasi web full-stack modern yang dibangun untuk memenuhi standar rekayasa perangkat lunak pada mata kuliah Pemrograman Web Framework. Proyek ini mengimplementasikan pola arsitektur **microservices terdistribusi** yang berjalan di atas infrastruktur awan berbasis biaya nol (*zero-cost cloud infrastructure*).
+**Mojiji AnimeList** adalah aplikasi web pelacak progres anime dan manga berbasis **6 microservices Express** dan **Next.js static export**, dirancang untuk berjalan ringan di satu VPS 2 GB RAM (konsumsi aktual **~257 MiB** untuk 13 kontainer Staging, Production, dan Caddy secara bersamaan) dengan database PostgreSQL (Supabase) dan cache Redis (Upstash).
 
-Sistem ini memisahkan secara tegas tanggung jawab antarmuka pengguna, gerbang routing (*API gateway*), dan 6 layanan mikro domain bisnis. Dengan menerapkan optimasi runtime Node.js (`mem_limit: 96m`, heap limit `64 MB`) dan kompilasi statis Next.js, seluruh ekosistem aplikasi dapat beroperasi secara simultan di atas server VPS Xeon Shared berkapasitas 2 GB RAM dan 20 GB NVMe dengan stabilitas tinggi (total konsumsi aktual **13 kontainer** 6 Staging + 6 Production + Caddy bersamaan sekitar **257.4 MiB**, dengan RAM terpakai host **40.42%**).
-
-*Pernyataan Kepatuhan Konten:* Mojiji berfokus sepenuhnya pada fungsi manajemen katalog, pencatatan progres daftar pantau (*watchlist tracker*), dan interaksi personal penggemar. Platform ini **tidak menyediakan fasilitas penayangan video streaming maupun pembacaan manga secara ilegal**, melainkan memanfaatkan metadata legal dari Tenrai API v1.
+> **Catatan Konten:** Mojiji hanya menyediakan katalog metadata legal dari Tenrai API v1, pelacak progres (*watchlist*), dan diskusi pengguna. Platform ini tidak menyediakan layanan streaming video maupun pembacaan manga.
 
 ---
 
@@ -141,21 +139,23 @@ flowchart TD
 ## Rincian Tumpukan Teknologi & Dokumentasi Resmi
 
 <p>
-  <a href="https://nextjs.org/docs" target="_blank"><img src="https://img.shields.io/badge/Next.js%2015-18181B?style=flat-square&logo=next.js&logoColor=white" alt="Next.js" /></a>
-  <a href="https://react.dev/" target="_blank"><img src="https://img.shields.io/badge/React%2019-18181B?style=flat-square&logo=react&logoColor=white" alt="React" /></a>
-  <a href="https://tailwindcss.com/docs" target="_blank"><img src="https://img.shields.io/badge/Tailwind%20CSS%204-18181B?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS" /></a>
-  <a href="https://ui.shadcn.com/" target="_blank"><img src="https://img.shields.io/badge/shadcn%2Fui-18181B?style=flat-square&logo=shadcnui&logoColor=white" alt="shadcn/ui" /></a>
-  <a href="https://zustand.docs.pmnd.rs/" target="_blank"><img src="https://img.shields.io/badge/Zustand%205-18181B?style=flat-square" alt="Zustand" /></a>
-  <a href="https://expressjs.com/" target="_blank"><img src="https://img.shields.io/badge/Express%20v5-18181B?style=flat-square&logo=express&logoColor=white" alt="Express.js" /></a>
-  <a href="https://nodejs.org/docs/latest-v20.x/api/" target="_blank"><img src="https://img.shields.io/badge/Node.js%2020-18181B?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js" /></a>
-  <a href="https://www.postgresql.org/docs/15/" target="_blank"><img src="https://img.shields.io/badge/PostgreSQL%2015-18181B?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL" /></a>
-  <a href="https://supabase.com/docs" target="_blank"><img src="https://img.shields.io/badge/Supabase-18181B?style=flat-square&logo=supabase&logoColor=white" alt="Supabase" /></a>
-  <a href="https://upstash.com/docs" target="_blank"><img src="https://img.shields.io/badge/Upstash%20Redis-18181B?style=flat-square&logo=redis&logoColor=white" alt="Upstash Redis" /></a>
-  <a href="https://caddyserver.com/docs/" target="_blank"><img src="https://img.shields.io/badge/Caddy%20v2-18181B?style=flat-square&logo=caddy&logoColor=white" alt="Caddy" /></a>
-  <a href="https://docs.docker.com/" target="_blank"><img src="https://img.shields.io/badge/Docker-18181B?style=flat-square&logo=docker&logoColor=white" alt="Docker" /></a>
-  <a href="https://docs.github.com/en/actions" target="_blank"><img src="https://img.shields.io/badge/GitHub%20Actions-18181B?style=flat-square&logo=githubactions&logoColor=white" alt="GitHub Actions" /></a>
-  <a href="https://github.com/amacneil/dbmate" target="_blank"><img src="https://img.shields.io/badge/Dbmate-18181B?style=flat-square&logo=databricks&logoColor=white" alt="Dbmate" /></a>
-  <a href="https://ubuntu.com/server/docs" target="_blank"><img src="https://img.shields.io/badge/Ubuntu%2024.04-18181B?style=flat-square&logo=ubuntu&logoColor=white" alt="Ubuntu" /></a>
+  <a href="https://nextjs.org/docs" target="_blank"><img src="https://img.shields.io/badge/Next.js%2015-1F2937?style=for-the-badge&logo=next.js&logoColor=white" alt="Next.js" /></a>
+  <a href="https://react.dev/" target="_blank"><img src="https://img.shields.io/badge/React%2019-1F2937?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React" /></a>
+  <a href="https://tailwindcss.com/docs" target="_blank"><img src="https://img.shields.io/badge/Tailwind%20CSS%204-1F2937?style=for-the-badge&logo=tailwindcss&logoColor=38BDF8" alt="Tailwind CSS" /></a>
+  <a href="https://ui.shadcn.com/" target="_blank"><img src="https://img.shields.io/badge/shadcn%2Fui-1F2937?style=for-the-badge&logo=shadcnui&logoColor=white" alt="shadcn/ui" /></a>
+  <a href="https://zustand.docs.pmnd.rs/" target="_blank"><img src="https://img.shields.io/badge/Zustand%205-1F2937?style=for-the-badge&logo=data:image/svg%2Bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRjU5RTBCIiBzdHJva2Utd2lkdGg9IjIuMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIj48cGF0aCBkPSJNMTIgM0wzIDcuNWw5IDQuNSA5LTQuNUwxMiAzWiIvPjxwYXRoIGQ9Ik0zIDEybDkgNC41IDktNC41Ii8+PHBhdGggZD0iTTMgMTYuNWw5IDQuNSA5LTQuNSIvPjwvc3ZnPg==" alt="Zustand" /></a>
+  <br />
+  <a href="https://expressjs.com/" target="_blank"><img src="https://img.shields.io/badge/Express%20v5-1F2937?style=for-the-badge&logo=express&logoColor=white" alt="Express.js" /></a>
+  <a href="https://nodejs.org/docs/latest-v20.x/api/" target="_blank"><img src="https://img.shields.io/badge/Node.js%2020-1F2937?style=for-the-badge&logo=nodedotjs&logoColor=68D391" alt="Node.js" /></a>
+  <a href="https://www.postgresql.org/docs/15/" target="_blank"><img src="https://img.shields.io/badge/PostgreSQL%2015-1F2937?style=for-the-badge&logo=postgresql&logoColor=93C5FD" alt="PostgreSQL" /></a>
+  <a href="https://supabase.com/docs" target="_blank"><img src="https://img.shields.io/badge/Supabase-1F2937?style=for-the-badge&logo=supabase&logoColor=3ECF8E" alt="Supabase" /></a>
+  <a href="https://upstash.com/docs" target="_blank"><img src="https://img.shields.io/badge/Upstash%20Redis-1F2937?style=for-the-badge&logo=redis&logoColor=FF4438" alt="Upstash Redis" /></a>
+  <br />
+  <a href="https://caddyserver.com/docs/" target="_blank"><img src="https://img.shields.io/badge/Caddy%20v2-1F2937?style=for-the-badge&logo=caddy&logoColor=4ADE80" alt="Caddy" /></a>
+  <a href="https://docs.docker.com/" target="_blank"><img src="https://img.shields.io/badge/Docker-1F2937?style=for-the-badge&logo=docker&logoColor=2496ED" alt="Docker" /></a>
+  <a href="https://docs.github.com/en/actions" target="_blank"><img src="https://img.shields.io/badge/GitHub%20Actions-1F2937?style=for-the-badge&logo=githubactions&logoColor=38BDF8" alt="GitHub Actions" /></a>
+  <a href="https://github.com/amacneil/dbmate" target="_blank"><img src="https://img.shields.io/badge/Dbmate-1F2937?style=for-the-badge&logo=databricks&logoColor=38BDF8" alt="Dbmate" /></a>
+  <a href="https://ubuntu.com/server/docs" target="_blank"><img src="https://img.shields.io/badge/Ubuntu%2024.04-1F2937?style=for-the-badge&logo=ubuntu&logoColor=E95420" alt="Ubuntu" /></a>
 </p>
 
 | Komponen | Teknologi | Versi | Peran & Dokumentasi Resmi |
