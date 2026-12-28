@@ -20,7 +20,7 @@ Dokumen ini merupakan laporan verifikasi akhir seluruh repositori **Mojiji Anime
 | **Dokumentasi Lintas-Role (`docs/`)** | Seluruh 8 direktori dokumentasi (`api`, `architecture`, `assets`, `database`, `deployment`, `prd`, `qa`, `ui-ux`) | **118 berkas** terstruktur (Docusaurus-ready, frontmatter YAML seragam, posisi sidebar unik `1..17` di `docs/deployment/`) | **LULUS** |
 | **Kebersihan Branch & Tag Git** | Remote branches & annotated release tags di `origin` | Hanya 2 cabang permanen (`origin/develop`, `origin/main`), `0` stale branch, `0` open PR, **5 tag resmi** (`v1.0.0-mvp`, `v1.1.0-rc1`, `v1.1.0`, `v1.2.0-rc`, `v1.2.0`) | **LULUS** |
 | **Plan vs Actual PRD** | `docs/prd/README.md` & `docs/prd/Mini_PRD_MOJIJI.docx` (Bagian 21) | Sprint 1, Sprint 2, dan Final Sprint (`v1.2.0`) terisi lengkap dan sinkron | **LULUS** |
-| **Board Kanban & GitHub Issues** | `237` total issues (`204` closed, `33` open) & `251` merged PRs | Seluruh fitur inti & jalur rilis Production selesai; rincian 33 issue terbuka dicatat transparan pada Bagian 3 | **TERCATAT** |
+| **Board Kanban & GitHub Issues** | `237` total issues (`210` closed, `27` open) & `260` PR (`0` open) | QA, Backend, dan DevOps **100% closed**; rincian 27 issue terbuka dicatat transparan pada Bagian 3 | **TERCATAT** |
 
 ---
 
@@ -50,24 +50,24 @@ Dokumen ini merupakan laporan verifikasi akhir seluruh repositori **Mojiji Anime
 
 ## 3. Audit Status Board Kanban & GitHub Issues (`29 Desember 2026`)
 
-Berdasarkan data langsung GitHub API repositori `aji-banyu/mojiji-animelist` (**`204` issues closed**, **`33` issues open**, **`251` PR merged**, **`0` PR open**):
+Berdasarkan data langsung GitHub API repositori `aji-banyu/mojiji-animelist` pasca-`MJ-206` (**`210` issues closed**, **`27` issues open**, **`260` Pull Requests**, **`0` PR open**):
 
 | Peran (`label`) | Issue Terbuka | Klasifikasi Status & Tindak Lanjut |
 | :--- | :---: | :--- |
-| **QA (`role:qa`)** | `0` | **100% Selesai & Closed** (seluruh tiket Sprint 1, Sprint 2, Final Sprint `MJ-194`–`196`, `MJ-211`–`213` telah merged dan ditutup). |
-| **DevOps (`role:devops`)** | `3` | `#334` (`MJ-214`) sudah selesai & merged (`PR #506` & `#507`, tag `v1.2.0`, siap di-close); `#335` (`MJ-215`) sedang diselesaikan pada PR ini; `#336` (`MJ-216`) adalah tiket penutup retrospektif & arsip Kanban. |
-| **Backend (`role:backend`)** | `3` | `#315` (`MJ-207`, `PR #486`) & `#316` (`MJ-208`, `PR #487`) **sudah merged ke `develop`**, hanya perlu penutupan administratif issue; `#314` (`MJ-206`, Cek akhir backend di Production) siap dijalankan pasca-`v1.2.0`. |
+| **QA (`role:qa`)** | `0` | **100% Selesai & Closed** (`37/37` tiket Sprint 1, Sprint 2, Final Sprint `MJ-194`–`196`, `MJ-211`–`213`). |
+| **Backend (`role:backend`)** | `0` | **100% Selesai & Closed** (`40/40` tiket termasuk cek akhir Production `MJ-206`, `PR #510`, `docs/api/cek-akhir-production.md`). |
+| **DevOps (`role:devops`)** | `0` | **100% Selesai & Closed** (`40/40` tiket termasuk `MJ-214`, `MJ-215`, `MJ-216`, dan tag `v1.2.0`). |
 | **Frontend (`role:frontend`)** | `3` | `#368` (`MJ-152`) & `#371` (`MJ-170`) merupakan bug fix Sprint 2 / RC yang sudah terselesaikan sebelum `v1.2.0-rc` (perlu penutupan administratif issue); `#375` (`MJ-203`, Cek akhir frontend di URL publik) siap dijalankan pasca-`v1.2.0`. |
 | **DBA (`role:dba`)** | `8` | `#433`–`#440` (`MJ-120`–`122`, `138`–`140`, `156`–`157`) merupakan tiket Sprint 2 yang artefaknya (migrasi `004–008`, index, review DB, dokumentasi skema) **sudah selesai dan diverifikasi** pada `PR #491`–`#495` (`MJ-174`–`176`, `MJ-192`–`193`, `MJ-210`), tinggal ditutup di GitHub. |
-| **UI/UX (`role:uiux`)** | `16` | `#379`–`#390` dan `#499`–`#502` (`MJ-109`–`111`, `128`–`130`, `147`–`149`, `165`–`167`, `184`–`185`, `201`–`202`). Sebanyak 8 berkas desain dasar sudah tersedia di `docs/ui-ux/`; sisa tiket materi presentasi & arsip desain final bersifat non-blocker terhadap rilis Production dan dikoordinasikan sebelum pengarsipan papan (`MJ-216`). |
+| **UI/UX (`role:uiux`)** | `16` | `#379`–`#390` dan `#499`–`#502` (`MJ-109`–`111`, `128`–`130`, `147`–`149`, `165`–`167`, `184`–`185`, `201`–`202`). Sebanyak 8 berkas desain dasar sudah tersedia di `docs/ui-ux/`; sisa tiket materi presentasi & arsip desain final bersifat non-blocker terhadap rilis Production. |
 
 ### Bukti Kontribusi Commit GitHub per Anggota Tim (`29 Desember 2026`)
 Seluruh **6 dari 6 anggota tim** memiliki jejak kontribusi commit nyata yang dapat diverifikasi langsung pada repositori:
 
 | Anggota Tim | Akun GitHub | Peran Utama | Jumlah Commit Aktual |
 | :--- | :--- | :--- | :---: |
-| **Aji** | `@aji-banyu` | DevOps Engineer & Admin | `224` |
-| **Syafii** | `@spycy123` | Backend Developer | `113` |
+| **Aji** | `@aji-banyu` | DevOps Engineer & Admin | `228` |
+| **Syafii** | `@spycy123` | Backend Developer | `115` |
 | **Nadia** | `@nadiapatricia101` | Quality Assurance (QA) | `65` |
 | **Andika** | `@andika-as` | Frontend Developer | `64` |
 | **Ryan** | `@Muhammad-RYAN-Alfauzi` | Database Administrator (DBA) | `35` |
@@ -89,7 +89,7 @@ Seluruh 9 poin Success Criteria PRD telah diperiksa ulang pasca-rilis **`v1.2.0`
 | 6 | Pencarian dengan cache `< 300 ms` dan tidak terkena batas Tenrai saat pengujian | Pengujian ulang live Production `v1.2.0` (`GET /api/catalog/search?type=anime&q=naruto&limit=3` cache hit) tercatat **`257 ms`** (`< 300 ms`), konsisten dengan hasil QA `20/20` kata kunci `< 300 ms` dan `0` error `429`. | **[x] Terpenuhi** |
 | 7 | Staging dan production berjalan di VPS dengan RAM terpakai `< 75%` | Pengukuran aktual 13 kontainer bersamaan (6 Staging + 6 Production + Caddy) tercatat **`257.41 MiB`** dengan RAM host **`795 MB / 1.967 MB` (`40.42%`)**, jauh di bawah batas `75%`; `Health Monitor #27` berstatus `success`. | **[x] Terpenuhi** |
 | 8 | Dokumentasi tersedia (`README`, API, arsitektur, deployment) | `README.md`, `CONTRIBUTING.md`, `docs/api/` (10 berkas), `docs/architecture/` (8 berkas), `docs/database/` (18 berkas), `docs/deployment/` (17 berkas), `docs/prd/` (5 berkas), `docs/qa/` (48 berkas), dan `docs/ui-ux/` (8 berkas) tersedia lengkap. | **[x] Terpenuhi** |
-| 9 | Setiap anggota memiliki kontribusi yang dapat dibuktikan (tiket dan commit) | **6/6 anggota tim** memiliki bukti commit GitHub aktif (`224`, `113`, `65`, `64`, `35`, `6` commits) dan riwayat `251` PR merged yang dapat diverifikasi. Catatan transparansi: `12` issue lama (DBA `8`, BE `2`, FE `2`) sudah selesai secara artefak dan tinggal ditutup administratif, `3` issue cek pasca-rilis (`MJ-203`, `MJ-206`, `MJ-216`) siap diselesaikan, dan `16` issue dokumentasi/presentasi UI/UX non-blocker sedang difinalisasi menjelang arsip papan (`MJ-216`). | **[x] Terpenuhi & Dijelaskan** |
+| 9 | Setiap anggota memiliki kontribusi yang dapat dibuktikan (tiket dan commit) | **6/6 anggota tim** memiliki bukti commit GitHub aktif (`228`, `115`, `65`, `64`, `35`, `6` commits) dan riwayat `260` Pull Requests yang dapat diverifikasi; QA, Backend, dan DevOps **100% closed**. Catatan transparansi: `10` issue lama (DBA `8`, FE `2`) sudah selesai secara artefak dan tinggal ditutup administratif, `1` issue cek akhir publik (`MJ-203` FE) tersisa, dan `16` issue dokumentasi/presentasi UI/UX non-blocker dalam finalisasi. | **[x] Terpenuhi & Dijelaskan** |
 
 ---
 *Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai laporan audit akhir repositori dan papan Kanban untuk tiket **MJ-215** (Minggu 14).*

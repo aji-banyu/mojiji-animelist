@@ -216,15 +216,15 @@
 375,MJ-203,MJ-203 Cek akhir frontend di URL publik,open,role:frontend,role:frontend,andika-as,2026-11-27T16:05:20Z,,https://github.com/aji-banyu/mojiji-animelist/issues/375
 376,MJ-204,MJ-204 Rapikan repo frontend,closed,role:frontend,role:frontend,andika-as,2026-11-27T16:06:56Z,2026-12-25T08:55:28Z,https://github.com/aji-banyu/mojiji-animelist/issues/376
 377,MJ-205,MJ-205 Panduan pengguna singkat,closed,role:frontend,role:frontend,andika-as,2026-11-27T16:09:05Z,2026-12-19T19:26:23Z,https://github.com/aji-banyu/mojiji-animelist/issues/377
-314,MJ-206,MJ-206 Cek akhir backend di production,open,role:backend,role:backend,spycy123,2026-11-16T13:00:23Z,,https://github.com/aji-banyu/mojiji-animelist/issues/314
-315,MJ-207,MJ-207 Rapikan repo backend,open,role:backend,role:backend,spycy123,2026-11-16T13:01:04Z,,https://github.com/aji-banyu/mojiji-animelist/issues/315
-316,MJ-208,MJ-208 Catatan keputusan arsitektur dan pelajaran teknis,open,role:backend,role:backend,spycy123,2026-11-16T13:01:43Z,,https://github.com/aji-banyu/mojiji-animelist/issues/316
+314,MJ-206,MJ-206 Cek akhir backend di production,closed,role:backend,role:backend,spycy123,2026-11-16T13:00:23Z,2026-12-28T19:01:31Z,https://github.com/aji-banyu/mojiji-animelist/issues/314
+315,MJ-207,MJ-207 Rapikan repo backend,closed,role:backend,role:backend,spycy123,2026-11-16T13:01:04Z,2026-12-28T19:06:35Z,https://github.com/aji-banyu/mojiji-animelist/issues/315
+316,MJ-208,MJ-208 Catatan keputusan arsitektur dan pelajaran teknis,closed,role:backend,role:backend,spycy123,2026-11-16T13:01:43Z,2026-12-28T19:07:41Z,https://github.com/aji-banyu/mojiji-animelist/issues/316
 430,MJ-211,MJ-211  Smoke test final setelah rilis,closed,role:qa,role:qa,nadiapatricia101,2026-12-09T14:48:44Z,2026-12-25T08:54:16Z,https://github.com/aji-banyu/mojiji-animelist/issues/430
 431,MJ-212,MJ-212  Laporan QA final,closed,role:qa,role:qa,nadiapatricia101,2026-12-09T14:50:05Z,2026-12-27T07:17:19Z,https://github.com/aji-banyu/mojiji-animelist/issues/431
 432,MJ-213,MJ-213  Arsip Test Evidence dan ringkasan kontribusi,closed,role:qa,role:qa,nadiapatricia101,2026-12-09T14:51:31Z,2026-12-27T08:38:09Z,https://github.com/aji-banyu/mojiji-animelist/issues/432
-334,MJ-214,MJ-214 Rilis Final Product,open,role:devops,role:devops,aji-banyu,2026-11-18T08:43:45Z,,https://github.com/aji-banyu/mojiji-animelist/issues/334
-335,MJ-215,MJ-215 Audit akhir repo dan board,open,role:devops,role:devops,aji-banyu,2026-11-18T08:45:43Z,,https://github.com/aji-banyu/mojiji-animelist/issues/335
-336,MJ-216,MJ-216 Retrospektif tim dan arsip board Kanban,open,role:devops,role:devops,aji-banyu,2026-11-18T08:47:43Z,,https://github.com/aji-banyu/mojiji-animelist/issues/336
+334,MJ-214,MJ-214 Rilis Final Product,closed,role:devops,role:devops,aji-banyu,2026-11-18T08:43:45Z,2026-12-28T18:25:55Z,https://github.com/aji-banyu/mojiji-animelist/issues/334
+335,MJ-215,MJ-215 Audit akhir repo dan board,closed,role:devops,role:devops,aji-banyu,2026-11-18T08:45:43Z,2026-12-28T18:25:26Z,https://github.com/aji-banyu/mojiji-animelist/issues/335
+336,MJ-216,MJ-216 Retrospektif tim dan arsip board Kanban,closed,role:devops,role:devops,aji-banyu,2026-11-18T08:47:43Z,2026-12-28T18:26:00Z,https://github.com/aji-banyu/mojiji-animelist/issues/336
 8,,US-001 Pencarian Anime/Manga,closed,unassigned,,,2026-10-07T23:54:15Z,2026-11-12T05:52:14Z,https://github.com/aji-banyu/mojiji-animelist/issues/8
 9,,US-007 Register,closed,unassigned,,,2026-10-08T00:01:34Z,2026-11-12T05:52:53Z,https://github.com/aji-banyu/mojiji-animelist/issues/9
 10,,US-002 Login dan Logout,closed,unassigned,,,2026-10-08T02:39:45Z,2026-11-12T05:53:03Z,https://github.com/aji-banyu/mojiji-animelist/issues/10
