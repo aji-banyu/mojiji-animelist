@@ -1,0 +1,113 @@
+/* Token warna diselaraskan dengan identitas visual Mojiji AnimeList */
+:root {
+  --ifm-color-primary: #17789c;
+  --ifm-color-primary-dark: #146c8c;
+  --ifm-color-primary-darker: #136684;
+  --ifm-color-primary-darkest: #0f546d;
+  --ifm-color-primary-light: #1a84ac;
+  --ifm-color-primary-lighter: #1b8ab4;
+  --ifm-color-primary-lightest: #219ecc;
+  --ifm-background-color: #f8fbfd;
+  --ifm-code-font-size: 92%;
+  --docusaurus-highlighted-code-line-bg: rgba(23, 120, 156, 0.12);
+}
+
+[data-theme='dark'] {
+  --ifm-color-primary: #56c9f5;
+  --ifm-color-primary-dark: #36bff3;
+  --ifm-color-primary-darker: #26baf2;
+  --ifm-color-primary-darkest: #0da2da;
+  --ifm-color-primary-light: #76d3f7;
+  --ifm-color-primary-lighter: #86d8f8;
+  --ifm-color-primary-lightest: #b6e8fb;
+  --ifm-background-color: #16171b;
+  --ifm-background-surface-color: #1c1d22;
+  --ifm-navbar-background-color: #16171b;
+  --ifm-footer-background-color: #121317;
+  --docusaurus-highlighted-code-line-bg: rgba(86, 201, 245, 0.14);
+}
+
+.mojiji-hero {
+  padding: 4.5rem 0 3.5rem;
+  border-bottom: 1px solid var(--ifm-toc-border-color);
+}
+
+.mojiji-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: rgba(86, 201, 245, 0.12);
+  color: var(--ifm-color-primary);
+  border: 1px solid rgba(86, 201, 245, 0.28);
+  margin-bottom: 1rem;
+}
+
+.mojiji-hero-title {
+  font-size: clamp(2rem, 4vw, 2.85rem);
+  font-weight: 700;
+  line-height: 1.15;
+  margin-bottom: 1rem;
+}
+
+.mojiji-hero-subtitle {
+  font-size: 1.1rem;
+  max-width: 44rem;
+  color: var(--ifm-color-emphasis-700);
+  margin-bottom: 1.75rem;
+}
+
+.mojiji-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.mojiji-grid-section {
+  padding: 3rem 0 4rem;
+}
+
+.mojiji-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1.25rem;
+}
+
+.mojiji-card {
+  display: flex;
+  flex-direction: column;
+  padding: 1.35rem;
+  border-radius: 12px;
+  border: 1px solid var(--ifm-toc-border-color);
+  background: var(--ifm-background-surface-color);
+  text-decoration: none !important;
+  color: inherit !important;
+  transition: border-color 0.18s ease, transform 0.18s ease;
+}
+
+.mojiji-card:hover {
+  border-color: var(--ifm-color-primary);
+  transform: translateY(-2px);
+}
+
+.mojiji-card-tag {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ifm-color-primary);
+  margin-bottom: 0.4rem;
+}
+
+.mojiji-card h3 {
+  font-size: 1.08rem;
+  margin-bottom: 0.45rem;
+}
+
+.mojiji-card p {
+  font-size: 0.92rem;
+  color: var(--ifm-color-emphasis-700);
+  margin-bottom: 0;
+  line-height: 1.5;
+}

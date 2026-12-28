@@ -1,0 +1,238 @@
+﻿issue_number,ticket_id,title,state,role_label,labels,assignees,created_at,closed_at,html_url
+292,MJ-000,"MJ-000A Inisiasi Proyek, Problem Statement, dan Baseline Arsitektur",closed,unassigned,,,2026-11-12T05:29:22Z,2026-11-12T05:42:10Z,https://github.com/aji-banyu/mojiji-animelist/issues/292
+293,MJ-000,MJ-000B Penyusunan Product Requirement Document (PRD) dan Matriks User Story,closed,unassigned,,,2026-11-12T05:31:10Z,2026-11-12T05:42:18Z,https://github.com/aji-banyu/mojiji-animelist/issues/293
+294,MJ-000,MJ-000C Pembagian Peran Tim (Team Breakdown) dan Matriks RACI,closed,unassigned,,,2026-11-12T05:32:26Z,2026-11-12T05:42:26Z,https://github.com/aji-banyu/mojiji-animelist/issues/294
+65,MJ-001,MJ-001 Setup Figma Tim dan Style Guide,closed,role:uiux,role:uiux,massan19,2026-10-15T02:50:04Z,2026-10-15T02:55:18Z,https://github.com/aji-banyu/mojiji-animelist/issues/65
+69,MJ-002,MJ-002 User Flow Inti dan Daftar Halaman MVP,closed,role:uiux,role:uiux,massan19,2026-10-15T03:01:20Z,2026-10-15T03:06:03Z,https://github.com/aji-banyu/mojiji-animelist/issues/69
+74,MJ-003,MJ-003A Wireframe Low-Fidelity (Lo-Fi) Register,closed,role:uiux,role:uiux,massan19,2026-10-15T09:19:29Z,2026-10-21T04:57:30Z,https://github.com/aji-banyu/mojiji-animelist/issues/74
+86,MJ-003,MJ-003B Wireframe Low-Fidelity (Lo-Fi) Login,closed,role:uiux,role:uiux,massan19,2026-10-21T05:00:58Z,2026-10-21T05:01:38Z,https://github.com/aji-banyu/mojiji-animelist/issues/86
+45,MJ-004,MJ-004 Setup Next.js + Shadcn + Zustand,closed,role:frontend,role:frontend,andika-as,2026-10-14T13:25:28Z,2026-10-14T13:26:28Z,https://github.com/aji-banyu/mojiji-animelist/issues/45
+46,MJ-005,MJ-005 Review Mini PRD dan catatan teknis frontend,closed,role:frontend,role:frontend,andika-as,2026-10-14T13:35:08Z,2026-10-14T14:31:20Z,https://github.com/aji-banyu/mojiji-animelist/issues/46
+51,MJ-005,MJ-005 Review Mini PRD dan catatan teknis frontend,closed,role:frontend,role:frontend,andika-as,2026-10-14T13:43:54Z,2026-10-14T13:44:24Z,https://github.com/aji-banyu/mojiji-animelist/issues/51
+47,MJ-006,"MJ-006 Layout dasar, navbar, dan halaman kosong",closed,role:frontend,role:frontend,andika-as,2026-10-14T13:36:44Z,2026-10-14T13:39:59Z,https://github.com/aji-banyu/mojiji-animelist/issues/47
+39,MJ-007,MJ-007 Review arsitektur dan ringkasan tanggung jawab service,closed,role:backend,role:backend,spycy123,2026-10-14T12:24:06Z,2026-10-14T12:31:52Z,https://github.com/aji-banyu/mojiji-animelist/issues/39
+40,MJ-008,MJ-008 Setup lokal dan satu service contoh (user-service),closed,role:backend,role:backend,spycy123,2026-10-14T12:44:10Z,2026-10-14T12:52:02Z,https://github.com/aji-banyu/mojiji-animelist/issues/40
+41,MJ-009,"MJ-009 Percobaan Tenrai API (search, detail, batas permintaan)",closed,role:backend,role:backend,spycy123,2026-10-14T12:46:27Z,2026-10-14T12:53:47Z,https://github.com/aji-banyu/mojiji-animelist/issues/41
+104,MJ-010,MJ-010 DBA: Setup Project Supabase dan Environment Database Lokal,closed,role:dba,role:dba,Muhammad-RYAN-Alfauzi,2026-10-22T02:15:53Z,2026-11-10T10:52:56Z,https://github.com/aji-banyu/mojiji-animelist/issues/104
+105,MJ-011,MJ-011 DBA: Review Desain Database PRD dan Susun Kamus Data,closed,role:dba,role:dba,Muhammad-RYAN-Alfauzi,2026-10-22T02:20:56Z,2026-11-10T10:53:08Z,https://github.com/aji-banyu/mojiji-animelist/issues/105
+108,MJ-012,MJ-012 DBA: Migration 001 - Schema dan Tabel Users,closed,role:dba,role:dba,Muhammad-RYAN-Alfauzi,2026-10-22T02:32:28Z,2026-11-10T10:53:26Z,https://github.com/aji-banyu/mojiji-animelist/issues/108
+36,MJ-013,"MJ-013 Setup folder QA, Postman, dan template test case",closed,role:qa,role:qa,nadiapatricia101,2026-10-14T02:37:16Z,2026-10-16T06:05:37Z,https://github.com/aji-banyu/mojiji-animelist/issues/36
+63,MJ-014,"MJ-014  Review User Story dan AC, catat celah",closed,role:qa,role:qa,nadiapatricia101,2026-10-15T02:32:10Z,2026-10-22T01:58:51Z,https://github.com/aji-banyu/mojiji-animelist/issues/63
+33,MJ-015,MJ-015  Setup GitHub Projects dan isi Product Backlog,closed,role:devops,role:devops,aji-banyu,2026-10-13T05:19:19Z,2026-10-13T05:21:27Z,https://github.com/aji-banyu/mojiji-animelist/issues/33
+34,MJ-016,"MJ-016  Verifikasi repo, branch protection, PR template,md, CONTRIBUTING.md",closed,role:devops,role:devops,aji-banyu,2026-10-13T05:23:13Z,2026-10-13T05:25:59Z,https://github.com/aji-banyu/mojiji-animelist/issues/34
+35,MJ-017,MJ-017  docker-compose awal untuk web dan service contoh,closed,role:devops,role:devops,aji-banyu,2026-10-13T05:23:59Z,2026-10-14T09:32:58Z,https://github.com/aji-banyu/mojiji-animelist/issues/35
+87,MJ-018,MJ-018A Wireframe Halaman Detail Anime,closed,role:uiux,role:uiux,massan19,2026-10-21T05:04:43Z,2026-10-21T05:05:05Z,https://github.com/aji-banyu/mojiji-animelist/issues/87
+88,MJ-018,MJ-018B Wireframe Dashboard Tracker,closed,role:uiux,role:uiux,massan19,2026-10-21T05:07:21Z,2026-10-21T05:07:58Z,https://github.com/aji-banyu/mojiji-animelist/issues/88
+89,MJ-019,MJ-019 Pembuatan Design Token (Color & Typography),closed,role:uiux,role:uiux,massan19,2026-10-21T05:09:32Z,2026-10-21T05:09:34Z,https://github.com/aji-banyu/mojiji-animelist/issues/89
+90,MJ-020,MJ-020A Desain High-Fidelity (Hi-Fi) Register,closed,role:uiux,role:uiux,massan19,2026-10-21T05:12:01Z,2026-10-21T05:12:39Z,https://github.com/aji-banyu/mojiji-animelist/issues/90
+91,MJ-020,MJ-020B Desain High-Fidelity (Hi-Fi) Login,closed,role:uiux,role:uiux,massan19,2026-10-21T05:15:28Z,2026-10-21T05:17:45Z,https://github.com/aji-banyu/mojiji-animelist/issues/91
+48,MJ-021,"MJ-021 Rencana struktur apps/web (route, store, komponen)",closed,role:frontend,role:frontend,andika-as,2026-10-14T13:37:29Z,2026-10-14T13:50:21Z,https://github.com/aji-banyu/mojiji-animelist/issues/48
+49,MJ-022,MJ-022 Pecah US MVP jadi tiket frontend dengan AC dan estimasi,closed,role:frontend,role:frontend,andika-as,2026-10-14T13:38:42Z,2026-10-14T13:52:44Z,https://github.com/aji-banyu/mojiji-animelist/issues/49
+50,MJ-023,MJ-023 Komponen dasar Shadcn UI sesuai design token,closed,role:frontend,role:frontend,andika-as,2026-10-14T13:39:21Z,2026-10-14T13:54:05Z,https://github.com/aji-banyu/mojiji-animelist/issues/50
+42,MJ-024,MJ-024 Salin service contoh jadi 4 service Express,closed,role:backend,role:backend,spycy123,2026-10-14T12:47:14Z,2026-10-14T12:55:19Z,https://github.com/aji-banyu/mojiji-animelist/issues/42
+43,MJ-025,MJ-025 Draft API Contract MVP dari API Overview,closed,role:backend,role:backend,spycy123,2026-10-14T12:47:55Z,2026-10-14T12:56:15Z,https://github.com/aji-banyu/mojiji-animelist/issues/43
+44,MJ-026,MJ-026 Pecah tugas backend jadi tiket dan sepakati format response,closed,role:backend,role:backend,spycy123,2026-10-14T12:48:17Z,2026-10-14T12:58:05Z,https://github.com/aji-banyu/mojiji-animelist/issues/44
+110,MJ-027,MJ-027 DBA: Aturan Migration dan Pembagian Schema per Service,closed,role:dba,role:dba,Muhammad-RYAN-Alfauzi,2026-10-22T02:34:47Z,2026-11-10T10:53:38Z,https://github.com/aji-banyu/mojiji-animelist/issues/110
+111,MJ-028,MJ-028 DBA: Migration 002 - Schema dan Tabel Trackers,closed,role:dba,role:dba,Muhammad-RYAN-Alfauzi,2026-10-22T02:38:22Z,2026-11-10T10:53:48Z,https://github.com/aji-banyu/mojiji-animelist/issues/111
+112,MJ-029,MJ-029 DBA: Development Seed Data,closed,role:dba,role:dba,Muhammad-RYAN-Alfauzi,2026-10-22T02:40:22Z,2026-11-10T10:54:44Z,https://github.com/aji-banyu/mojiji-animelist/issues/112
+106,MJ-030,"[MJ-030] QA —  Skenario tes dari AC US-007, 002, 001, 008, 003, 004, 009",closed,role:qa,role:qa,nadiapatricia101,2026-10-22T02:24:41Z,2026-10-22T02:27:20Z,https://github.com/aji-banyu/mojiji-animelist/issues/106
+107,MJ-031,MJ-031  Review kejelasan AC dan checklist Definition of Done,closed,role:qa,role:qa,nadiapatricia101,2026-10-22T02:29:35Z,2026-10-22T02:30:50Z,https://github.com/aji-banyu/mojiji-animelist/issues/107
+109,MJ-032,MJ-032  Rencana environment dan data uji,closed,role:qa,role:qa,nadiapatricia101,2026-10-22T02:33:22Z,2026-10-22T02:38:20Z,https://github.com/aji-banyu/mojiji-animelist/issues/109
+57,MJ-033,MJ-033 Sprint Planning di board: Backlog ke To Do,closed,role:devops,role:devops,aji-banyu,2026-10-14T16:06:13Z,2026-10-14T16:11:02Z,https://github.com/aji-banyu/mojiji-animelist/issues/57
+52,MJ-034,MJ-034 GitHub Actions CI dasar (lint dan build),closed,role:devops,role:devops,aji-banyu,2026-10-14T14:50:31Z,2026-10-14T15:52:37Z,https://github.com/aji-banyu/mojiji-animelist/issues/52
+53,MJ-035,"MJ-035 Peta environment, .env.example, dan rencana secret",closed,role:devops,role:devops,aji-banyu,2026-10-14T14:51:30Z,2026-10-14T16:00:10Z,https://github.com/aji-banyu/mojiji-animelist/issues/53
+92,MJ-036,MJ-036A Desain High-Fidelity (Hi-Fi) Pencarian & Home,closed,role:uiux,role:uiux,massan19,2026-10-21T05:21:48Z,2026-11-12T03:40:45Z,https://github.com/aji-banyu/mojiji-animelist/issues/92
+93,MJ-036,MJ-036B Desain High-Fidelity (Hi-Fi) Halaman Detail,closed,role:uiux,role:uiux,massan19,2026-10-21T05:26:35Z,2026-10-21T05:27:12Z,https://github.com/aji-banyu/mojiji-animelist/issues/93
+94,MJ-037,MJ-037 Desain High-Fidelity (Hi-Fi) Tracker & Interaksi Status,closed,role:uiux,role:uiux,massan19,2026-10-21T05:31:36Z,2026-11-12T03:41:24Z,https://github.com/aji-banyu/mojiji-animelist/issues/94
+95,MJ-038,MJ-038 Handoff UI & Design QA,closed,role:uiux,role:uiux,massan19,2026-10-21T05:33:40Z,2026-11-12T03:41:43Z,https://github.com/aji-banyu/mojiji-animelist/issues/95
+127,MJ-039,"MJ-039 — Setup Route MVP, Static Export, Zustand Session Store & Auth Guard",closed,unassigned,,andika-as,2026-10-28T13:31:11Z,2026-11-03T15:16:50Z,https://github.com/aji-banyu/mojiji-animelist/issues/127
+133,MJ-040,MJ-040A Implementasi Halaman Login & Logout dengan Validasi,closed,unassigned,,andika-as,2026-10-28T15:54:57Z,2026-11-03T15:17:48Z,https://github.com/aji-banyu/mojiji-animelist/issues/133
+134,MJ-040,MJ-040B Implementasi Halaman Register dengan Validasi,closed,role:frontend,role:frontend,andika-as,2026-10-28T16:04:11Z,2026-11-03T15:17:58Z,https://github.com/aji-banyu/mojiji-animelist/issues/134
+136,MJ-041,MJ-041 Mock API dari Kontrak,closed,unassigned,,andika-as,2026-10-28T16:21:33Z,2026-11-03T15:15:23Z,https://github.com/aji-banyu/mojiji-animelist/issues/136
+75,MJ-042,MJ-042 Finalkan API Contract dan Keputusan Sesi Cookie,closed,role:backend,role:backend,spycy123,2026-10-16T01:04:15Z,2026-10-21T18:52:55Z,https://github.com/aji-banyu/mojiji-animelist/issues/75
+76,MJ-043,MJ-043 User Service: Koneksi Database dan Register,closed,role:backend,role:backend,spycy123,2026-10-16T01:07:57Z,2026-11-03T17:16:51Z,https://github.com/aji-banyu/mojiji-animelist/issues/76
+77,MJ-044,"MJ-044 User Service: Login, Logout, dan Get Current User",closed,role:backend,role:backend,spycy123,2026-10-16T01:10:58Z,2026-11-03T14:20:02Z,https://github.com/aji-banyu/mojiji-animelist/issues/77
+78,MJ-045,MJ-045 API Gateway: Routing ke User Service,closed,role:backend,role:backend,spycy123,2026-10-16T01:12:40Z,2026-11-07T06:51:51Z,https://github.com/aji-banyu/mojiji-animelist/issues/78
+244,MJ-046,MJ-046 Review constraint dan index tabel user,closed,role:dba,role:dba,Muhammad-RYAN-Alfauzi,2026-11-04T11:04:04Z,2026-11-10T10:54:01Z,https://github.com/aji-banyu/mojiji-animelist/issues/244
+245,MJ-047,MJ-047 Siapkan project Supabase staging dan uji koneksi,closed,role:dba,role:dba,Muhammad-RYAN-Alfauzi,2026-11-04T11:06:59Z,2026-11-10T10:54:12Z,https://github.com/aji-banyu/mojiji-animelist/issues/245
+125,MJ-048,MJ-048A  Test case rinci Register ,closed,role:qa,role:qa,nadiapatricia101,2026-10-28T12:21:43Z,2026-10-29T01:33:28Z,https://github.com/aji-banyu/mojiji-animelist/issues/125
+126,MJ-048,MJ-048B  Test case rinci Login/Logout,closed,role:qa,role:qa,nadiapatricia101,2026-10-28T12:27:30Z,2026-10-29T01:34:38Z,https://github.com/aji-banyu/mojiji-animelist/issues/126
+115,MJ-049,MJ-049  Koleksi Postman di tests/api dan health check,closed,role:qa,role:qa,nadiapatricia101,2026-10-22T02:51:03Z,2026-10-28T08:29:52Z,https://github.com/aji-banyu/mojiji-animelist/issues/115
+114,MJ-050,MJ-050  Smoke test skeleton,closed,role:qa,role:qa,nadiapatricia101,2026-10-22T02:44:59Z,2026-10-22T02:49:37Z,https://github.com/aji-banyu/mojiji-animelist/issues/114
+96,MJ-051,"MJ-051 Compose dev dan server, membaca .env, dan README cara menjalankan",closed,role:devops,role:devops,aji-banyu,2026-10-21T13:48:46Z,2026-10-21T17:29:07Z,https://github.com/aji-banyu/mojiji-animelist/issues/96
+97,MJ-052,MJ-052 Latihan alur Git: tiap anggota membuat 1 PR,closed,role:devops,role:devops,aji-banyu,2026-10-21T13:50:21Z,2026-10-21T17:35:12Z,https://github.com/aji-banyu/mojiji-animelist/issues/97
+98,MJ-053,"MJ-053 Setup VPS 1 GB: user, SSH, firewall, swap, Docker, rotasi log",closed,role:devops,role:devops,aji-banyu,2026-10-21T13:51:50Z,2026-10-25T16:56:52Z,https://github.com/aji-banyu/mojiji-animelist/issues/98
+99,MJ-054,"MJ-054 Domain, Caddy, dan HTTPS untuk staging dan production",closed,role:devops,role:devops,aji-banyu,2026-10-21T13:52:58Z,2026-10-28T05:54:44Z,https://github.com/aji-banyu/mojiji-animelist/issues/99
+233,MJ-055,MJ-055 Review UI Hasil Implementasi vs Desain,closed,role:uiux,role:uiux,massan19,2026-11-04T04:22:33Z,2026-11-12T03:42:21Z,https://github.com/aji-banyu/mojiji-animelist/issues/233
+234,MJ-056,"MJ-056 Desain State Loading, Kosong, dan Error Ramah",closed,role:uiux,role:uiux,massan19,2026-11-04T04:23:52Z,2026-11-12T03:43:43Z,https://github.com/aji-banyu/mojiji-animelist/issues/234
+235,MJ-057,"MJ-057 Desain Tambah ke Tracker, Pilih Status, dan Hapus",closed,role:uiux,role:uiux,massan19,2026-11-04T04:25:28Z,2026-11-12T03:43:12Z,https://github.com/aji-banyu/mojiji-animelist/issues/235
+153,MJ-058,MJ-058A Register Terhubung API,closed,role:frontend,role:frontend,andika-as,2026-10-30T16:15:03Z,2026-11-03T14:19:28Z,https://github.com/aji-banyu/mojiji-animelist/issues/153
+154,MJ-058,MJ-058B Login Terhubung API + Session,closed,role:frontend,role:frontend,andika-as,2026-10-30T16:20:52Z,2026-11-03T14:19:30Z,https://github.com/aji-banyu/mojiji-animelist/issues/154
+156,MJ-058,MJ-058C Logout Terhubung API,closed,role:frontend,role:frontend,andika-as,2026-10-30T16:25:11Z,2026-11-03T14:18:04Z,https://github.com/aji-banyu/mojiji-animelist/issues/156
+157,MJ-059,MJ-059 Halaman Pencarian dengan Jeda Mengetik (Anime atau Manga),closed,unassigned,,andika-as,2026-10-30T16:37:13Z,2026-11-06T06:57:56Z,https://github.com/aji-banyu/mojiji-animelist/issues/157
+159,MJ-060,MJ-060 Halaman Detail Anime dan Manga,closed,unassigned,,andika-as,2026-10-30T16:47:27Z,2026-11-07T06:52:06Z,https://github.com/aji-banyu/mojiji-animelist/issues/159
+161,MJ-061,MJ-061 Tambah ke Tracker dan Pilih Status dari Detail,closed,unassigned,,andika-as,2026-10-30T17:18:38Z,2026-11-07T06:52:21Z,https://github.com/aji-banyu/mojiji-animelist/issues/161
+165,MJ-062,MJ-062 Catalog Service: GET /api/catalog/search,closed,role:backend,role:backend,spycy123,2026-10-30T19:19:45Z,2026-11-10T10:38:14Z,https://github.com/aji-banyu/mojiji-animelist/issues/165
+166,MJ-063,MJ-063 Catalog Service: GET /api/catalog/:type/:malId,closed,role:backend,role:backend,spycy123,2026-10-30T19:21:10Z,2026-11-03T14:19:16Z,https://github.com/aji-banyu/mojiji-animelist/issues/166
+167,MJ-064,MJ-064 API Gateway: Cek Sesi dan Teruskan Identitas Pengguna,closed,role:backend,role:backend,spycy123,2026-10-30T19:22:34Z,2026-11-07T06:52:39Z,https://github.com/aji-banyu/mojiji-animelist/issues/167
+168,MJ-065,MJ-065 Tracker Service: POST dan GET /api/tracker,closed,role:backend,role:backend,spycy123,2026-10-30T19:23:24Z,2026-11-07T06:53:25Z,https://github.com/aji-banyu/mojiji-animelist/issues/168
+246,MJ-066,MJ-066 Migrasi pertama dari lokal ke Supabase staging (user dan tracker),closed,role:dba,role:dba,Muhammad-RYAN-Alfauzi,2026-11-04T11:08:51Z,2026-11-10T10:54:23Z,https://github.com/aji-banyu/mojiji-animelist/issues/246
+247,MJ-067,MJ-067 Constraint dan index tracker,closed,role:dba,role:dba,Muhammad-RYAN-Alfauzi,2026-11-04T11:10:57Z,2026-11-10T10:54:34Z,https://github.com/aji-banyu/mojiji-animelist/issues/247
+116,MJ-068,"MJ-068  Tes Register, Login, Logout sesuai AC",closed,role:qa,role:qa,nadiapatricia101,2026-10-22T02:59:29Z,2026-11-03T14:20:03Z,https://github.com/aji-banyu/mojiji-animelist/issues/116
+117,MJ-069,"MJ-069  Tes Pencarian dan Detail, catat waktu respons awal",closed,role:qa,role:qa,nadiapatricia101,2026-10-22T03:01:03Z,2026-11-03T14:08:29Z,https://github.com/aji-banyu/mojiji-animelist/issues/117
+118,MJ-070,MJ-070  Laporkan dan pantau bug,closed,role:qa,role:qa,nadiapatricia101,2026-10-22T03:03:10Z,2026-11-04T07:07:20Z,https://github.com/aji-banyu/mojiji-animelist/issues/118
+128,MJ-071,"MJ-071 Kelola secret: database, Upstash, kunci sesi",closed,role:devops,role:devops,aji-banyu,2026-10-28T13:37:22Z,2026-10-28T14:25:21Z,https://github.com/aji-banyu/mojiji-animelist/issues/128
+129,MJ-072,"MJ-072 CI membangun image dan situs statis, lalu mengirim ke VPS (staging)",closed,role:devops,role:devops,aji-banyu,2026-10-28T13:39:42Z,2026-10-28T19:53:23Z,https://github.com/aji-banyu/mojiji-animelist/issues/129
+130,MJ-073,MJ-073 Deploy staging ke VPS dan uji dari URL staging (HTTPS dan cookie),closed,role:devops,role:devops,aji-banyu,2026-10-28T13:42:16Z,2026-11-07T06:56:41Z,https://github.com/aji-banyu/mojiji-animelist/issues/130
+236,MJ-074,MJ-074 Sprint Review: Demo dan Kumpulkan Feedback UI,closed,role:uiux,role:uiux,massan19,2026-11-04T04:27:17Z,2026-11-12T03:41:55Z,https://github.com/aji-banyu/mojiji-animelist/issues/236
+237,MJ-075,MJ-075 Perbaikan UI dari Hasil Review,closed,role:uiux,role:uiux,massan19,2026-11-04T04:28:36Z,2026-11-12T03:42:35Z,https://github.com/aji-banyu/mojiji-animelist/issues/237
+223,MJ-076,MJ-076A Daftar Tracker,closed,role:frontend,role:frontend,andika-as,2026-11-03T18:44:43Z,2026-11-07T06:50:21Z,https://github.com/aji-banyu/mojiji-animelist/issues/223
+226,MJ-076,MJ-076B Filter Tracker berdasarkan Status,closed,role:frontend,role:frontend,andika-as,2026-11-03T19:04:53Z,2026-11-07T06:50:29Z,https://github.com/aji-banyu/mojiji-animelist/issues/226
+227,MJ-076,MJ-076C Ubah Status Tracker dari Dashboard,closed,role:frontend,role:frontend,andika-as,2026-11-03T19:18:42Z,2026-11-07T06:50:42Z,https://github.com/aji-banyu/mojiji-animelist/issues/227
+228,MJ-076,MJ-076D Hapus Tracker,closed,role:frontend,role:frontend,andika-as,2026-11-03T19:27:09Z,2026-11-07T06:50:49Z,https://github.com/aji-banyu/mojiji-animelist/issues/228
+232,MJ-077,MJ-077 Tombol +1 dengan Optimistic UI dan rollback,closed,role:frontend,role:frontend,andika-as,2026-11-03T20:13:05Z,2026-11-06T06:43:50Z,https://github.com/aji-banyu/mojiji-animelist/issues/232
+266,MJ-078,MJ-078A Fix Infinite Reset Input Search,closed,role:frontend,role:frontend,andika-as,2026-11-06T15:11:23Z,2026-11-10T10:49:13Z,https://github.com/aji-banyu/mojiji-animelist/issues/266
+267,MJ-078,MJ-078B Sinkronisasi Form Register dengan Backend,closed,role:frontend,role:frontend,andika-as,2026-11-06T15:17:37Z,2026-11-10T10:49:04Z,https://github.com/aji-banyu/mojiji-animelist/issues/267
+268,MJ-078,MJ-078C Redesign Halaman Detail,closed,role:frontend,role:frontend,andika-as,2026-11-06T15:20:10Z,2026-11-10T10:48:50Z,https://github.com/aji-banyu/mojiji-animelist/issues/268
+189,MJ-079,MJ-079 Cache Redis/Upstash untuk Search dan Detail Tenrai,closed,role:backend,role:backend,spycy123,2026-11-02T19:06:57Z,2026-11-06T06:44:42Z,https://github.com/aji-banyu/mojiji-animelist/issues/189
+190,MJ-080,"MJ-080 Tracker Service: PATCH Status, POST Increment, DELETE",closed,role:backend,role:backend,spycy123,2026-11-02T19:10:19Z,2026-11-06T06:44:15Z,https://github.com/aji-banyu/mojiji-animelist/issues/190
+191,MJ-081,MJ-081 Validasi Input dan Format Error Seragam,closed,role:backend,role:backend,spycy123,2026-11-02T19:11:30Z,2026-11-07T07:03:06Z,https://github.com/aji-banyu/mojiji-animelist/issues/191
+248,MJ-082,MJ-082 Cek performa query dashboard dan index,closed,role:dba,role:dba,Muhammad-RYAN-Alfauzi,2026-11-04T11:12:55Z,2026-11-12T02:56:59Z,https://github.com/aji-banyu/mojiji-animelist/issues/248
+249,MJ-083,MJ-083 Validasi migration dan data di staging,closed,role:dba,role:dba,Muhammad-RYAN-Alfauzi,2026-11-04T11:14:34Z,2026-11-12T02:57:18Z,https://github.com/aji-banyu/mojiji-animelist/issues/249
+250,MJ-084,MJ-084 Dokumentasi skema MVP,closed,role:dba,role:dba,Muhammad-RYAN-Alfauzi,2026-11-04T11:16:36Z,2026-11-12T02:56:46Z,https://github.com/aji-banyu/mojiji-animelist/issues/250
+212,MJ-085,"MJ-085  Tes Tracker: status, +1, dashboard, akses data orang lain",closed,role:qa,role:qa,nadiapatricia101,2026-11-03T15:51:08Z,2026-11-03T15:55:55Z,https://github.com/aji-banyu/mojiji-animelist/issues/212
+213,MJ-086,MJ-086  Regression Register sampai Detail dan perbandingan cache,closed,role:qa,role:qa,nadiapatricia101,2026-11-03T15:52:14Z,2026-11-03T16:34:11Z,https://github.com/aji-banyu/mojiji-animelist/issues/213
+214,MJ-087,MJ-087  Tes Postman endpoint inti MVP,closed,role:qa,role:qa,nadiapatricia101,2026-11-03T15:52:57Z,2026-11-04T23:05:51Z,https://github.com/aji-banyu/mojiji-animelist/issues/214
+179,MJ-088,MJ-088 CI menjalankan test otomatis,closed,role:devops,role:devops,aji-banyu,2026-10-31T05:15:19Z,2026-11-03T14:30:10Z,https://github.com/aji-banyu/mojiji-animelist/issues/179
+180,MJ-089,MJ-089 Ukur RAM dan batasi memori container (staging di VPS),closed,role:devops,role:devops,aji-banyu,2026-10-31T05:18:35Z,2026-11-03T15:37:06Z,https://github.com/aji-banyu/mojiji-animelist/issues/180
+181,MJ-090,MJ-090 Dokumentasi deployment dan batasan free hosting,closed,role:devops,role:devops,aji-banyu,2026-10-31T05:18:54Z,2026-11-03T17:12:29Z,https://github.com/aji-banyu/mojiji-animelist/issues/181
+182,MJ-091,"MJ-091 Latihan rollback, skrip staging ON/OFF, dan dukung Sprint Review",closed,role:devops,role:devops,aji-banyu,2026-10-31T05:19:22Z,2026-11-03T19:32:52Z,https://github.com/aji-banyu/mojiji-animelist/issues/182
+238,MJ-092,MJ-092 Polishing UI MVP (Konsisten dan Responsif),closed,role:uiux,role:uiux,massan19,2026-11-04T04:29:50Z,2026-11-12T03:42:06Z,https://github.com/aji-banyu/mojiji-animelist/issues/238
+239,MJ-093,"MJ-093 Desain Hi-Fi Sprint 2: Komentar, Profil, dan Toggle Tema",closed,role:uiux,role:uiux,massan19,2026-11-04T04:32:14Z,2026-11-12T03:42:52Z,https://github.com/aji-banyu/mojiji-animelist/issues/239
+195,MJ-097,MJ-097 Perketat Keamanan Akses Data dan Bug Fix Integrasi,closed,role:backend,role:backend,spycy123,2026-11-03T08:37:31Z,2026-11-10T10:33:54Z,https://github.com/aji-banyu/mojiji-animelist/issues/195
+196,MJ-098,MJ-098 Dokumentasi API Final MVP,closed,role:backend,role:backend,spycy123,2026-11-03T08:38:36Z,2026-11-10T10:33:22Z,https://github.com/aji-banyu/mojiji-animelist/issues/196
+197,MJ-099,MJ-099 Persiapan Deployment Backend Production di VPS,closed,role:backend,role:backend,spycy123,2026-11-03T08:58:00Z,2026-11-10T10:33:05Z,https://github.com/aji-banyu/mojiji-animelist/issues/197
+251,MJ-100,MJ-100 Cek akhir migration di staging dan seed data demo,closed,role:dba,role:dba,Muhammad-RYAN-Alfauzi,2026-11-04T11:21:09Z,2026-11-12T02:56:51Z,https://github.com/aji-banyu/mojiji-animelist/issues/251
+252,MJ-101,"MJ-101 Buat Supabase production, backup, dan migration MVP",closed,role:dba,role:dba,Muhammad-RYAN-Alfauzi,2026-11-04T11:23:02Z,2026-11-12T02:57:10Z,https://github.com/aji-banyu/mojiji-animelist/issues/252
+263,MJ-102,MJ-102  Regression penuh alur inti MVP,closed,role:qa,role:qa,nadiapatricia101,2026-11-06T06:52:29Z,2026-11-07T06:32:24Z,https://github.com/aji-banyu/mojiji-animelist/issues/263
+270,MJ-103,MJ-103  Verifikasi AC MVP dan NFR,closed,role:qa,role:qa,nadiapatricia101,2026-11-07T06:46:37Z,2026-11-07T06:47:56Z,https://github.com/aji-banyu/mojiji-animelist/issues/270
+274,MJ-104,MJ-104  Bukti uji Postman Core API,closed,role:qa,role:qa,nadiapatricia101,2026-11-08T09:48:15Z,2026-11-10T10:28:29Z,https://github.com/aji-banyu/mojiji-animelist/issues/274
+278,MJ-105,MJ-105  Laporan tes Sprint 1 dan bug terbuka,closed,role:qa,role:qa,nadiapatricia101,2026-11-10T10:30:31Z,2026-12-09T05:07:18Z,https://github.com/aji-banyu/mojiji-animelist/issues/278
+241,MJ-106,MJ-106 Environment production di VPS (compose terpisah dari staging),closed,role:devops,role:devops,aji-banyu,2026-11-04T08:49:05Z,2026-11-04T15:03:54Z,https://github.com/aji-banyu/mojiji-animelist/issues/241
+242,MJ-107,MJ-107 PR release develop ke main dan MVP live,closed,role:devops,role:devops,aji-banyu,2026-11-04T08:51:34Z,2026-11-12T05:43:03Z,https://github.com/aji-banyu/mojiji-animelist/issues/242
+243,MJ-108,MJ-108 Plan vs Actual Sprint 1 dan demo UTS,closed,role:devops,role:devops,aji-banyu,2026-11-04T08:53:29Z,2026-11-12T05:43:15Z,https://github.com/aji-banyu/mojiji-animelist/issues/243
+379,MJ-109,MJ-109 Handoff dan Review Desain Sprint 2 Bersama Frontend,open,role:uiux,role:uiux,massan19,2026-12-03T12:15:15Z,,https://github.com/aji-banyu/mojiji-animelist/issues/379
+384,MJ-110,"MJ-110 Desain Reminder: Form Waktu, Daftar, Izin Notifikasi",open,role:uiux,role:uiux,massan19,2026-12-03T16:11:48Z,,https://github.com/aji-banyu/mojiji-animelist/issues/384
+380,MJ-111,MJ-111 Audit Kontras Tema Terang dan Gelap di Halaman MVP,open,role:uiux,role:uiux,massan19,2026-12-03T15:34:19Z,,https://github.com/aji-banyu/mojiji-animelist/issues/380
+353,MJ-112,"MJ-112 Tulis AC US-005, US-010, US-011 dan tiket frontend Sprint 2",closed,role:frontend,role:frontend,andika-as,2026-11-25T16:16:06Z,2026-12-06T05:39:57Z,https://github.com/aji-banyu/mojiji-animelist/issues/353
+354,MJ-113,MJ-113A Implementasi Toggle Light/Dark,closed,role:frontend,role:frontend,andika-as,2026-11-25T16:27:26Z,2026-12-11T15:20:29Z,https://github.com/aji-banyu/mojiji-animelist/issues/354
+355,MJ-113,MJ-113B State Management Tema dengan Zustand,closed,role:frontend,role:frontend,andika-as,2026-11-25T16:33:58Z,2026-12-11T15:20:37Z,https://github.com/aji-banyu/mojiji-animelist/issues/355
+356,MJ-113,MJ-113C Persistensi Tema di Browser,closed,role:frontend,role:frontend,andika-as,2026-11-25T16:38:15Z,2026-12-11T15:20:45Z,https://github.com/aji-banyu/mojiji-animelist/issues/356
+357,MJ-113,MJ-113D Penerapan Tema ke Seluruh Halaman MVP,closed,role:frontend,role:frontend,andika-as,2026-11-25T16:42:09Z,2026-12-11T15:20:53Z,https://github.com/aji-banyu/mojiji-animelist/issues/357
+358,MJ-114,MJ-114 Halaman Profile,closed,role:frontend,role:frontend,andika-as,2026-11-25T16:58:30Z,2026-12-11T15:19:39Z,https://github.com/aji-banyu/mojiji-animelist/issues/358
+362,MJ-115,MJ-115 Komponen Komentar di halaman Detail (tampilan),closed,role:frontend,role:frontend,andika-as,2026-11-27T07:56:24Z,2026-12-11T15:21:04Z,https://github.com/aji-banyu/mojiji-animelist/issues/362
+297,MJ-116,MJ-116 AC US-006 dan kontrak API Sprint 2,closed,role:backend,role:backend,spycy123,2026-11-16T12:39:23Z,2026-12-06T05:40:39Z,https://github.com/aji-banyu/mojiji-animelist/issues/297
+298,MJ-117,"MJ-117 Interaction Service: kerangka, health, routing gateway",closed,role:backend,role:backend,spycy123,2026-11-16T12:41:28Z,2026-12-11T15:27:44Z,https://github.com/aji-banyu/mojiji-animelist/issues/298
+299,MJ-118,MJ-118 Interaction Service: GET dan POST /api/interaction/comments,closed,role:backend,role:backend,spycy123,2026-11-16T12:42:20Z,2026-12-11T15:22:03Z,https://github.com/aji-banyu/mojiji-animelist/issues/299
+300,MJ-119,MJ-119 Pastikan GET /api/users/me siap untuk Profil,closed,role:backend,role:backend,spycy123,2026-11-16T12:43:01Z,2026-12-11T15:21:36Z,https://github.com/aji-banyu/mojiji-animelist/issues/300
+433,MJ-120,MJ-120 DBA: Migration 003 Schema Interaction dan Tabel Comment,open,role:dba,role:dba,Muhammad-RYAN-Alfauzi,2026-12-09T19:32:39Z,,https://github.com/aji-banyu/mojiji-animelist/issues/433
+434,MJ-121,MJ-121 DBA: Verifikasi Migration Comment Otomatis di Supabase Staging,open,role:dba,role:dba,Muhammad-RYAN-Alfauzi,2026-12-09T19:34:48Z,,https://github.com/aji-banyu/mojiji-animelist/issues/434
+435,MJ-122,MJ-122 DBA: Rancang Schema Notification,open,role:dba,role:dba,Muhammad-RYAN-Alfauzi,2026-12-09T19:35:42Z,,https://github.com/aji-banyu/mojiji-animelist/issues/435
+359,MJ-123,MJ-123  Skenario tes Sprint 2 dari AC,closed,role:qa,role:qa,nadiapatricia101,2026-11-26T01:32:57Z,2026-12-07T01:48:39Z,https://github.com/aji-banyu/mojiji-animelist/issues/359
+360,MJ-124,MJ-124  Review AC Sprint 2 dari Frontend dan Backend,closed,role:qa,role:qa,nadiapatricia101,2026-11-26T01:34:51Z,2026-12-07T10:36:10Z,https://github.com/aji-banyu/mojiji-animelist/issues/360
+361,MJ-125,MJ-125  Paket regression Postman yang bisa dijalankan ulang,closed,role:qa,role:qa,nadiapatricia101,2026-11-26T01:40:54Z,2026-12-09T04:59:46Z,https://github.com/aji-banyu/mojiji-animelist/issues/361
+317,MJ-126,MJ-126 Sprint Planning Sprint 2: Backlog ke To Do,closed,role:devops,role:devops,aji-banyu,2026-11-18T07:39:47Z,2026-11-20T14:00:17Z,https://github.com/aji-banyu/mojiji-animelist/issues/317
+318,MJ-127,MJ-127 Tambah Interaction dan Notification Service ke compose dan CI,closed,role:devops,role:devops,aji-banyu,2026-11-18T07:41:54Z,2026-12-08T23:37:14Z,https://github.com/aji-banyu/mojiji-animelist/issues/318
+381,MJ-128,MJ-128 Uji Kegunaan Sederhana dengan 3-5 Pengguna,open,role:uiux,role:uiux,massan19,2026-12-03T15:47:54Z,,https://github.com/aji-banyu/mojiji-animelist/issues/381
+382,MJ-129,MJ-129 Perbaikan UI dari Uji Kegunaan dan QA,open,role:uiux,role:uiux,massan19,2026-12-03T15:52:36Z,,https://github.com/aji-banyu/mojiji-animelist/issues/382
+383,MJ-130,MJ-130 Cek Aksesibilitas Dasar,open,role:uiux,role:uiux,massan19,2026-12-03T15:57:20Z,,https://github.com/aji-banyu/mojiji-animelist/issues/383
+363,MJ-131,MJ-131 Hubungkan Komentar ke API,closed,role:frontend,role:frontend,andika-as,2026-11-27T08:13:23Z,2026-12-11T15:22:18Z,https://github.com/aji-banyu/mojiji-animelist/issues/363
+364,MJ-132,MJ-132 Halaman Reminder: form waktu dan daftar,closed,unassigned,,andika-as,2026-11-27T08:16:53Z,2026-12-12T12:50:07Z,https://github.com/aji-banyu/mojiji-animelist/issues/364
+365,MJ-133,MJ-133 Service worker dan izin notifikasi browser,closed,role:frontend,role:frontend,andika-as,2026-11-27T08:22:08Z,2026-12-12T12:50:14Z,https://github.com/aji-banyu/mojiji-animelist/issues/365
+301,MJ-134,"MJ-134 Notification Service: kerangka, health, routing gateway",closed,role:backend,role:backend,spycy123,2026-11-16T12:48:57Z,2026-12-12T12:53:15Z,https://github.com/aji-banyu/mojiji-animelist/issues/301
+302,MJ-135,MJ-135 POST /api/notifications/subscriptions,closed,role:backend,role:backend,spycy123,2026-11-16T12:49:44Z,2026-12-12T12:50:52Z,https://github.com/aji-banyu/mojiji-animelist/issues/302
+303,MJ-136,MJ-136 GET dan POST /api/notifications/reminders,closed,role:backend,role:backend,spycy123,2026-11-16T12:50:31Z,2026-12-12T12:52:21Z,https://github.com/aji-banyu/mojiji-animelist/issues/303
+304,MJ-137,MJ-137 Pengiriman notifikasi terjadwal,closed,role:backend,role:backend,spycy123,2026-11-16T12:51:02Z,2026-12-12T12:52:51Z,https://github.com/aji-banyu/mojiji-animelist/issues/304
+436,MJ-138,MJ-138 DBA: Migration 004 Schema Notification,open,role:dba,role:dba,Muhammad-RYAN-Alfauzi,2026-12-09T19:36:52Z,,https://github.com/aji-banyu/mojiji-animelist/issues/436
+437,MJ-139,MJ-139 DBA: Verifikasi Migration Notification Otomatis di Supabase Staging,open,role:dba,role:dba,Muhammad-RYAN-Alfauzi,2026-12-09T19:37:36Z,,https://github.com/aji-banyu/mojiji-animelist/issues/437
+438,MJ-140,MJ-140 DBA: Cek Index Comment dan Reminder,open,role:dba,role:dba,Muhammad-RYAN-Alfauzi,2026-12-09T19:39:08Z,,https://github.com/aji-banyu/mojiji-animelist/issues/438
+409,MJ-141,"MJ-141  Tes Komentar, Profil, dan Dark/Light sesuai AC",closed,role:qa,role:qa,nadiapatricia101,2026-12-09T05:09:33Z,2026-12-10T08:13:46Z,https://github.com/aji-banyu/mojiji-animelist/issues/409
+410,MJ-142,MJ-142  Kumpulkan Test Evidence MVP,closed,role:qa,role:qa,nadiapatricia101,2026-12-09T05:12:02Z,2026-12-11T15:17:59Z,https://github.com/aji-banyu/mojiji-animelist/issues/410
+411,MJ-143,MJ-143  Uji performa pencarian dengan cache,closed,role:qa,role:qa,nadiapatricia101,2026-12-09T05:13:45Z,2026-12-12T05:45:11Z,https://github.com/aji-banyu/mojiji-animelist/issues/411
+319,MJ-144,MJ-144 Deploy Interaction dan Notification Service ke staging,closed,role:devops,role:devops,aji-banyu,2026-11-18T07:47:50Z,2026-12-09T00:14:22Z,https://github.com/aji-banyu/mojiji-animelist/issues/319
+320,MJ-145,MJ-145 Kelola kunci push (VAPID) sebagai secret,closed,role:devops,role:devops,aji-banyu,2026-11-18T07:50:37Z,2026-12-08T23:55:19Z,https://github.com/aji-banyu/mojiji-animelist/issues/320
+321,MJ-146,MJ-146 CI menjalankan paket Postman dan menyimpan laporan,closed,role:devops,role:devops,aji-banyu,2026-11-18T07:52:23Z,2026-12-12T13:07:07Z,https://github.com/aji-banyu/mojiji-animelist/issues/321
+385,MJ-147,MJ-147 Review UI Release Candidate di Staging,open,role:uiux,role:uiux,massan19,2026-12-03T16:17:20Z,,https://github.com/aji-banyu/mojiji-animelist/issues/385
+386,MJ-148,MJ-148 Perbaikan UI Hasil Review RC,open,role:uiux,role:uiux,massan19,2026-12-03T16:33:34Z,,https://github.com/aji-banyu/mojiji-animelist/issues/386
+387,MJ-149,"MJ-149 Dokumentasi Desain: Style Guide, Komponen, User Flow",open,role:uiux,role:uiux,massan19,2026-12-03T16:49:34Z,,https://github.com/aji-banyu/mojiji-animelist/issues/387
+366,MJ-150,MJ-150 Hubungkan Reminder ke API dan alur izin notifikasi,closed,role:frontend,role:frontend,andika-as,2026-11-27T08:33:29Z,2026-12-12T12:53:49Z,https://github.com/aji-banyu/mojiji-animelist/issues/366
+367,MJ-151,MJ-151 Technical review dan refactor kode frontend,closed,role:frontend,role:frontend,andika-as,2026-11-27T08:36:46Z,2026-12-12T13:07:19Z,https://github.com/aji-banyu/mojiji-animelist/issues/367
+368,MJ-152,MJ-152 Perbaikan bug dari QA Sprint 2,open,role:frontend,role:frontend,andika-as,2026-11-27T08:45:11Z,,https://github.com/aji-banyu/mojiji-animelist/issues/368
+305,MJ-153,MJ-153 Technical review kode backend lintas service,closed,role:backend,role:backend,spycy123,2026-11-16T12:52:54Z,2026-12-12T13:06:43Z,https://github.com/aji-banyu/mojiji-animelist/issues/305
+306,MJ-154,MJ-154 Uji alur Reminder ujung ke ujung,closed,role:backend,role:backend,spycy123,2026-11-16T12:54:04Z,2026-12-12T12:54:16Z,https://github.com/aji-banyu/mojiji-animelist/issues/306
+307,MJ-155,MJ-155 Dokumentasi API Sprint 2,closed,role:backend,role:backend,spycy123,2026-11-16T12:55:00Z,2026-12-12T13:07:48Z,https://github.com/aji-banyu/mojiji-animelist/issues/307
+439,MJ-156,MJ-156 DBA: Technical Review Database,open,role:dba,role:dba,Muhammad-RYAN-Alfauzi,2026-12-09T19:39:50Z,,https://github.com/aji-banyu/mojiji-animelist/issues/439
+440,MJ-157,MJ-157 DBA: Update Dokumentasi Skema Sprint 2,open,role:dba,role:dba,Muhammad-RYAN-Alfauzi,2026-12-09T19:41:15Z,,https://github.com/aji-banyu/mojiji-animelist/issues/440
+421,MJ-158,MJ-158  Tes Reminder (US-006),closed,role:qa,role:qa,nadiapatricia101,2026-12-09T14:33:12Z,2026-12-12T12:49:45Z,https://github.com/aji-banyu/mojiji-animelist/issues/421
+422,MJ-159,MJ-159  Regression penuh Release Candidate di staging,closed,role:qa,role:qa,nadiapatricia101,2026-12-09T14:37:14Z,2026-12-12T13:05:39Z,https://github.com/aji-banyu/mojiji-animelist/issues/422
+423,MJ-160,MJ-160  Laporan Sprint 2 dan keputusan Reminder,closed,role:qa,role:qa,nadiapatricia101,2026-12-09T14:39:21Z,2026-12-13T13:52:18Z,https://github.com/aji-banyu/mojiji-animelist/issues/423
+322,MJ-161,MJ-161 Sprint Review Sprint 2 dan Plan vs Actual,closed,role:devops,role:devops,aji-banyu,2026-11-18T07:55:27Z,2026-12-19T18:13:34Z,https://github.com/aji-banyu/mojiji-animelist/issues/322
+323,MJ-162,MJ-162 Audit keamanan konfigurasi,closed,role:devops,role:devops,aji-banyu,2026-11-18T07:57:38Z,2026-12-09T05:43:10Z,https://github.com/aji-banyu/mojiji-animelist/issues/323
+324,MJ-163,MJ-163 Tag Release Candidate dan deploy ke staging,closed,role:devops,role:devops,aji-banyu,2026-11-18T07:59:31Z,2026-12-15T12:05:19Z,https://github.com/aji-banyu/mojiji-animelist/issues/324
+325,MJ-164,"MJ-164 Cek batasan free hosting (Supabase, Upstash, VPS)",closed,role:devops,role:devops,aji-banyu,2026-11-18T08:01:03Z,2026-12-15T12:02:49Z,https://github.com/aji-banyu/mojiji-animelist/issues/325
+388,MJ-165,MJ-165 Cek Tampilan di URL Publik,open,role:uiux,role:uiux,massan19,2026-12-03T16:54:03Z,,https://github.com/aji-banyu/mojiji-animelist/issues/388
+389,MJ-166,MJ-166 Siapkan Aset Demo dan README,open,role:uiux,role:uiux,massan19,2026-12-03T17:04:31Z,,https://github.com/aji-banyu/mojiji-animelist/issues/389
+390,MJ-167,MJ-167 Perbaikan UI Kecil dari Pengecekan URL Publik,open,role:uiux,role:uiux,massan19,2026-12-03T17:07:29Z,,https://github.com/aji-banyu/mojiji-animelist/issues/390
+369,MJ-168,MJ-168 Build produksi versi lengkap dan cek service worker di HTTPS,closed,role:frontend,role:frontend,andika-as,2026-11-27T09:01:03Z,2026-12-20T09:51:02Z,https://github.com/aji-banyu/mojiji-animelist/issues/369
+370,MJ-169,MJ-169 Verifikasi semua fitur di URL publik,closed,role:frontend,role:frontend,andika-as,2026-11-27T09:03:51Z,2026-12-20T09:51:09Z,https://github.com/aji-banyu/mojiji-animelist/issues/370
+371,MJ-170,MJ-170 Perbaikan bug dari regression RC,open,role:frontend,role:frontend,andika-as,2026-11-27T09:47:50Z,,https://github.com/aji-banyu/mojiji-animelist/issues/371
+308,MJ-171,MJ-171 Konfigurasi produksi Interaction dan Notification Service,closed,role:backend,role:backend,spycy123,2026-11-16T12:55:56Z,2026-12-20T09:51:47Z,https://github.com/aji-banyu/mojiji-animelist/issues/308
+309,MJ-172,MJ-172 Pastikan routing gateway semua service,closed,role:backend,role:backend,spycy123,2026-11-16T12:56:46Z,2026-12-20T09:52:17Z,https://github.com/aji-banyu/mojiji-animelist/issues/309
+310,MJ-173,MJ-173 Perbaikan bug dari regression RC,closed,role:backend,role:backend,spycy123,2026-11-16T12:57:31Z,2026-12-20T10:36:46Z,https://github.com/aji-banyu/mojiji-animelist/issues/310
+424,MJ-177,MJ-177  Smoke test di URL publik,closed,role:qa,role:qa,nadiapatricia101,2026-12-09T14:40:29Z,2026-12-20T09:35:01Z,https://github.com/aji-banyu/mojiji-animelist/issues/424
+425,MJ-178,MJ-178  Uji alur lengkap di production,closed,role:qa,role:qa,nadiapatricia101,2026-12-09T14:42:02Z,2026-12-20T10:04:31Z,https://github.com/aji-banyu/mojiji-animelist/issues/425
+426,MJ-179,MJ-179  Pantau dan tes ulang bug dari production,closed,role:qa,role:qa,nadiapatricia101,2026-12-09T14:43:37Z,2026-12-20T10:20:24Z,https://github.com/aji-banyu/mojiji-animelist/issues/426
+326,MJ-180,MJ-180 Deploy versi lengkap ke production,closed,role:devops,role:devops,aji-banyu,2026-11-18T08:05:46Z,2026-12-20T09:35:19Z,https://github.com/aji-banyu/mojiji-animelist/issues/326
+327,MJ-181,MJ-181 Pemantauan sederhana dan pengecekan /health berkala,closed,role:devops,role:devops,aji-banyu,2026-11-18T08:07:36Z,2026-12-20T09:52:31Z,https://github.com/aji-banyu/mojiji-animelist/issues/327
+328,MJ-182,"MJ-182 Pastikan domain, HTTPS, dan perpanjangan sertifikat",closed,role:devops,role:devops,aji-banyu,2026-11-18T08:09:20Z,2026-12-20T09:52:37Z,https://github.com/aji-banyu/mojiji-animelist/issues/328
+329,MJ-183,"MJ-183 Runbook: deploy ulang, rollback sederhana, cek log",closed,role:devops,role:devops,aji-banyu,2026-11-18T08:10:47Z,2026-12-20T10:46:59Z,https://github.com/aji-banyu/mojiji-animelist/issues/329
+499,MJ-184,MJ-184 Perbaikan UI Final dan Konsistensi,open,role:uiux,role:uiux,massan19,2026-12-27T11:59:09Z,,https://github.com/aji-banyu/mojiji-animelist/issues/499
+500,MJ-185,MJ-185 Finalkan Aset Desain dan Materi Presentasi,open,role:uiux,role:uiux,massan19,2026-12-27T12:05:05Z,,https://github.com/aji-banyu/mojiji-animelist/issues/500
+372,MJ-186,MJ-186 Perbaikan bug stabilisasi frontend,closed,role:frontend,role:frontend,andika-as,2026-11-27T13:21:01Z,2026-12-20T10:36:55Z,https://github.com/aji-banyu/mojiji-animelist/issues/372
+373,MJ-187,MJ-187 Optimasi sederhana frontend,closed,role:frontend,role:frontend,andika-as,2026-11-27T13:31:36Z,2026-12-20T10:37:07Z,https://github.com/aji-banyu/mojiji-animelist/issues/373
+374,MJ-188,MJ-188 Dokumentasi frontend di README,closed,role:frontend,role:frontend,andika-as,2026-11-27T14:31:41Z,2026-12-20T10:47:05Z,https://github.com/aji-banyu/mojiji-animelist/issues/374
+311,MJ-189,MJ-189 Perbaikan bug stabilisasi backend,closed,role:backend,role:backend,spycy123,2026-11-16T12:58:14Z,2026-12-25T08:55:22Z,https://github.com/aji-banyu/mojiji-animelist/issues/311
+312,MJ-190,MJ-190 Cek performa dan batas free hosting,closed,role:backend,role:backend,spycy123,2026-11-16T12:58:58Z,2026-12-20T10:37:58Z,https://github.com/aji-banyu/mojiji-animelist/issues/312
+313,MJ-191,MJ-191 Dokumentasi final API dan arsitektur,closed,role:backend,role:backend,spycy123,2026-11-16T12:59:36Z,2026-12-20T10:47:34Z,https://github.com/aji-banyu/mojiji-animelist/issues/313
+427,MJ-194,MJ-194  Regression penuh Final RC,closed,role:qa,role:qa,nadiapatricia101,2026-12-09T14:44:46Z,2026-12-20T10:34:31Z,https://github.com/aji-banyu/mojiji-animelist/issues/427
+428,MJ-195,MJ-195  Verifikasi AC semua user story dan NFR,closed,role:qa,role:qa,nadiapatricia101,2026-12-09T14:46:06Z,2026-12-20T11:12:21Z,https://github.com/aji-banyu/mojiji-animelist/issues/428
+429,MJ-196,MJ-196  Lengkapi Test Evidence akhir,closed,role:qa,role:qa,nadiapatricia101,2026-12-09T14:47:34Z,2026-12-20T11:11:29Z,https://github.com/aji-banyu/mojiji-animelist/issues/429
+330,MJ-197,MJ-197 Final RC: tag dan deploy,closed,role:devops,role:devops,aji-banyu,2026-11-18T08:17:14Z,2026-12-28T14:26:20Z,https://github.com/aji-banyu/mojiji-animelist/issues/330
+331,MJ-198,MJ-198 CI/CD final dan badge status,closed,role:devops,role:devops,aji-banyu,2026-11-18T08:19:44Z,2026-12-20T10:47:39Z,https://github.com/aji-banyu/mojiji-animelist/issues/331
+332,MJ-199,MJ-199 Dokumentasi deployment final,closed,role:devops,role:devops,aji-banyu,2026-11-18T08:34:12Z,2026-12-28T14:25:04Z,https://github.com/aji-banyu/mojiji-animelist/issues/332
+333,MJ-200,MJ-200 Plan vs Actual Final Sprint dan checklist rilis,closed,role:devops,role:devops,aji-banyu,2026-11-18T08:40:35Z,2026-12-28T14:26:25Z,https://github.com/aji-banyu/mojiji-animelist/issues/333
+501,MJ-201,MJ-201 Materi Presentasi Akhir dan Latihan Demo,open,role:uiux,role:uiux,massan19,2026-12-27T12:18:34Z,,https://github.com/aji-banyu/mojiji-animelist/issues/501
+502,MJ-202,MJ-202 Arsip Desain Final dan Ringkasan Kontribusi,open,role:uiux,role:uiux,massan19,2026-12-27T12:44:02Z,,https://github.com/aji-banyu/mojiji-animelist/issues/502
+375,MJ-203,MJ-203 Cek akhir frontend di URL publik,open,role:frontend,role:frontend,andika-as,2026-11-27T16:05:20Z,,https://github.com/aji-banyu/mojiji-animelist/issues/375
+376,MJ-204,MJ-204 Rapikan repo frontend,closed,role:frontend,role:frontend,andika-as,2026-11-27T16:06:56Z,2026-12-25T08:55:28Z,https://github.com/aji-banyu/mojiji-animelist/issues/376
+377,MJ-205,MJ-205 Panduan pengguna singkat,closed,role:frontend,role:frontend,andika-as,2026-11-27T16:09:05Z,2026-12-19T19:26:23Z,https://github.com/aji-banyu/mojiji-animelist/issues/377
+314,MJ-206,MJ-206 Cek akhir backend di production,closed,role:backend,role:backend,spycy123,2026-11-16T13:00:23Z,2026-12-28T19:01:31Z,https://github.com/aji-banyu/mojiji-animelist/issues/314
+315,MJ-207,MJ-207 Rapikan repo backend,closed,role:backend,role:backend,spycy123,2026-11-16T13:01:04Z,2026-12-28T19:06:35Z,https://github.com/aji-banyu/mojiji-animelist/issues/315
+316,MJ-208,MJ-208 Catatan keputusan arsitektur dan pelajaran teknis,closed,role:backend,role:backend,spycy123,2026-11-16T13:01:43Z,2026-12-28T19:07:41Z,https://github.com/aji-banyu/mojiji-animelist/issues/316
+430,MJ-211,MJ-211  Smoke test final setelah rilis,closed,role:qa,role:qa,nadiapatricia101,2026-12-09T14:48:44Z,2026-12-25T08:54:16Z,https://github.com/aji-banyu/mojiji-animelist/issues/430
+431,MJ-212,MJ-212  Laporan QA final,closed,role:qa,role:qa,nadiapatricia101,2026-12-09T14:50:05Z,2026-12-27T07:17:19Z,https://github.com/aji-banyu/mojiji-animelist/issues/431
+432,MJ-213,MJ-213  Arsip Test Evidence dan ringkasan kontribusi,closed,role:qa,role:qa,nadiapatricia101,2026-12-09T14:51:31Z,2026-12-27T08:38:09Z,https://github.com/aji-banyu/mojiji-animelist/issues/432
+334,MJ-214,MJ-214 Rilis Final Product,closed,role:devops,role:devops,aji-banyu,2026-11-18T08:43:45Z,2026-12-28T18:25:55Z,https://github.com/aji-banyu/mojiji-animelist/issues/334
+335,MJ-215,MJ-215 Audit akhir repo dan board,closed,role:devops,role:devops,aji-banyu,2026-11-18T08:45:43Z,2026-12-28T18:25:26Z,https://github.com/aji-banyu/mojiji-animelist/issues/335
+336,MJ-216,MJ-216 Retrospektif tim dan arsip board Kanban,closed,role:devops,role:devops,aji-banyu,2026-11-18T08:47:43Z,2026-12-28T18:26:00Z,https://github.com/aji-banyu/mojiji-animelist/issues/336
+8,,US-001 Pencarian Anime/Manga,closed,unassigned,,,2026-10-07T23:54:15Z,2026-11-12T05:52:14Z,https://github.com/aji-banyu/mojiji-animelist/issues/8
+9,,US-007 Register,closed,unassigned,,,2026-10-08T00:01:34Z,2026-11-12T05:52:53Z,https://github.com/aji-banyu/mojiji-animelist/issues/9
+10,,US-002 Login dan Logout,closed,unassigned,,,2026-10-08T02:39:45Z,2026-11-12T05:53:03Z,https://github.com/aji-banyu/mojiji-animelist/issues/10
+11,,US-008 Detail Anime/Manga,closed,unassigned,,,2026-10-08T02:40:30Z,2026-11-12T05:52:42Z,https://github.com/aji-banyu/mojiji-animelist/issues/11
+12,,US-003 Ubah Status Tracker,closed,unassigned,,,2026-10-08T02:41:03Z,2026-11-12T05:51:46Z,https://github.com/aji-banyu/mojiji-animelist/issues/12
+13,,US-004 +1 Progres,closed,unassigned,,,2026-10-08T02:41:30Z,2026-11-12T05:52:23Z,https://github.com/aji-banyu/mojiji-animelist/issues/13
+14,,US-009 Dashboard Tracker,closed,unassigned,,,2026-10-08T02:41:48Z,2026-11-12T05:52:33Z,https://github.com/aji-banyu/mojiji-animelist/issues/14
+15,,US-005 Komentar,closed,unassigned,,,2026-10-08T02:45:55Z,2026-12-25T08:54:51Z,https://github.com/aji-banyu/mojiji-animelist/issues/15
+16,,US-010 Profil,closed,unassigned,,,2026-10-08T02:46:21Z,2026-12-25T08:54:42Z,https://github.com/aji-banyu/mojiji-animelist/issues/16
+17,,US-011 Dark/Light Mode,closed,unassigned,,,2026-10-08T02:46:55Z,2026-12-25T08:54:57Z,https://github.com/aji-banyu/mojiji-animelist/issues/17
+18,,US-006 Manual Reminder,closed,unassigned,,,2026-10-08T02:47:21Z,2026-12-25T08:54:35Z,https://github.com/aji-banyu/mojiji-animelist/issues/18

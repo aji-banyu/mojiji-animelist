@@ -19,9 +19,9 @@
       &nbsp;&middot;&nbsp;
       <a href="https://staging.mojiji.web.id" target="_blank">Staging</a>
       &nbsp;&middot;&nbsp;
-      <a href="#arsitektur-sistem">Arsitektur</a>
+      <a href="https://docs.mojiji.web.id" target="_blank">Docs Portal</a>
       &nbsp;&middot;&nbsp;
-      <a href="#indeks-dokumentasi-terstandarisasi">Dokumentasi</a>
+      <a href="#arsitektur-sistem">Arsitektur</a>
       &nbsp;&middot;&nbsp;
       <a href="#panduan-pengembangan-lokal-quickstart">Quickstart</a>
       &nbsp;&middot;&nbsp;
@@ -57,8 +57,8 @@
 | Lingkungan | Status Operasional | Tautan URL Publik | Tahap Milestone |
 | :--- | :--- | :--- | :--- |
 | **Staging** | **Online (Always-On)** | [staging.mojiji.web.id](https://staging.mojiji.web.id) | Final Release Candidate (`v1.2.0-rc`) |
-| **Production** | **Live (`v1.1.0`, Sprint 2)** | [mojiji.web.id](https://mojiji.web.id) | Rilis Lengkap Sprint 2 (`v1.1.0`) |
-| **Dokumentasi** | **Docusaurus-Ready** | Direktori `docs/` | Navigasi Terstruktur (Posisi 1 s.d. 16) & Diagram Mermaid |
+| **Production** | **Live (`v1.2.0`, Final Product)** | [mojiji.web.id](https://mojiji.web.id) | Rilis Final Product (`v1.2.0`) |
+| **Dokumentasi** | **Live (GitHub Pages)** | [docs.mojiji.web.id](https://docs.mojiji.web.id) | Portal Docusaurus v3 (`apps/docs/` membaca `docs/`) |
 
 ---
 
@@ -71,6 +71,7 @@
 | **`Production Pipeline`** (`.github/workflows/production.yml`) | Push ke `main`, manual | Build prod, push GHCR (`prod-<sha>`), backup `pg_dump` wajib, migrasi `dbmate up`, deploy terisolasi (`mojiji_prod_internal`), healthcheck & auto-rollback. |
 | **`Health Monitor`** (`.github/workflows/health-monitor.yml`) | Cron tiap 6 jam & manual | Probe `/health` & DB read pada Production/Staging + inspeksi RAM/Disk/Docker VPS via SSH. |
 | **`Staging Environment Toggle`** (`.github/workflows/staging-toggle.yml`) | Manual (`UP` / `DOWN`) | Menyalakan atau mematikan 6 kontainer backend Staging tanpa akses SSH. |
+| **`Docs Portal`** (`.github/workflows/docs.yml`) | PR ke `develop`/`main` (build check), push ke `main` (`docs/**`, `apps/docs/**`), manual | Validasi build Docusaurus v3 pada PR + deploy statis otomatis ke GitHub Pages (`docs.mojiji.web.id`) dari `main`. |
 | **`Ops - Caddy Server Control`** (`.github/workflows/ops-restart-caddy.yml`) | Manual (`reload` / `restart`) | Menyegarkan Caddy Reverse Proxy tanpa downtime. |
 
 ---
@@ -183,7 +184,8 @@ flowchart TD
 ```text
 mojiji-animelist/
 ├── apps/
-│   └── web/                     # Aplikasi Frontend Next.js 15
+│   ├── web/                     # Aplikasi Frontend Next.js 15
+│   └── docs/                    # Portal Dokumentasi Docusaurus v3 (GitHub Pages)
 ├── services/                    # Kumpulan Microservices Backend (Express.js v5)
 │   ├── api-gateway/             # Resepsionis, verifikasi cookie, & routing
 │   ├── user-service/            # Registrasi, autentikasi, & profil user
@@ -288,8 +290,10 @@ Seluruh berkas dokumentasi di folder `docs/` telah dipasangi metadata frontmatte
   * [Runbook Operasional Peladen](docs/deployment/runbook.md)
   * [Arsitektur Topologi Server VPS, Docker Compose & Caddy](docs/deployment/architecture.md)
   * [Checklist Kesiapan Rilis Final & Success Criteria](docs/deployment/checklist-rilis.md)
+  * [Audit Akhir Repositori, Dokumentasi & Board Kanban](docs/deployment/audit-akhir-repo-board.md)
 * **Produk (PRD):**
   * [Product Requirement Document & Plan vs Actual](docs/prd/README.md)
+  * [Retrospektif Tim & Arsip Board Kanban](docs/prd/retrospektif-dan-arsip-kanban.md)
 * **API & Arsitektur:**
   * [Kontrak API Final MVP](docs/api/api-contract-mvp.md)
   * [Ringkasan Arsitektur Sistem](docs/architecture/ringkasan-arsitektur.md)

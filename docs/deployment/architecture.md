@@ -92,6 +92,8 @@ flowchart TD
 | **Database & Cache** | Supabase #1 + Upstash (`mojiji_staging:`), pool `max: 3` | Supabase #2 + Upstash (`mojiji_prod:`), pool `max: 3` |
 | **Cookie Sesi & Auth Internal** | `mojiji_session` + `INTERNAL_KEY` | `mj_session` + `PROD_INTERNAL_KEY` (*fail-closed*) |
 
+> **Isolasi Portal Dokumentasi (`https://docs.mojiji.web.id`):** Portal dokumentasi Docusaurus (`apps/docs/` yang membaca langsung `docs/`) di-host terpisah di **GitHub Pages** (DNS `CNAME docs -> aji-banyu.github.io`, pipeline `.github/workflows/docs.yml`), sehingga mengonsumsi **0 MB RAM/Disk VPS** dan tetap online meskipun VPS sedang *maintenance*.
+
 ---
 
 ## 3. Rujukan Dokumen Terkait

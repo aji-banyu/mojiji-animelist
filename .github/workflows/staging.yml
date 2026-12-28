@@ -4,6 +4,13 @@ on:
   push:
     branches:
       - develop
+    paths-ignore:
+      - 'docs/**'
+      - 'apps/docs/**'
+      - '**/*.md'
+      - '.env.example'
+      - '.github/PULL_REQUEST_TEMPLATE.md'
+      - '.github/workflows/docs.yml'
   workflow_dispatch:
 
 concurrency:

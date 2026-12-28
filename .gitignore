@@ -13,6 +13,7 @@ node_modules/
 
 # Hasil build
 .next/
+.docusaurus/
 out/
 dist/
 build/
