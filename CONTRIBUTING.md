@@ -106,6 +106,7 @@ Format pesan commit wajib mengikuti standar baku agar mudah ditelusuri pada riwa
 
 ### Panduan Ruang Lingkup (*Scope*):
 * `web`: Perubahan pada aplikasi antarmuka pengguna (`apps/web`).
+* `docs`: Perubahan dokumentasi Markdown (`docs/`) atau portal Docusaurus (`apps/docs`).
 * `gateway`: Perubahan pada API Gateway (`services/api-gateway`).
 * `user`: Perubahan pada User Service (`services/user-service`).
 * `catalog`: Perubahan pada Catalog Service (`services/catalog-service`).
@@ -155,6 +156,7 @@ Untuk menjaga akuntabilitas, setiap direktori dalam repositori memiliki penanggu
 | Direktori Repositori | Pemilik Utama | Penanggung Jawab | Tanggung Jawab Review |
 | :--- | :--- | :--- | :--- |
 | `apps/web/` | Frontend Developer | Andika | Review perubahan antarmuka, komponen React, styling Tailwind, dan performa client-side. |
+| `apps/docs/` | DevOps Engineer & Admin | Aji | Review konfigurasi Docusaurus v3, tema portal dokumentasi, sidebar, dan auto-deploy GitHub Pages (`docs.mojiji.web.id`). |
 | `services/` | Backend Developer | Syafii | Review logika bisnis Express.js, arsitektur routing API Gateway, keamanan sesi, dan integrasi API eksternal. |
 | `database/` | Database Administrator (DBA) | Ryan | Review integritas DDL migrasi Dbmate, indexing query, dan kompatibilitas skema PostgreSQL. |
 | `tests/`, `docs/qa/` | Quality Assurance (QA) | Nadia | Review cakupan skenario pengujian, koleksi Postman/Newman, dan verifikasi kriteria penerimaan (AC). |
@@ -186,6 +188,11 @@ Seluruh berkas dokumentasi yang diletakkan di dalam folder `docs/` wajib mematuh
    Setiap dokumen teknis sangat disarankan memuat minimal 1-2 diagram Mermaid (`flowchart`, `sequenceDiagram`, `graph`, atau `erDiagram`) untuk memvisualisasikan alur proses tanpa membebani pembaca dengan teks yang terlalu padat.
 4. **Bahasa Baku & Pembersihan Karakter:**
    Gunakan bahasa Indonesia teknis yang formal dan baku. Hindari dekorasi emoji berlebihan pada judul serta bersihkan karakter rusak akibat ketidakcocokan enkoding editor.
+5. **Pratinjau Lokal & Auto-Deploy Portal (`apps/docs/`):**
+   Seluruh berkas di `docs/` langsung dibaca oleh portal Docusaurus v3 pada `apps/docs/` (tanpa menyalin file) dan otomatis ter-deploy ke **`https://docs.mojiji.web.id`** melalui `.github/workflows/docs.yml`. Untuk pratinjau lokal sebelum PR:
+   ```bash
+   cd apps/docs && npm install && npm run start
+   ```
 
 ---
 
@@ -228,6 +235,7 @@ Untuk memudahkan anggota tim melakukan pemeliharaan server tanpa memerlukan akse
 | **Ops - Caddy Server Control** | `.github/workflows/ops-restart-caddy.yml` | Menyegarkan reverse proxy Caddy secara instan (mengatasi desinkronisasi berkas mount/inode) atau memuat ulang konfigurasi *zero-downtime*. | Tab **Actions** &rarr; Pilih *Ops - Caddy Server Control* &rarr; Klik **Run workflow** &rarr; Pilih opsi `restart` (default) atau `reload`. |
 | **Production Pipeline (Otomatis & Cadangan Manual)** | `.github/workflows/production.yml` | **Utamanya Otomatis:** Berjalan saat PR di-merge ke branch `main`.<br>**Cadangan Manual:** Memicu rilis ulang produksi secara instan jika ada kegagalan jaringan atau perubahan rahasia (*secrets*) tanpa perlu membuat commit baru. | **Otomatis:** Merge PR ke `main`.<br>**Manual:** Tab **Actions** &rarr; Pilih *Production Pipeline* &rarr; Klik **Run workflow** (branch `main`). |
 | **Health Monitor (Terjadwal & Manual)** | `.github/workflows/health-monitor.yml` | **Otomatis (tiap 6 jam) & Manual:** Mengecek seluruh endpoint `/health` + probe baca DB Production & Staging, mencatat resource VPS, dan menjaga Supabase tetap aktif (< 7 hari idle). | **Otomatis:** Cron `0 */6 * * *`.<br>**Manual:** Tab **Actions** &rarr; Pilih *Health Monitor* &rarr; Klik **Run workflow**. |
+| **Docs Portal (Docusaurus -> GitHub Pages)** | `.github/workflows/docs.yml` | **Otomatis & Manual:** Memvalidasi build Docusaurus pada PR ke `develop`/`main` dan men-deploy portal statis `apps/docs/` (membaca `docs/`) ke GitHub Pages (`https://docs.mojiji.web.id`) dari `main` tanpa menyentuh VPS. | **Otomatis:** PR ke `develop`/`main` (cek build) & push ke `main` (deploy).<br>**Manual:** Tab **Actions** &rarr; Pilih *Docs Portal* &rarr; Klik **Run workflow**. |
 
 *Catatan Keamanan & Arsitektur:* Alur kerja operasional di atas dirancang dengan pengenalan kontainer dinamis (*Dynamic Auto-Detect*) sehingga aman dijalankan dan tetap kompatibel saat struktur Caddy dipindahkan ke `mojiji-infra` pada Sprint 2.
 

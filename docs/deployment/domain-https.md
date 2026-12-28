@@ -61,13 +61,14 @@ flowchart TD
 
 Proyek Mojiji menggunakan domain lokal Indonesia tingkat dua (**`.web.id`**), yaitu **`mojiji.web.id`**, yang terdaftar di bawah regulasi PANDI (*Pengelola Nama Domain Internet Indonesia*).
 
-### A. Konfigurasi DNS A-Record (DomaiNesia DNS Management)
-Dua buah A-Record diarahkan ke alamat IP Publik bersama VPS peladen (`31.59.119.246`):
+### A. Konfigurasi DNS Record (DomaiNesia DNS Management)
+Dua A-Record diarahkan ke IP Publik VPS (`31.59.119.246`) untuk aplikasi Staging & Production, sedangkan subdomain dokumentasi diarahkan via CNAME ke GitHub Pages (0 beban VPS):
 
-| Host / Subdomain | Tipe Record | Alamat Tujuan (IP VPS) | TTL | Peruntukan Lingkungan |
+| Host / Subdomain | Tipe Record | Alamat Tujuan | TTL | Peruntukan Lingkungan |
 | :--- | :---: | :---: | :---: | :--- |
 | **`@` (Root Domain)** | `A` | `31.59.119.246` | 3600 | Domain Utama Production (`mojiji.web.id`) |
 | **`staging`** | `A` | `31.59.119.246` | 3600 | Lingkungan Staging (`staging.mojiji.web.id`) |
+| **`docs`** | `CNAME` | `aji-banyu.github.io` | 3600 | Portal Dokumentasi Docusaurus (`docs.mojiji.web.id`, GitHub Pages + SSL otomatis) |
 
 > [!NOTE] Strategi Single-Origin Path Routing:
 > Pada perancangan awal sempat dipertimbangkan subdomain terpisah `api.mojiji.web.id`. Namun, untuk mengeliminasi kendala **CORS (*Cross-Origin Resource Sharing*)** serta pembatasan pemblokiran *Third-Party Cookies* pada peramban modern (Safari, Chrome), tim memutuskan strategi **Single-Origin Path-Based Routing**: `/api/*` diteruskan ke API Gateway pada domain yang sama.
