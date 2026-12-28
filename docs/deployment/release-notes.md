@@ -1,5 +1,5 @@
 ---
-title: "Catatan Rilis & Release Candidate (MJ-107, MJ-163, MJ-180, MJ-197)"
+title: "Catatan Rilis & Release Candidate"
 sidebar_position: 12
 tags: [infrastruktur, devops, release, release-candidate, changelog, staging, production]
 ---
@@ -34,7 +34,7 @@ flowchart LR
 
 ---
 
-## 3. Final Release Candidate — `v1.2.0-rc` (Tiket `MJ-197`)
+## 3. Final Release Candidate — `v1.2.0-rc`
 
 | Parameter | Nilai Verifikasi |
 | :--- | :--- |
@@ -43,8 +43,8 @@ flowchart LR
 | **Tagger & Tanggal** | `aji-banyu` — 23 Desember 2026 |
 | **Lingkungan Target** | Staging (`https://staging.mojiji.web.id`, **Mode A: Always-On**) |
 | **Basis Laporan QA** | `MJ-194` (`docs/qa/regression-final.md` — `46/46` fungsional PASS, `0` blocker), `MJ-195` (`docs/qa/verifikasi-ac-final-nfr.md` — `11/11` US & `7/7` NFR LULUS), `MJ-196` (`docs/qa/test-evidence/`) |
-| **Pipeline Staging Deploy** | Run `#188` (`https://github.com/aji-banyu/mojiji-animelist/actions/runs/51260832461` — **4/4 jobs success**) |
-| **Health Monitor Terbaru** | Run `#11` (`https://github.com/aji-banyu/mojiji-animelist/actions/runs/51256855929` — **success**) |
+| **Pipeline Staging Deploy** | Run `#188` (`89e07e6`), `#189` (`270b6b6`), & terbaru `#197` (`bd0e7db` — **4/4 jobs success**) |
+| **Health Monitor Terbaru** | Run `#26` (`28 Desember 2026` — **success**; `https://github.com/aji-banyu/mojiji-animelist/actions/runs/51256855929` pada `#11` juga sukses) |
 | **Tautan Tag GitHub** | `https://github.com/aji-banyu/mojiji-animelist/releases/tag/v1.2.0-rc` |
 
 ### A. Cakupan Stabilisasi & Finalisasi pada `v1.2.0-rc`
@@ -65,7 +65,7 @@ Pengujian langsung terhadap Staging (`https://staging.mojiji.web.id`) dan Produc
 | DB Read Probe (Komentar) | `GET /api/interaction/comments?mediaType=anime&malId=20&limit=1` | `200 OK` | `200 OK` |
 | Service Worker Web Push | `GET /sw.js` | `200 OK` | `200 OK` |
 
-* **Status Memori & Pipeline VPS:** Pengukuran pasca-`v1.1.0` untuk seluruh **13 kontainer** (`6 Staging + 6 Production + Caddy`) tercatat stabil di **`257.41 MiB`** dengan RAM host **`795 MB / 1.967 MB` (`40.42%`)** dan `1.172 MB` *available* (jauh di bawah ambang batas 75% PRD); seluruh langkah rollout `Staging Run #188` dan `Health Monitor #11` berakhir `success`.
+* **Status Memori & Pipeline VPS:** Pengukuran pasca-`v1.1.0` untuk seluruh **13 kontainer** (`6 Staging + 6 Production + Caddy`) tercatat stabil di **`257.41 MiB`** dengan RAM host **`795 MB / 1.967 MB` (`40.42%`)** dan `1.172 MB` *available* (jauh di bawah ambang batas 75% PRD); seluruh langkah rollout `Staging Run #188`/`#197`, `CI #248`, dan `Health Monitor #26` (`28 Desember 2026`) berakhir `success`. Catatan QA `OBS-PROD-01` (`MJ-189` JWT Redis revocation yang sudah lulus di Staging) akan ikut teraktivasi di Production saat merge rilis final **`MJ-214`**.
 
 ### C. Perintah Pembuatan Tag Final RC & Handoff ke QA
 ```bash
@@ -77,7 +77,7 @@ git push origin v1.2.0-rc
 
 ---
 
-## 4. Rilis Production Sprint 2 — `v1.1.0` (Tiket `MJ-180`)
+## 4. Rilis Production Sprint 2 — `v1.1.0`
 
 | Parameter | Nilai Verifikasi |
 | :--- | :--- |
@@ -107,7 +107,7 @@ git push origin v1.2.0-rc
 
 ---
 
-## 5. Release Candidate Sprint 2 — `v1.1.0-rc1` (Tiket `MJ-163`)
+## 5. Release Candidate Sprint 2 — `v1.1.0-rc1`
 
 | Parameter | Nilai Verifikasi |
 | :--- | :--- |
@@ -148,7 +148,7 @@ git push origin v1.1.0-rc1
 
 ---
 
-## 6. Rilis Production MVP (Sprint 1 / UTS) — `v1.0.0-mvp` (Tiket `MJ-106`, `MJ-107`)
+## 6. Rilis Production MVP (Sprint 1 / UTS) — `v1.0.0-mvp`
 
 | Parameter | Nilai Verifikasi |
 | :--- | :--- |
@@ -173,7 +173,7 @@ git push origin v1.1.0-rc1
 
 ---
 
-## 7. Handoff Rilis Production Sprint 2 (`MJ-180` → `MJ-177`, `MJ-178`)
+## 7. Handoff Rilis Production Sprint 2
 
 Seluruh prasyarat dan eksekusi **`MJ-180`** telah selesai dengan terbitnya rilis **`v1.1.0`** (`5b537d6`) di `https://mojiji.web.id`:
 * **Backend (`MJ-171`):** Selesai (`docs/deployment/konfigurasi-produksi.md`, PR `#420`).

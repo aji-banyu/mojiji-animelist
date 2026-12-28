@@ -1,10 +1,10 @@
 ---
-title: "Konfigurasi Domain, Caddy & HTTPS Otomatis (MJ-054, MJ-182)"
+title: "Konfigurasi Domain, Caddy & HTTPS Otomatis"
 sidebar_position: 4
 tags: [infrastruktur, devops, caddy, dns, ssl, domain, https, reverse-proxy, shared-hosting]
 ---
 
-# Konfigurasi Domain, Caddy & HTTPS Otomatis (MJ-054, MJ-182)
+# Konfigurasi Domain, Caddy & HTTPS Otomatis
 
 Dokumen ini mencatat konfigurasi domain publik, integrasi DNS Management, mekanisme *SNI Edge Ingress* pada peladen NAT VPS Xeon Shared, arsitektur *Reverse Proxy* berbasis Caddy, serta otomatisasi sertifikat SSL/TLS menggunakan Let's Encrypt / ZeroSSL untuk proyek **Mojiji AnimeList** sesuai tiket **MJ-054**.
 
@@ -230,7 +230,7 @@ X-Frame-Options: DENY
 
 ---
 
-## 6. Verifikasi Produksi, Persistensi Volume & Prosedur Bila Sertifikat Gagal (`MJ-182` — 20 Desember 2026)
+## 6. Verifikasi Produksi, Persistensi Volume & Prosedur Bila Sertifikat Gagal (20 Desember 2026)
 
 ### A. Hasil Verifikasi Live DNS, Sertifikat TLS & Perangkat (`20 Desember 2026`)
 | Domain | DNS Record `A` | Protokol & Issuer | Masa Berlaku Sertifikat | Sisa Masa Berlaku | Uji Perangkat & Endpoint |

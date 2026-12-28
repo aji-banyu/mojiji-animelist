@@ -1,10 +1,10 @@
 ---
-title: "Laporan Audit Keamanan Konfigurasi & Dependensi (MJ-162)"
+title: "Laporan Audit Keamanan Konfigurasi & Dependensi"
 sidebar_position: 11
 tags: [infrastruktur, devops, security, audit, npm-audit, caddy, ssh, ufw, cors, cookie]
 ---
 
-# Laporan Audit Keamanan Konfigurasi & Dependensi (MJ-162)
+# Laporan Audit Keamanan Konfigurasi & Dependensi
 
 Dokumen ini memuat hasil **Audit Keamanan Konfigurasi Sistem** secara menyeluruh pada repositori Git, pipeline CI/CD, Caddy Reverse Proxy (HTTPS), mekanisme Cookie & CORS, host VPS (`.env`, SSH, UFW, port), serta pemindaian kerentanan paket (`npm audit`) pada seluruh 7 paket Node.js di proyek **Mojiji AnimeList** sesuai tiket **MJ-162** (Minggu 11).
 

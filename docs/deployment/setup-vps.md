@@ -1,10 +1,10 @@
 ---
-title: "Setup, Hardening & Keamanan Peladen VPS (MJ-053)"
+title: "Setup, Hardening & Keamanan Peladen VPS"
 sidebar_position: 3
 tags: [infrastruktur, devops, vps, security, ufw, ssh, swap, docker, shared-hosting]
 ---
 
-# Setup, Hardening & Keamanan Peladen VPS (MJ-053)
+# Setup, Hardening & Keamanan Peladen VPS
 
 Dokumen ini memuat prosedur resmi penyusunan peladen (*server provisioning*), penguatan keamanan (*server hardening*), alokasi memori virtual (*swap*), konfigurasi Docker Engine, serta adaptasi arsitektur jaringan pada peladen **NAT VPS Xeon Shared (Ubuntu 24.04 LTS)** untuk proyek **Mojiji AnimeList** sesuai tiket **MJ-053**.
 

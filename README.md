@@ -53,8 +53,8 @@ Sistem ini memisahkan secara tegas tanggung jawab antarmuka pengguna, gerbang ro
 
 | Lingkungan | Status Operasional | Tautan URL Publik | Tahap Milestone |
 | :--- | :--- | :--- | :--- |
-| **Staging** | **Online (Always-On)** | [staging.mojiji.web.id](https://staging.mojiji.web.id) | Final Release Candidate (`v1.2.0-rc` — MJ-197) |
-| **Production** | **Live (`v1.1.0` — Sprint 2)** | [mojiji.web.id](https://mojiji.web.id) | Rilis Lengkap Sprint 2 (`v1.1.0` — MJ-180) |
+| **Staging** | **Online (Always-On)** | [staging.mojiji.web.id](https://staging.mojiji.web.id) | Final Release Candidate (`v1.2.0-rc`) |
+| **Production** | **Live (`v1.1.0` — Sprint 2)** | [mojiji.web.id](https://mojiji.web.id) | Rilis Lengkap Sprint 2 (`v1.1.0`) |
 | **Dokumentasi** | **Docusaurus-Ready** | Direktori `docs/` | Navigasi Terstruktur (Posisi 1 s.d. 14) & Diagram Mermaid |
 
 ---
@@ -244,26 +244,29 @@ Infrastruktur Mojiji dirancang dengan kepatuhan terhadap prinsip rekayasa sistem
 Seluruh berkas dokumentasi di folder `docs/` telah dipasangi metadata frontmatter seragam dan siap dirender oleh framework Docusaurus:
 
 * **Infrastruktur & Deployment:**
-  * [Peta Environment & Manajemen Rahasia](docs/deployment/environment.md) (Posisi 1 - MJ-035)
-  * [Panduan Docker Dev Lokal & Konvensi Peran Tim](docs/deployment/panduan-docker-tim.md) (Posisi 2 - MJ-051)
-  * [Setup, Hardening & Keamanan Peladen VPS](docs/deployment/setup-vps.md) (Posisi 3 - MJ-053)
-  * [Konfigurasi Domain, Caddy & HTTPS Otomatis](docs/deployment/domain-https.md) (Posisi 4 - MJ-054 & MJ-182)
-  * [Laporan Pengukuran RAM Empiris & Mode Always-On](docs/deployment/ram.md) (Posisi 5 - MJ-089, MJ-127, MJ-144)
-  * [Panduan Deployment CI/CD Zero-Build & SOP Server](docs/deployment/deployment.md) (Posisi 6 - MJ-090)
-  * [Inventaris Batasan Free Hosting & Mitigasi Risiko](docs/deployment/batas-hosting.md) (Posisi 7 - MJ-090 & MJ-164)
-  * [Panduan Skrip Operasional & Auto-Rollback](docs/deployment/operasional-skrip-rollback.md) (Posisi 8 - MJ-091)
-  * [Handoff Konfigurasi Produksi Backend](docs/deployment/konfigurasi-produksi.md) (Posisi 9 - MJ-099)
-  * [Manajemen Secret & Kunci VAPID Web Push](docs/deployment/secrets.md) (Posisi 10 - MJ-071 & MJ-145)
-  * [Laporan Audit Keamanan Konfigurasi & Dependensi](docs/deployment/audit-keamanan.md) (Posisi 11 - MJ-162)
-  * [Catatan Rilis & Release Candidate](docs/deployment/release-notes.md) (Posisi 12 - MJ-107, MJ-163 & MJ-180)
-  * [Pemantauan Berkala & Penanganan Kegagalan Layanan](docs/deployment/monitoring.md) (Posisi 13 - MJ-181)
-  * [Runbook Operasional Peladen](docs/deployment/runbook.md) (Posisi 14 - MJ-183)
+  * [Peta Environment & Manajemen Rahasia](docs/deployment/environment.md)
+  * [Panduan Docker Dev Lokal & Konvensi Peran Tim](docs/deployment/panduan-docker-tim.md)
+  * [Setup, Hardening & Keamanan Peladen VPS](docs/deployment/setup-vps.md)
+  * [Konfigurasi Domain, Caddy & HTTPS Otomatis](docs/deployment/domain-https.md)
+  * [Laporan Pengukuran RAM Empiris & Mode Always-On](docs/deployment/ram.md)
+  * [Panduan Deployment CI/CD Zero-Build & SOP Server](docs/deployment/deployment.md)
+  * [Inventaris Batasan Free Hosting & Mitigasi Risiko](docs/deployment/batas-hosting.md)
+  * [Panduan Skrip Operasional & Auto-Rollback](docs/deployment/operasional-skrip-rollback.md)
+  * [Handoff Konfigurasi Produksi Backend](docs/deployment/konfigurasi-produksi.md)
+  * [Manajemen Secret & Kunci VAPID Web Push](docs/deployment/secrets.md)
+  * [Laporan Audit Keamanan Konfigurasi & Dependensi](docs/deployment/audit-keamanan.md)
+  * [Catatan Rilis & Release Candidate](docs/deployment/release-notes.md)
+  * [Pemantauan Berkala & Penanganan Kegagalan Layanan](docs/deployment/monitoring.md)
+  * [Runbook Operasional Peladen](docs/deployment/runbook.md)
+  * [Arsitektur Topologi Server VPS, Docker Compose & Caddy](docs/deployment/architecture.md)
+  * [Checklist Kesiapan Rilis Final & Success Criteria](docs/deployment/checklist-rilis.md)
 * **API & Arsitektur:**
   * [Kontrak API Final MVP](docs/api/api-contract-mvp.md)
   * [Ringkasan Arsitektur Sistem](docs/architecture/ringkasan-arsitektur.md)
 * **Kualitas & Pengujian (QA):**
   * [Skenario Pengujian MVP & Definition of Done](docs/qa/skenario-mvp.md)
-  * [Laporan Regresi Otomatis MVP](docs/qa/hasil-regression.md)
+  * [Verifikasi Akhir AC & NFR](docs/qa/verifikasi-ac-final-nfr.md)
+  * [Laporan QA Final](docs/qa/laporan-qa-final.md)
 
 ---
 

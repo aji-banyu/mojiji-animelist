@@ -233,7 +233,7 @@ Untuk memudahkan anggota tim melakukan pemeliharaan server tanpa memerlukan akse
 
 ---
 
-## 11. Cara Membaca Laporan Pengujian API (Postman / Newman) di CI (MJ-146)
+## 11. Cara Membaca Laporan Pengujian API (Postman / Newman) di CI
 
 Setiap Pull Request menuju branch `develop` secara otomatis menjalankan paket regression API penuh (`tests/api/mojiji.postman_collection.json` — 23 skenario MVP + Sprint 2) melalui job **`API Regression Test (Postman/Newman)`** pada workflow `.github/workflows/ci.yml`. Jika ada satu pun assertion yang gagal, status CI akan otomatis merah (*Failed*) dan PR tidak boleh di-merge sebelum diperbaiki.
 

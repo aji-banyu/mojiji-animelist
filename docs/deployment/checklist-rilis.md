@@ -1,31 +1,32 @@
 ---
-title: "Checklist Kesiapan Rilis Final & Success Criteria (MJ-200)"
-sidebar_position: 15
-tags: [infrastruktur, devops, release, checklist, success-criteria, final-sprint, mj-200]
+title: "Checklist Kesiapan Rilis Final & Success Criteria"
+sidebar_position: 16
+tags: [infrastruktur, devops, release, checklist, success-criteria, final-sprint]
 ---
 
-# Checklist Kesiapan Rilis Final & Success Criteria (`MJ-200`)
+# Checklist Kesiapan Rilis Final & Success Criteria
 
 Dokumen ini disusun sebagai bahan evaluasi bersama tim pada akhir **Final Sprint (Minggu 13)** berdasarkan **9 Success Criteria PRD (Bagian 20)** serta empat gerbang rilis wajib DevOps: **status tiket Done**, **kelengkapan dokumen**, **kebersihan secret**, dan **kesiapan backup/rollback**.
 
 ---
 
-## 1. Gerbang Kesiapan Rilis Utama (`MJ-200`)
+## 1. Gerbang Kesiapan Rilis Utama
 
 ### A. Status Tiket & Stabilitas Sistem
 - [x] Seluruh 11 User Story (`US-001` s.d. `US-011`, termasuk `US-006` Manual Reminder) diverifikasi **LULUS** oleh QA pada [`verifikasi-ac-final-nfr.md`](../qa/verifikasi-ac-final-nfr.md) (`MJ-195`).
-- [x] Regression penuh Final RC (`MJ-194`) mencatat **0 bug blocker terbuka**; temuan hardening rendah `OBS-PROD-01` (pencabutan token JWT di Redis saat logout) sudah ditutup pada `PR #484` (`MJ-189`).
+- [x] Regression penuh Final RC (`MJ-194`), verifikasi AC/NFR (`MJ-195`), serta smoke test & laporan QA final (`MJ-211`–`MJ-213`, `PR #496`–`#498`) mencatat **0 bug blocker terbuka**; perbaikan hardening rendah `OBS-PROD-01` (pencabutan token JWT di Redis saat logout, `MJ-189` / `PR #484`) sudah lulus di Staging dan akan tersinkron ke Production saat merge `MJ-214`.
 - [x] Rilis lengkap `v1.1.0` (`MJ-180`) sudah live dan sehat pada Production (`https://mojiji.web.id`) maupun Staging (`https://staging.mojiji.web.id`).
-- [x] **Final RC Tag (`MJ-197`):** Tag **`v1.2.0-rc`** ditetapkan pada `develop` (`89e07e6`), Staging Pipeline Run `#188` hijau, dan seluruh `/health` Staging & Production (`200 OK`) terverifikasi.
-- [ ] **Rilis Penutup Minggu 14 (`MJ-214` – `MJ-216`):** Sinkronisasi `develop` → `main` untuk rilis final Production dan verifikasi pasca-rilis.
+- [x] **Final RC Tag (`MJ-197`):** Tag **`v1.2.0-rc`** ditetapkan pada `develop` (`89e07e6`), Staging Pipeline (`#188`, `#189`, `#197`) & Health Monitor (`#26`) hijau, dan seluruh `/health` Staging & Production (`200 OK`) terverifikasi.
+- [ ] **Rilis Penutup Minggu 14 (`MJ-214` – `MJ-216`):** Sinkronisasi `develop` → `main` untuk rilis final Production (sekaligus mengaktifkan `MJ-189` di Production) dan verifikasi pasca-rilis (`MJ-203`, `MJ-206`, `MJ-209`).
 
 ### B. Kelengkapan Dokumentasi
 - [x] **README & Status CI/CD (`MJ-198`):** Badge workflow CI, Staging, Production, Health Monitor, dan tabel 6 alur kerja tersedia di `README.md`.
 - [x] **API & Arsitektur (`MJ-191`, `MJ-208`):** Dokumentasi `docs/api/` dan `docs/architecture/` selaras dengan kode final 6 microservices.
-- [x] **Deployment & Operasional (`MJ-181` – `MJ-183`, `MJ-199`):** `docs/deployment/` memuat peta URL, variabel env tanpa nilai, RAM aktual 13 kontainer, pemantauan 6 jam (`check-health.sh`), TLS/domain, dan runbook.
-- [x] **Quality Assurance (`MJ-194` – `MJ-196`):** Laporan regresi akhir, matriks AC/NFR, dan indeks Test Evidence tersedia lengkap di `docs/qa/`.
-- [x] **PRD Plan vs Actual (`MJ-200`):** Kolom *Actual* dan *Reason* untuk Sprint 1, Sprint 2, dan Final Sprint terisi pada [`docs/prd/README.md`](../prd/README.md).
-- [ ] **Tiket Dokumentasi/Demo Non-Blocker Tim Lain:** Penuntasan dokumentasi ekspor DB & seed demo DBA (`MJ-175`, `MJ-176`) serta aset final & materi presentasi UI/UX (`MJ-165`–`MJ-167`, `MJ-185`, `MJ-201`).
+- [x] **Database & Verifikasi Data (`MJ-174`–`176`, `MJ-192`–`193`, `MJ-210`):** Panduan ekspor data, seed demo, dokumentasi skema final, verifikasi konsistensi Production (`8/8` migrasi, `30` constraint, `11.36 MB`), serta arsip kontribusi DBA selesai (`PR #491`–`#495`).
+- [x] **Deployment & Operasional (`MJ-181` – `MJ-183`, `MJ-199`):** `docs/deployment/` memuat arsitektur topologi (`architecture.md`), peta URL, variabel env tanpa nilai, RAM aktual 13 kontainer, pemantauan 6 jam (`check-health.sh`), TLS/domain, dan runbook lengkap.
+- [x] **Quality Assurance (`MJ-194` – `MJ-196`, `MJ-211` – `MJ-213`):** Laporan regresi akhir, matriks AC/NFR, Test Evidence, smoke post-release, laporan QA final, dan ringkasan kontribusi QA tersedia lengkap di `docs/qa/`.
+- [x] **PRD Plan vs Actual (`MJ-200`):** Kolom *Actual* dan *Reason* untuk Sprint 1, Sprint 2, dan Final Sprint terisi lengkap dan sinkron pada [`docs/prd/README.md`](../prd/README.md) serta [`docs/prd/Mini_PRD_MOJIJI.docx`](../prd/Mini_PRD_MOJIJI.docx).
+- [ ] **Tiket Dokumentasi/Presentasi Non-Blocker UI/UX:** Penyelesaian aset demo final, arsip desain, dan materi presentasi UI/UX (`MJ-165`–`167`, `MJ-184`–`185`, `MJ-201`–`202`) di `docs/ui-ux/`.
 
 ### C. Kebersihan Rahasia (*Zero Secret Leak*)
 - [x] Tidak ada berkas `.env` riil, private key SSH, string koneksi Supabase/Upstash, `JWT_SECRET`, `INTERNAL_KEY`, atau `VAPID_PRIVATE_KEY` yang tersimpan di kode sumber maupun dokumen repositori.
@@ -54,12 +55,12 @@ Dokumen ini disusun sebagai bahan evaluasi bersama tim pada akhir **Final Sprint
 
 ---
 
-## 3. Catatan Pembahasan Tim Jelang Rilis Akhir (`MJ-197` & Minggu 14)
+## 3. Catatan Pembahasan Tim Jelang Rilis Akhir
 
-Hal yang perlu dibahas singkat bersama seluruh anggota tim (Andika, Syafii, Ryan, Nadia, Ichsan):
-1. **DBA (Ryan):** Konfirmasi penyelesaian `MJ-175` (panduan ekspor `pg_dump` & batas free tier di `docs/database/`) dan `MJ-176` (seed data demo versi lengkap) sebelum rilis akhir Minggu 14.
-2. **UI/UX (Ichsan):** Pastikan aset demo/presentasi (`MJ-166`, `MJ-185`, `MJ-201`) terunggah ke `docs/ui-ux/` untuk kelengkapan presentasi dan portal dokumentasi.
-3. **DevOps & QA (Aji & Nadia):** Final RC **`v1.2.0-rc`** (`MJ-197`) sudah diverifikasi pada Staging (`https://staging.mojiji.web.id`); langkah berikutnya di Minggu 14 adalah menuntaskan rilis penutup **`MJ-214`** (`develop` → `main`) setelah seluruh tiket penutup tim lengkap.
+Hal yang perlu dikoordinasikan bersama seluruh anggota tim (Andika, Syafii, Ryan, Nadia, Ichsan):
+1. **DBA (Ryan) & QA (Nadia):** Seluruh tiket dokumentasi & QA Minggu 12–14 (`MJ-175`–`176`, `MJ-192`–`193`, `MJ-210`, serta `MJ-211`–`213`) telah selesai dan ter-*merge* ke `develop`; Ryan tinggal menjalankan cek akhir `MJ-209` setelah `MJ-214`.
+2. **UI/UX (Ichsan):** Pastikan aset demo/presentasi (`MJ-166`, `MJ-185`, `MJ-201`, `MJ-202`) terunggah ke `docs/ui-ux/` untuk kelengkapan presentasi akhir.
+3. **DevOps, Frontend, Backend (Aji, Andika, Syafii):** Final RC **`v1.2.0-rc`** (`MJ-197`) sudah diverifikasi pada Staging (`https://staging.mojiji.web.id`); langkah berikutnya di Minggu 14 adalah mengeksekusi **`MJ-214`** (`develop` → `main` + sinkronisasi image `MJ-189` untuk menutup `OBS-PROD-01` di Production), diikuti cek akhir `MJ-203` (FE), `MJ-206` (BE), `MJ-209` (DBA), dan penutupan `MJ-215`–`216`.
 
 ---
 *Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-200** (Minggu 13).*

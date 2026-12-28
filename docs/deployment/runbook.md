@@ -1,10 +1,10 @@
 ---
-title: "Runbook Operasional Peladen: Deploy Ulang, Rollback, Log & Backup (MJ-183)"
+title: "Runbook Operasional Peladen: Deploy Ulang, Rollback, Log & Backup"
 sidebar_position: 14
 tags: [infrastruktur, devops, runbook, sop, rollback, logs, backup, ram, staging, production]
 ---
 
-# Runbook Operasional Peladen (`MJ-183`)
+# Runbook Operasional Peladen
 
 Runbook ini adalah panduan cepat langkah demi langkah (*step-by-step*) bagi DevOps (Aji) maupun rekan tim cadangan (Syafii) untuk menangani operasi harian dan situasi darurat di peladen VPS **Mojiji AnimeList** (`31.59.119.246`, SSH port `21185`). Seluruh perintah di bawah dapat langsung disalin dan dijalankan sesuai lingkungan target (**Staging** atau **Production**).
 
@@ -241,15 +241,30 @@ docker run --rm -v "$(pwd)/.env:/tmp/.env:ro" -v "$(pwd)/backups:/backups:ro" po
 
 ---
 
-## 8. Uji Keterbacaan & Eksekusi Runbook Bersama Rekan Tim
+## 8. Mitigasi Free Tier: Anti Auto-Pause Supabase & Cek Kuota Upstash Redis
 
-Sesuai Acceptance Criteria tiket **MJ-183** (*"Anggota lain bisa mengikuti runbook"*), lakukan 1x uji coba bersama rekan tim (misalnya **Syafii** sebagai Secondary DevOps) pada salah satu prosedur aman (misalnya Bagian 1 `check-health.sh` atau Bagian 6 `Staging Environment Toggle`):
-
-| Parameter Uji | Catatan Verifikasi |
-| :--- | :--- |
-| **Penguji (*Reviewer*)** | *(Isi nama anggota tim penguji, mis. Syafii)* |
-| **Prosedur yang Diuji** | *(Mis. Bagian 1 Cek Kesehatan & Log / Bagian 6 Staging Toggle)* |
-| **Hasil Uji** | *(Menunggu verifikasi langsung oleh anggota tim saat Code Review PR MJ-183)* |
+1. **Mencegah Hibernasi Supabase (Auto-Pause 7 Hari Inaktif):**
+   * Workflow `.github/workflows/health-monitor.yml` menjalankan *DB read probe* (`GET /api/interaction/comments?mediaType=anime&malId=20&limit=1`) ke Production dan Staging setiap **6 jam** (`0 */6 * * *`).
+   * Menjelang demo atau evaluasi dosen (**H-1 & H-2 jam**), verifikasi kedua proyek (`mojiji-staging` & `mojiji-production`) berstatus **Healthy / Active** di `https://supabase.com/dashboard` lalu jalankan:
+     ```bash
+     ./infra/scripts/check-health.sh all
+     ```
+   * Jika proyek sempat berstatus *Paused*, klik **Restore Project** di dashboard Supabase minimal 15 menit sebelum sesi demo.
+2. **Memantau Kuota Upstash Redis (`500.000` commands/bulan & `250 MB`):**
+   * Periksa metrik *Monthly Commands* dan *Data Size* di `https://console.upstash.com` setiap awal pekan dan H-1 demo (audit aktual `MJ-164`: `420` commands/bulan = `0.08%`).
+   * Jika Upstash mendekati batas atau sementara tidak dapat diakses, `catalog-service`, `api-gateway`, dan `user-service` memiliki *graceful fallback* sehingga layanan tetap beroperasi. Rincian lengkap ambang batas dan mitigasi tercatat pada [`batas-hosting.md`](batas-hosting.md).
 
 ---
-*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-183** (Minggu 12).*
+
+## 9. Verifikasi Review & Keterbacaan Runbook Bersama Rekan Tim
+
+Sesuai Acceptance Criteria tiket **MJ-183** (*"Anggota lain bisa mengikuti runbook"*) dan **MJ-199** (*peer review Backend*):
+
+| Parameter Verifikasi | Catatan Aktual |
+| :--- | :--- |
+| **Review PR Runbook (`MJ-183`)** | **Approved** oleh `andika-as` (Frontend) pada **19 Desember 2026** (`PR #474`) |
+| **Peer Review Deployment Final (`MJ-199`)** | **Approved** oleh `spycy123` (Syafii — Backend / Secondary DevOps) pada **23 Desember 2026** (`PR #488`) |
+| **Status Kesiapan Prosedur** | Seluruh perintah `check-health.sh`, `deploy.sh`, `rollback.sh`, `staging-up/down.sh`, `caddy reload --adapter caddyfile`, dan restore `psql` selaras dengan konfigurasi live VPS |
+
+---
+*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-183** (Minggu 12) dan finalisasi **MJ-199** (Minggu 13).*

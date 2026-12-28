@@ -1,10 +1,10 @@
 ---
-title: "Pengukuran RAM & Kebijakan Alokasi Memori (MJ-089, MJ-127, MJ-144)"
+title: "Pengukuran RAM & Kebijakan Alokasi Memori"
 sidebar_position: 5
 tags: [infrastruktur, devops, memory, ram, vps, staging, always-on, shared-hosting, sprint-2]
 ---
 
-# Laporan Pengukuran RAM & Kebijakan Alokasi Memori (MJ-089, MJ-127, MJ-144)
+# Laporan Pengukuran RAM & Kebijakan Alokasi Memori
 
 Dokumen ini mencatat metodologi, hasil pengukuran empiris *live* di peladen NAT VPS Xeon Shared pada **Sprint 1 (4 Microservices)**, **Sprint 2 (6 Microservices Staging + 4 Production)**, hingga pengukuran penuh pasca-rilis **`v1.1.0` (`MJ-180`, 13 kontainer aktif = `257.41 MiB`, host `40.42%` pada Bagian 3.G)**, perbandingan anggaran teoritis versus data riil, verifikasi kesehatan endpoint Staging, serta keputusan resmi operasional lingkungan Staging (**Mode A: Always-On**) sesuai tiket **MJ-089**, **MJ-127**, dan **MJ-144**.
 
@@ -134,7 +134,7 @@ Berdasarkan snapshot pembanding saat **Staging Environment Toggle** dimatikan (`
 ### F. Klarifikasi Indikator RAM Panel Provider vs Realita Kontainer
 Dashboard hypervisor provider (KVM/Proxmox) terkadang menampilkan persentase penggunaan RAM lebih tinggi karena turut menghitung *page buffer/cache* kernel Linux (**784 MB**). Di dalam sistem operasi Linux (`free -m`), memori cache tersebut langsung dilepaskan otomatis ketika aplikasi membutuhkan ruang tambahan, sehingga kapasitas bebas riil host tetap **1.182 MB (60.09%)**.
 
-### G. Verifikasi Empiris Penuh Pasca-Rilis Production Sprint 2 (`MJ-180` — 20 Desember 2026)
+### G. Verifikasi Empiris Penuh Pasca-Rilis Production Sprint 2 (20 Desember 2026)
 
 Snapshot riil diambil langsung dari log pipeline `production.yml` saat rilis **`v1.1.0`** (`5b537d6` — image `prod-5b537d67891ccd14c4e1f619b6bc56834dd908b2`), ketika **seluruh 13 kontainer** (**6 Production + 6 Staging + Caddy**) berjalan bersamaan:
 
