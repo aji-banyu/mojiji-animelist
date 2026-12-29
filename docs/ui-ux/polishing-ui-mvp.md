@@ -1,3 +1,9 @@
+---
+title: "Checklist Polishing Visual & Responsivitas MVP"
+sidebar_position: 10
+tags: [ui-ux, polishing, responsive, mvp, sprint-1]
+---
+
 # Checklist Polishing Visual & Audit Responsivitas MVP (UTS Readiness) — Mojiji AnimeList
 
 * **Ticket ID:** `MJ-092`
