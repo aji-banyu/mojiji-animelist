@@ -1,14 +1,15 @@
 ---
 title: "Ringkasan Arsitektur Sistem"
+sidebar_label: "Ringkasan Arsitektur"
 sidebar_position: 1
+description: "Gambaran menyeluruh arsitektur 6 microservices Express, Next.js static export, Caddy Reverse Proxy, isolasi jaringan Docker, Redis cache, dan PostgreSQL multi-schema."
 tags: [architecture, backend, microservices, gateway, database, cache, docusaurus]
 ---
 
-# Ringkasan Arsitektur Sistem — Mojiji AnimeList
+# Ringkasan Arsitektur Sistem
 
-* **Pemilik Dokumen:** Backend Engineering (Syafii)
-* **Referensi Awal:** `MJ-007` (diperbarui menyeluruh mengikuti arsitektur final 6 microservices rilis `v1.1.0` — `MJ-191`)
-* **Status:** Terverifikasi terhadap implementasi `develop` & `main` (`v1.1.0` + `MJ-171`, `MJ-172`, `MJ-173`, `MJ-190`)
+* **Pemilik Dokumen:** Tim Backend & Arsitektur Mojiji AnimeList
+* **Status:** Terverifikasi terhadap rilis final Production **`v1.2.0`** (`https://mojiji.web.id`)
 
 ---
 
@@ -20,19 +21,21 @@ Frontend dibangun menggunakan **Next.js Static Export** (`output: "export"`) yan
 
 ```mermaid
 flowchart TB
-    Browser["Browser / PWA + Service Worker (/sw.js)"] -->|HTTPS :443| Caddy["Caddy Reverse Proxy"]
-    Caddy -->|Static Assets /srv| Web["Next.js Static Export (apps/web)"]
-    Caddy -->|/api/*| GW["API Gateway (:4000 / :5000)"]
+    Browser["Browser / PWA + Service Worker (/sw.js)"] -->|HTTPS :443 mojiji.web.id| Caddy["Caddy Reverse Proxy"]
+    Caddy -->|Static Assets /srv/production| Web["Next.js Static Export (apps/web)"]
+    Caddy -->|/api/*| GW["API Gateway (:5000 / :4000)"]
 
-    GW -->|/api/auth, /api/users| UserSvc["User Service (:4001 / :5001)"]
-    GW -->|/api/catalog| CatalogSvc["Catalog Service (:4002 / :5002)"]
-    GW -->|/api/tracker| TrackerSvc["Tracker Service (:4003 / :5003)"]
-    GW -->|/api/comments, /api/interaction| InteractSvc["Interaction Service (:4004 / :5004)"]
-    GW -->|/api/notifications, /api/notification| NotifSvc["Notification Service (:4005 / :5005)"]
+    GW -->|/api/auth, /api/users| UserSvc["User Service (:5001 / :4001)"]
+    GW -->|/api/catalog| CatalogSvc["Catalog Service (:5002 / :4002)"]
+    GW -->|/api/tracker| TrackerSvc["Tracker Service (:5003 / :4003)"]
+    GW -->|/api/comments, /api/interaction| InteractSvc["Interaction Service (:5004 / :4004)"]
+    GW -->|/api/notifications, /api/notification| NotifSvc["Notification Service (:5005 / :4005)"]
 
     TrackerSvc -.->|/internal/catalog/* + x-internal-key| CatalogSvc
     InteractSvc -.->|GET /api/users/public-profiles| UserSvc
-    CatalogSvc --> Redis["Upstash Redis Cache"]
+    GW --> Redis["Upstash Redis (Cache & JWT Blacklist)"]
+    UserSvc --> Redis
+    CatalogSvc --> Redis
     CatalogSvc -->|Max 4 req/s| Tenrai["Tenrai API v1"]
 
     UserSvc -->|Pool max 3| PG["Supabase PostgreSQL (4 Logical Schemas)"]
@@ -46,16 +49,16 @@ flowchart TB
 
 ## 2. Tanggung Jawab Layanan & Alokasi Port
 
-Seluruh port microservice bersifat internal dalam jaringan Docker (`compose_default`) dan tidak dipublikasikan ke internet; hanya port `22`, `80`, dan `443` yang terbuka pada host VPS.
+Seluruh port microservice bersifat internal dalam jaringan Docker (`mojiji_prod_internal` untuk Production dan `compose_default` untuk ingress Caddy/Staging) dan tidak dipublikasikan ke internet; hanya port `22`, `80`, dan `443` yang terbuka pada host VPS.
 
-| Layanan | Direktori | Port Staging / Lokal | Port Production | Penyimpanan / Upstream | Tanggung Jawab Utama |
+| Layanan | Direktori | Port Production | Port Staging / Lokal | Penyimpanan / Upstream | Tanggung Jawab Utama |
 | :--- | :--- | :---: | :---: | :--- | :--- |
-| **API Gateway** | `services/api-gateway` | `4000` | `5000` | Stateless | Entry point `/api/*`, sanitasi header (`sanitizeHeaders`), verifikasi JWT cookie (`mojiji_session`/`mj_session`) atau Bearer, proteksi rute privat & mutasi komentar (`requireAuthForMutations`), dan injeksi `x-user-*` + `x-internal-key`. |
-| **User Service** | `services/user-service` | `4001` | `5001` | PostgreSQL (`user_service`) | Registrasi (`bcryptjs` cost 10), normalisasi email lowercase, login/logout cookie `HttpOnly`, rate limit login (15/15m), profil kustom `PATCH /api/users/me`, unggah media biner `user_media` (`2 MB`, magic bytes), dan `GET /api/users/public-profiles`. |
-| **Catalog Service** | `services/catalog-service` | `4002` | `5002` | Upstash Redis + Tenrai API | Pencarian & detail anime/manga, adapter normalisasi metadata, antrean rate limit Tenrai (`4 req/detik`) + 1x retry error jaringan, cache TTL + stale fallback, serta rute internal `/internal/catalog/*`. |
-| **Tracker Service** | `services/tracker-service` | `4003` | `5003` | PostgreSQL (`tracker_service`) + Catalog Internal | Manajemen watchlist (`GET`/`POST`/`PATCH`/`DELETE`), increment progres `+1`, status canonical lowercase, log historis `tracker_activities` (`GET`/`DELETE /activities`), dan isolasi kepemilikan data per `user_id`. |
-| **Interaction Service** | `services/interaction-service` | `4004` | `5004` | PostgreSQL (`interaction_service`) + User Service | Komentar publik & thread balasan (`parent_id`), SSE stream realtime (`/stream`), riwayat komentar profil (`/me`), pengayaan profil publik, sanitasi XSS + anti-spam 5/menit, dan hapus milik sendiri. |
-| **Notification Service** | `services/notification-service` | `4005` | `5005` | PostgreSQL (`notification_service`) + Web Push | Penyajian `VAPID_PUBLIC_KEY`, UPSERT Web Push subscription, CRUD pengingat (`remindAt >= +1m`), serta background worker polling 60 detik (`LIMIT 50`, auto-cleanup `404`/`410`). |
+| **API Gateway** | `services/api-gateway` | `5000` | `4000` | Stateless + Redis Blacklist | Entry point `/api/*`, sanitasi header (`sanitizeHeaders`), verifikasi JWT cookie (`mj_session`/`mojiji_session`) atau Bearer, cek blacklist token logout Redis, proteksi rute privat & mutasi komentar (`requireAuthForMutations`), dan injeksi `x-user-*` + `x-internal-key`. |
+| **User Service** | `services/user-service` | `5001` | `4001` | PostgreSQL (`user_service`) + Redis | Registrasi (`bcryptjs` cost 10), normalisasi email lowercase, login/logout cookie `HttpOnly` + pencabutan JWT Redis, rate limit login (15/15m), profil kustom `PATCH /api/users/me`, unggah media biner `user_media` (`2 MB`, magic bytes), dan `GET /api/users/public-profiles`. |
+| **Catalog Service** | `services/catalog-service` | `5002` | `4002` | Upstash Redis + Tenrai API | Pencarian & detail anime/manga, adapter normalisasi metadata, antrean rate limit Tenrai (`4 req/detik`) + 1x retry error jaringan, cache TTL + stale fallback, serta rute internal `/internal/catalog/*`. |
+| **Tracker Service** | `services/tracker-service` | `5003` | `4003` | PostgreSQL (`tracker_service`) + Catalog Internal | Manajemen watchlist (`GET`/`POST`/`PATCH`/`DELETE`), increment progres `+1`, status canonical lowercase, log historis `tracker_activities` (`GET`/`DELETE /activities`), dan isolasi kepemilikan data per `user_id`. |
+| **Interaction Service** | `services/interaction-service` | `5004` | `4004` | PostgreSQL (`interaction_service`) + User Service | Komentar publik & thread balasan (`parent_id`), SSE stream realtime (`/stream`), riwayat komentar profil (`/me`), pengayaan profil publik, sanitasi XSS + anti-spam 5/menit, dan hapus milik sendiri. |
+| **Notification Service** | `services/notification-service` | `5005` | `4005` | PostgreSQL (`notification_service`) + Web Push | Penyajian `VAPID_PUBLIC_KEY`, UPSERT Web Push subscription, CRUD pengingat (`remindAt >= +1m`), serta background worker polling 60 detik (`LIMIT 50`, auto-cleanup `404`/`410`). |
 
 ---
 
@@ -85,7 +88,8 @@ Seluruh port microservice bersifat internal dalam jaringan Docker (`compose_defa
 
 ## 5. Rujukan Dokumentasi Terkait
 
-* Kontrak API MVP: [docs/api/api-contract-mvp.md](../api/api-contract-mvp.md)
+* Pengantar & Peta API: [docs/api/README.md](../api/README.md)
+* Kontrak API Inti: [docs/api/api-contract-mvp.md](../api/api-contract-mvp.md)
 * Kontrak API Komentar: [docs/api/interaction.md](../api/interaction.md)
 * Kontrak API Notifikasi & Reminder: [docs/api/notification.md](../api/notification.md)
 * Audit Keamanan Backend: [docs/api/keamanan.md](../api/keamanan.md)

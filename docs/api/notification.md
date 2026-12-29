@@ -1,17 +1,16 @@
 ---
-title: "Dokumentasi API Notification Service & AC Reminder (Sprint 2)"
-sidebar_position: 6
-tags: [backend, api, notification, reminder, web-push, sprint-2, docusaurus]
+title: "Dokumentasi API Notification Service & Web Push"
+sidebar_label: "API Notification & Web Push"
+sidebar_position: 4
+description: "Spesifikasi REST API pengingat manual, VAPID public key, PushSubscription W3C, format payload Service Worker sw.js, dan background worker polling 60 detik."
+tags: [backend, api, notification, reminder, web-push, docusaurus]
 ---
 
-# Dokumentasi API Notification Service & AC Reminder
+# Dokumentasi API Notification Service & Web Push
 
-* **Tiket Terkait:** `MJ-116` (AC US-006), `MJ-124` (Review QA), `MJ-134`–`MJ-137` (Implementasi & Worker), `MJ-155` (Sprint 2), & **`MJ-191` (Finalisasi API)**
-* **Fitur / Lingkup:** `US-006` — Pengingat Manual (*Manual Reminder*) & Web Push Notification
-* **Status Dokumen:** **Final** — 100% dicocokkan dengan kode aktual `services/notification-service` & `services/api-gateway` (20 Desember 2026)
-* **Pemilik Dokumen:** Syafii (Backend)
-* **Reviewer:** Dika (Frontend), Nadia (QA), Ryan (DBA), Aji (DevOps)
-* **Port Layanan:** `services/notification-service` (Port `4005` Lokal/Staging, `5005` Production), diakses publik via API Gateway pada rute kanonikal `/api/notifications/*` (mendukung alias singular `/api/notification/*`)
+* **Fitur / Lingkup:** `US-006` (Pengingat Manual & Web Push Notification)
+* **Status Dokumen:** **Final Production (`v1.2.0`)**, selaras 100% dengan kode aktual `services/notification-service` & `services/api-gateway`
+* **Port Layanan:** `services/notification-service` (Port `5005` Production, `4005` Staging/Lokal), diakses publik via API Gateway pada rute kanonikal `/api/notifications/*` (mendukung alias singular `/api/notification/*`)
 
 ---
 
@@ -28,7 +27,7 @@ tags: [backend, api, notification, reminder, web-push, sprint-2, docusaurus]
 
 ---
 
-## 2. Kriteria Penerimaan (Acceptance Criteria) US-006 — Manual Reminder
+## 2. Kriteria Penerimaan (Acceptance Criteria) US-006: Manual Reminder
 
 > **Formulasi User Story:**  
 > *"Sebagai pengguna, saya ingin mengatur pengingat manual, sehingga saya tidak lupa jadwal menonton anime atau membaca komik manga."*
@@ -40,7 +39,7 @@ tags: [backend, api, notification, reminder, web-push, sprint-2, docusaurus]
   * **When:** Pengguna mengklik tombol *"Aktifkan Notifikasi"*.
   * **Then:** Browser menampilkan dialog perizinan notifikasi (`Notification.requestPermission()`). Jika diizinkan, Frontend mengambil VAPID key dari `GET /api/notifications/public-key`, memperoleh `PushSubscription`, lalu mengirimkannya ke `POST /api/notifications/subscriptions` (`201 Created`).
 
-* **AC-006-02 (Penjadwalan Pengingat Sukses — `Q-124-07`):**  
+* **AC-006-02 (Penjadwalan Pengingat Sukses):**  
   * **Given:** Izin notifikasi browser telah aktif (`Notification.permission === 'granted'`).
   * **When:** Pengguna memilih `remindAt >= NOW() + 1 minute` serta catatan opsional (`message`, boleh kosong/`null`) lalu klik *"Simpan Pengingat"*.
   * **Then:** `POST /api/notifications/reminders` mengembalikan `201 Created` dengan `status: "pending"` dan `sentAt: null`.
@@ -53,10 +52,10 @@ tags: [backend, api, notification, reminder, web-push, sprint-2, docusaurus]
 ### 2.2 Kasus Negatif & Keamanan (Negative & Security Scenarios)
 
 * **AC-006-04 (Izin Notifikasi Ditolak / Diblokir):** Menampilkan pesan peringatan ramah dan menonaktifkan tombol simpan pengingat tanpa crash.
-* **AC-006-05 (Waktu Pengingat Lampau atau `< +1 Menit` — `Q-124-08`):** Ditolak dengan `400 VALIDATION_ERROR` (*"Waktu pengingat harus berada di masa depan (minimal 1 menit dari sekarang)"*).
-* **AC-006-06 (Akses Tanpa Autentikasi — `Q-124-06`):** API Gateway menolak akses tanpa sesi `mojiji_session` (atau Bearer JWT) dengan `401 UNAUTHORIZED`.
-* **AC-006-07 (Pembatalan Pengingat & Isolasi Kepemilikan — `Q-124-09`):** `DELETE /api/notifications/reminders/:id` menegakkan `WHERE id = $1 AND user_id = $2` (`404 NOT_FOUND` bila bukan pemilik; `204 No Content` bila pemilik sah).
-* **AC-006-08 (Peramban Tidak Mendukung Web Push / Service Worker — `Q-124-09`):** UI menampilkan pesan ramah dan menonaktifkan tombol aktivasi notifikasi secara aman.
+* **AC-006-05 (Waktu Pengingat Lampau atau `< +1 Menit`):** Ditolak dengan `400 VALIDATION_ERROR` (*"Waktu pengingat harus berada di masa depan (minimal 1 menit dari sekarang)"*).
+* **AC-006-06 (Akses Tanpa Autentikasi):** API Gateway menolak akses tanpa sesi login (`mj_session` / `mojiji_session` atau Bearer JWT) dengan `401 UNAUTHORIZED`.
+* **AC-006-07 (Pembatalan Pengingat & Isolasi Kepemilikan):** `DELETE /api/notifications/reminders/:id` menegakkan `WHERE id = $1 AND user_id = $2` (`404 NOT_FOUND` bila bukan pemilik; `204 No Content` bila pemilik sah).
+* **AC-006-08 (Peramban Tidak Mendukung Web Push / Service Worker):** UI menampilkan pesan ramah dan menonaktifkan tombol aktivasi notifikasi secara aman.
 
 ---
 
@@ -66,8 +65,8 @@ tags: [backend, api, notification, reminder, web-push, sprint-2, docusaurus]
 sequenceDiagram
     autonumber
     actor User as Pengguna / Browser
-    participant Gateway as API Gateway (:4000)
-    participant NotifSvc as Notification Service (:4005)
+    participant Gateway as API Gateway (:5000 / :4000)
+    participant NotifSvc as Notification Service (:5005 / :4005)
     participant DB as PostgreSQL (notification_service)
     participant PushSvc as Web Push Service (FCM / Mozilla)
 
@@ -75,7 +74,7 @@ sequenceDiagram
     User->>Gateway: GET /api/notifications/public-key
     Gateway->>NotifSvc: Forward GET
     NotifSvc-->>User: HTTP 200 OK (publicKey)
-    User->>Gateway: POST /api/notifications/subscriptions (Cookie mojiji_session)
+    User->>Gateway: POST /api/notifications/subscriptions (Cookie sesi)
     Gateway->>NotifSvc: Forward + x-user-id + x-internal-key
     NotifSvc->>DB: UPSERT notification_service.push_subscriptions
     NotifSvc-->>User: HTTP 201 Created
@@ -110,7 +109,9 @@ Frontend (`apps/web/public/sw.js`) dapat mem-parsing `event.data.json()` dengan 
 }
 ```
 
-> **Catatan `body` default:** Jika `message` bernilai `null` atau kosong, server otomatis mengisi `body` menjadi `"Waktunya menonton <title>!"` (untuk `anime`) atau `"Waktunya membaca <title>!"` (untuk `manga`).
+:::note[Fallback Isi Pesan Default]
+Jika `message` bernilai `null` atau kosong, server otomatis mengisi `body` menjadi `"Waktunya menonton <title>!"` (untuk `anime`) atau `"Waktunya membaca <title>!"` (untuk `manga`).
+:::
 
 ---
 
@@ -232,8 +233,8 @@ Mengambil daftar pengingat milik pengguna yang sedang login, diurutkan berdasark
 #### Contoh Request
 ```http
 GET /api/notifications/reminders?status=pending HTTP/1.1
-Host: staging.mojiji.web.id
-Cookie: mojiji_session=<jwt_token>
+Host: mojiji.web.id
+Cookie: mj_session=<jwt_token>
 ```
 
 #### Respons Berhasil (`200 OK`)

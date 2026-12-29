@@ -1,15 +1,18 @@
 ---
 title: "Manajemen Secret & Kunci VAPID Web Push"
-sidebar_position: 10
+sidebar_label: "Manajemen Secret & VAPID"
+sidebar_position: 5
+description: "Inventaris lengkap GitHub Actions Secrets untuk VPS, Staging, dan Production, prosedur rotasi pasangan kunci VAPID terpisah, serta kontrak handoff tim."
 tags: [infrastruktur, devops, secrets, vapid, web-push, keamanan, staging, production]
 ---
 
 # Manajemen Secret & Kunci VAPID Web Push
 
-Dokumen ini menjadi rujukan resmi inventaris nama variabel rahasia (*secrets*) pada proyek **Mojiji AnimeList**, termasuk tata kelola pasangan kunci kriptografi **VAPID (*Voluntary Application Server Identification*)** untuk fitur *Web Push Notification* (`notification-service` & Frontend Service Worker) sesuai tiket **MJ-071** dan **MJ-145**.
+Dokumen ini menjadi rujukan resmi inventaris nama variabel rahasia (*secrets*) pada proyek **Mojiji AnimeList**, termasuk tata kelola pasangan kunci kriptografi **VAPID (*Voluntary Application Server Identification*)** untuk fitur *Web Push Notification* (`notification-service` & Frontend Service Worker).
 
-> [!CAUTION]
-> **Aturan Mutlak Keamanan:** Dokumen ini dan seluruh berkas di repositori Git **HANYA** mencatat nama variabel dan formatnya. Nilai kunci privat (`*_PRIVATE_KEY`, `*_JWT_SECRET`, `*_DATABASE_URL`, `*_REDIS_URL`, `*_INTERNAL_KEY`, `SSH_PRIVATE_KEY`) **dilarang keras** ditulis atau di-commit ke repositori.
+:::danger[Aturan Mutlak Keamanan]
+Dokumen ini dan seluruh berkas di repositori Git **HANYA** mencatat nama variabel dan formatnya. Nilai kunci privat (`*_PRIVATE_KEY`, `*_JWT_SECRET`, `*_DATABASE_URL`, `*_REDIS_URL`, `*_INTERNAL_KEY`, `SSH_PRIVATE_KEY`) **dilarang keras** ditulis atau di-commit ke repositori.
+:::
 
 ---
 
@@ -19,15 +22,15 @@ Setiap lingkungan (**Staging** dan **Production**) wajib menggunakan pasangan ku
 
 ```mermaid
 flowchart TD
-    GH["GitHub Repository Secrets (Terenkripsi)"] --> FE_STG["Build Frontend Staging: NEXT_PUBLIC_VAPID_PUBLIC_KEY"]
-    GH --> BE_STG["Deploy VPS Staging (.env chmod 600): VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT"]
-    GH --> FE_PRD["Build Frontend Production: NEXT_PUBLIC_VAPID_PUBLIC_KEY"]
+    GH["GitHub Repository Secrets (Terenkripsi)"] --> FE_PRD["Build Frontend Production: NEXT_PUBLIC_VAPID_PUBLIC_KEY"]
     GH --> BE_PRD["Deploy VPS Production (.env chmod 600): VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT"]
+    GH --> FE_STG["Build Frontend Staging: NEXT_PUBLIC_VAPID_PUBLIC_KEY"]
+    GH --> BE_STG["Deploy VPS Staging (.env chmod 600): VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT"]
 
-    BE_STG --> NOTIF_STG["notification-service Staging (:4005)"]
     BE_PRD --> NOTIF_PRD["notification-service Production (:5005)"]
-    FE_STG --> SW_STG["Browser Service Worker (staging.mojiji.web.id)"]
+    BE_STG --> NOTIF_STG["notification-service Staging (:4005)"]
     FE_PRD --> SW_PRD["Browser Service Worker (mojiji.web.id)"]
+    FE_STG --> SW_STG["Browser Service Worker (staging.mojiji.web.id)"]
 ```
 
 ---
@@ -84,8 +87,9 @@ Langkah penerapan:
 2. Pastikan berkas `.env` di VPS memiliki izin ketat **`chmod 600`** (`/home/aji/mojiji-staging/.env` dan `/home/aji/mojiji-production/.env`). Pipeline `staging.yml` dan `production.yml` menerapkan `chmod 600 .env` secara otomatis pada setiap proses deploy.
 3. Setelah mengubah kunci di GitHub Secrets, jalankan ulang workflow deploy terkait agar Frontend (build-time `NEXT_PUBLIC_VAPID_PUBLIC_KEY`) dan `notification-service` menerima pasangan kunci yang seragam.
 
-> [!NOTE]
-> Jika kunci VAPID dirotasi, pengguna yang sudah berlangganan notifikasi sebelumnya perlu melakukan *re-subscribe* di browser karena endpoint push terikat pada `applicationServerKey` (VAPID Public Key) lama.
+:::note[Dampak Rotasi Kunci VAPID]
+Jika kunci VAPID dirotasi, pengguna yang sudah berlangganan notifikasi sebelumnya perlu melakukan *re-subscribe* di browser karena endpoint push terikat pada `applicationServerKey` (VAPID Public Key) lama.
+:::
 
 ---
 
@@ -93,9 +97,9 @@ Langkah penerapan:
 
 ### A. Untuk Tim Backend (`notification-service`)
 * Variabel environment yang diinjeksi ke kontainer `notification-service` melalui `docker-compose.server.yml` dan `docker-compose.prod.yml`:
-  * `VAPID_PUBLIC_KEY` — diekspos melalui endpoint `GET /api/notifications/public-key` dan dipakai oleh pustaka `web-push`.
-  * `VAPID_PRIVATE_KEY` — dipakai secara internal oleh `pushService.js` untuk menandatangani payload Web Push; dilarang dicetak ke log atau respons API.
-  * `VAPID_SUBJECT` — identitas pengirim sesuai RFC 8292 (`mailto:admin@mojiji.web.id`).
+  * `VAPID_PUBLIC_KEY`: diekspos melalui endpoint `GET /api/notifications/public-key` dan dipakai oleh pustaka `web-push`.
+  * `VAPID_PRIVATE_KEY`: dipakai secara internal oleh `pushService.js` untuk menandatangani payload Web Push; dilarang dicetak ke log atau respons API.
+  * `VAPID_SUBJECT`: identitas pengirim sesuai RFC 8292 (`mailto:admin@mojiji.web.id`).
 * Selama variabel VAPID kosong di lingkungan lokal (`.env`), `notification-service` tetap berjalan normal tanpa *crash* (*graceful fallback*).
 
 ### B. Untuk Tim Frontend (`apps/web`)
@@ -114,4 +118,4 @@ Langkah penerapan:
 - [x] Endpoint `GET /api/notifications/public-key` pada Staging & Production mengembalikan `publicKey` (`200 OK`) tanpa membocorkan kunci privat.
 
 ---
-*Dokumen ini dikelola oleh Aji (DevOps Engineer) untuk pemenuhan Acceptance Criteria tiket **MJ-071**, **MJ-145**, dan finalisasi **MJ-199**.*
+*Dikelola oleh Tim DevOps Mojiji AnimeList.*

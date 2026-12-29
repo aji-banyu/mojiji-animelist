@@ -1,12 +1,14 @@
 ---
 title: "Laporan Audit Keamanan Konfigurasi & Dependensi"
-sidebar_position: 11
+sidebar_label: "Audit Keamanan"
+sidebar_position: 17
+description: "Hasil audit keamanan repositori Git, cookie HttpOnly/Secure, CORS, hardening Caddy HTTPS, host VPS (SSH/UFW), dan perbaikan npm audit seluruh paket."
 tags: [infrastruktur, devops, security, audit, npm-audit, caddy, ssh, ufw, cors, cookie]
 ---
 
 # Laporan Audit Keamanan Konfigurasi & Dependensi
 
-Dokumen ini memuat hasil **Audit Keamanan Konfigurasi Sistem** secara menyeluruh pada repositori Git, pipeline CI/CD, Caddy Reverse Proxy (HTTPS), mekanisme Cookie & CORS, host VPS (`.env`, SSH, UFW, port), serta pemindaian kerentanan paket (`npm audit`) pada seluruh 7 paket Node.js di proyek **Mojiji AnimeList** sesuai tiket **MJ-162** (Minggu 11).
+Dokumen ini memuat hasil **Audit Keamanan Konfigurasi Sistem** secara menyeluruh pada repositori Git, pipeline CI/CD, Caddy Reverse Proxy (HTTPS), mekanisme Cookie & CORS, host VPS (`.env`, SSH, UFW, port), serta pemindaian kerentanan paket (`npm audit`) pada seluruh 7 paket Node.js di proyek **Mojiji AnimeList**.
 
 ---
 
@@ -16,7 +18,7 @@ Audit dilaksanakan pada **9 Desember 2026** terhadap cabang `develop` dan pelade
 
 ```mermaid
 flowchart TD
-    A["Audit Keamanan Menyeluruh (MJ-162)"] --> B["1. Repositori & Riwayat Git"]
+    A["Audit Keamanan Menyeluruh"] --> B["1. Repositori & Riwayat Git"]
     A --> C["2. Aplikasi: Cookie, CORS & Anti-Spoofing"]
     A --> D["3. HTTPS & Header Keamanan Caddy"]
     A --> E["4. Host VPS: .env, SSH & Firewall UFW"]
@@ -74,10 +76,10 @@ flowchart TD
 ## 4. Audit HTTPS & Hardening Caddy Reverse Proxy
 
 ### Hasil Verifikasi Live (`curl -sI`)
-Kedua domain (`https://staging.mojiji.web.id` dan `https://mojiji.web.id`) aktif melayani HTTPS dengan sertifikat TLS valid serta dukungan HTTP/3 (`Alt-Svc: h3=":443"`).
+Kedua domain (`https://mojiji.web.id` dan `https://staging.mojiji.web.id`) aktif melayani HTTPS dengan sertifikat TLS valid serta dukungan HTTP/3 (`Alt-Svc: h3=":443"`).
 
 ### Temuan & Perbaikan pada `infra/caddy/Caddyfile`
-Ditemukan 3 peluang peningkatan keamanan header respons yang telah langsung diperbaiki pada PR `MJ-162`:
+Ditemukan 3 peluang peningkatan keamanan header respons yang telah langsung diterapkan:
 1. **Menghapus Fingerprint Server (`-Server`):** Menghilangkan header `Server: Caddy` agar jenis web server tidak mudah diidentifikasi oleh pemindai otomatis.
 2. **Menambahkan `Permissions-Policy`:** Membatasi akses API perangkat keras sensitif (`camera=(), microphone=(), geolocation=()`) tanpa memblokir izin notifikasi browser untuk fitur Web Push (`US-006`).
 3. **Menyeragamkan HSTS di Staging:** Menambahkan `Strict-Transport-Security "max-age=31536000; includeSubDomains"` pada blok `staging.mojiji.web.id` agar sejajar dengan konfigurasi `mojiji.web.id`.
@@ -88,8 +90,8 @@ Ditemukan 3 peluang peningkatan keamanan header respons yang telah langsung dipe
 
 ### Hasil Pemeriksaan Langsung pada Host VPS (`mojiji #1966`)
 1. **Izin Berkas `.env` (`ls -la`):**
-   * `/home/aji/mojiji-staging/.env` → `-rw-------` (**`chmod 600` — Lulus**)
-   * `/home/aji/mojiji-production/.env` → `-rw-------` (**`chmod 600` — Lulus**)
+   * `/home/aji/mojiji-staging/.env` → `-rw-------` (**`chmod 600`, Lulus**)
+   * `/home/aji/mojiji-production/.env` → `-rw-------` (**`chmod 600`, Lulus**)
 2. **Port Terbuka (`ss -tulpn | grep LISTEN`):**
    * Hanya `0.0.0.0:22` (SSH internal penerima NAT `21185`), `0.0.0.0:80`, dan `0.0.0.0:443` yang terbuka ke jaringan luar. Tidak ada port internal microservice (`4000–4005`, `5000–5005`) atau database yang terekspos.
 3. **Hardening Host VPS & Verifikasi Terakhir (9 Desember 2026):**
@@ -115,7 +117,7 @@ Pemindaian dijalankan di seluruh 7 paket monorepo sebelum dan sesudah perbaikan 
 | `services/tracker-service` | 2 vuln (1 High: `body-parser`; 1 Moderate: `qs`) | `npm audit fix` | **0 vuln** | 8/8 unit test PASS |
 | `services/interaction-service` | 0 vuln | Tidak diperlukan | **0 vuln** | 18/18 unit test PASS |
 | `services/notification-service` | 0 vuln | Tidak diperlukan | **0 vuln** | 13/13 unit test PASS |
-| `apps/web` | 17 vuln (**2 Critical**: `next`, `cross-spawn`; 7 High; 8 Moderate) | `npm audit fix` + patch `next@15.5.29` | **2 vuln (0 Critical, 1 High, 1 Moderate — build-time only)** | `eslint` PASS & `next build` (13/13 static pages) PASS |
+| `apps/web` | 17 vuln (**2 Critical**: `next`, `cross-spawn`; 7 High; 8 Moderate) | `npm audit fix` + patch `next@15.5.29` | **2 vuln (0 Critical, 1 High, 1 Moderate, build-time only)** | `eslint` PASS & `next build` (13/13 static pages) PASS |
 
 ### Analisis Risiko Sisa pada `apps/web` (*Accepted Build-Time Risk*)
 Dua kerentanan tersisa pada `apps/web` berasal dari dependensi bersarang `postcss <=8.5.22` di dalam `next@15.5.29`:
@@ -123,5 +125,9 @@ Dua kerentanan tersisa pada `apps/web` berasal dari dependensi bersarang `postcs
 * **Alasan Tidak Memaksa `--force`:** Pembaruan paksa (`npm audit fix --force`) akan menaikkan Next.js ke versi mayor `16.5.1` (*breaking change*) yang berisiko mengganggu stabilitas antarmuka menjelang *Release Candidate* Sprint 2.
 * **Tindak Lanjut:** Dicatat sebagai item peningkatan dependensi pasca-rilis (*major upgrade* Next.js 16 bersama tim Frontend).
 
+:::info[Penguatan Keamanan Lanjutan pada Rilis Final (v1.2.0)]
+Pasca audit awal, sistem diperkuat kembali dengan pencabutan token JWT di Upstash Redis saat logout (aktif di Production pada rilis `v1.2.0` / `PR #506`) serta audit akhir pemindaian rahasia atas seluruh 409 berkas Git (`0` secret leak, tercatat pada [`audit-akhir-repo-board.md`](audit-akhir-repo-board.md)).
+:::
+
 ---
-*Dokumen ini disusun oleh Aji (DevOps Engineer) sebagai bukti pemenuhan Acceptance Criteria tiket **MJ-162** (Minggu 11).*
+*Dikelola oleh Tim DevOps Mojiji AnimeList.*

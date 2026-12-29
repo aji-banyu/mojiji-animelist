@@ -1,12 +1,14 @@
 ---
 title: "Setup, Hardening & Keamanan Peladen VPS"
-sidebar_position: 3
+sidebar_label: "Setup & Hardening VPS"
+sidebar_position: 6
+description: "Prosedur server provisioning Ubuntu 24.04 NAT VPS, hardening SSH port 21185, firewall UFW, alokasi Swap 2 GB, dan rotasi log Docker."
 tags: [infrastruktur, devops, vps, security, ufw, ssh, swap, docker, shared-hosting]
 ---
 
 # Setup, Hardening & Keamanan Peladen VPS
 
-Dokumen ini memuat prosedur resmi penyusunan peladen (*server provisioning*), penguatan keamanan (*server hardening*), alokasi memori virtual (*swap*), konfigurasi Docker Engine, serta adaptasi arsitektur jaringan pada peladen **NAT VPS Xeon Shared (Ubuntu 24.04 LTS)** untuk proyek **Mojiji AnimeList** sesuai tiket **MJ-053**.
+Dokumen ini memuat prosedur resmi penyusunan peladen (*server provisioning*), penguatan keamanan (*server hardening*), alokasi memori virtual (*swap*), konfigurasi Docker Engine, serta adaptasi arsitektur jaringan pada peladen **NAT VPS Xeon Shared (Ubuntu 24.04 LTS)** untuk proyek **Mojiji AnimeList**.
 
 ---
 
@@ -52,7 +54,7 @@ flowchart TD
         SERVICES["6+6 Microservices Express.js & Dbmate\n(Tanpa Port Binding Publik)"]
     end
 
-    User -->|Akses Domain: staging.mojiji.web.id / mojiji.web.id| SNI_ROUTER
+    User -->|Akses Domain: mojiji.web.id / staging.mojiji.web.id| SNI_ROUTER
     SNI_ROUTER -->|Teruskan Traffic Domain| FW_HTTP & FW_HTTPS --> CADDY
     
     DevOps -->|ssh -p 21185 aji@31.59.119.246| NAT_FORWARD
@@ -110,8 +112,10 @@ sudo chown -R aji:aji /home/aji/.ssh
 ```
 
 ### B. Penguncian Akses SSH Daemon (*SSH Hardening*)
-> [!WARNING] Uji Koneksi Sebelum Reload SSH
-> Sebelum memuat ulang SSH daemon, selalu validasi konfigurasi dengan `sudo sshd -t` dan uji koneksi di jendela terminal terpisah (`ssh mojiji` atau `ssh -p 21185 aji@31.59.119.246`) tanpa menutup sesi aktif.
+
+:::warning[Uji Koneksi Sebelum Reload SSH]
+Sebelum memuat ulang SSH daemon, selalu validasi konfigurasi dengan `sudo sshd -t` dan uji koneksi di jendela terminal terpisah (`ssh mojiji` atau `ssh -p 21185 aji@31.59.119.246`) tanpa menutup sesi aktif.
+:::
 
 Konfigurasi pada berkas `/etc/ssh/sshd_config.d/00-0-mojiji-hardening.conf` (penamaan awalan `00-0-` memastikan aturan ini dibaca mendahului konfigurasi bawaan provider `00-vpsmurah.conf` sesuai prinsip *first-match-wins* OpenSSH):
 ```ini
@@ -211,13 +215,16 @@ Terapkan konfigurasi:
 sudo systemctl restart docker
 ```
 
-> [!CAUTION] Pemeliharaan Disk Rutin yang Aman (Tanpa Menghapus Volume)
-> Untuk menghapus image lama dan build cache yang tidak terpakai tanpa membahayakan volume sertifikat SSL (`caddy_data`), jalankan perintah berikut secara berkala:
-> ```bash
-> docker image prune -af
-> docker builder prune -af
-> ```
-> **Dilarang keras** menambahkan flag `--volumes` karena dapat menghapus volume `caddy_data` apabila kontainer Caddy sedang tidak berjalan.
+:::danger[Pemeliharaan Disk Rutin yang Aman (Tanpa Menghapus Volume)]
+Untuk menghapus image lama dan build cache yang tidak terpakai tanpa membahayakan volume sertifikat SSL (`caddy_data`), jalankan perintah berikut secara berkala:
+
+```bash
+docker image prune -af
+docker builder prune -af
+```
+
+**Dilarang keras** menambahkan flag `--volumes` karena dapat menghapus volume `caddy_data` apabila kontainer Caddy sedang tidak berjalan.
+:::
 
 ---
 
@@ -237,4 +244,4 @@ ssh -p 21185 aji@31.59.119.246
 ```
 
 ---
-*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-053** (Minggu 4), pembaruan hardening **MJ-162** (Minggu 11), dan sinkronisasi **MJ-199** (Minggu 13).*
+*Dikelola oleh Tim DevOps Mojiji AnimeList.*

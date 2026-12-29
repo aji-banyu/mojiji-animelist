@@ -1,17 +1,16 @@
 ---
-title: "Dokumentasi API Interaction Service — Komentar (Sprint 2)"
-sidebar_position: 5
-tags: [backend, api, interaction, comments, sprint-2, docusaurus]
+title: "Dokumentasi API Interaction Service (Komentar & SSE)"
+sidebar_label: "API Interaction (Komentar)"
+sidebar_position: 3
+description: "Spesifikasi REST API dan SSE realtime stream untuk komentar judul anime/manga, balasan thread, riwayat komentar pengguna, anti-spam, dan sanitasi XSS."
+tags: [backend, api, interaction, comments, sse, docusaurus]
 ---
 
-# Dokumentasi API Interaction Service — Komentar
+# Dokumentasi API Interaction Service (Komentar & SSE)
 
-* **Tiket Terkait:** `MJ-116` (Kontrak Awal), `MJ-118` (Implementasi), `MJ-124` (Review QA), `MJ-155` (Sprint 2), `MJ-172` (Gate Gateway), & **`MJ-191` (Finalisasi API)**
-* **Fitur / Lingkup:** `US-005` — Komentar, Balasan Thread, Stream Realtime (SSE), & Riwayat Komentar Profil
-* **Status Dokumen:** **Final** — 100% dicocokkan dengan kode aktual `services/interaction-service` & `services/api-gateway` (20 Desember 2026)
-* **Pemilik Dokumen:** Syafii (Backend)
-* **Reviewer:** Dika (Frontend), Nadia (QA), Ryan (DBA), Aji (DevOps)
-* **Port Layanan:** `services/interaction-service` (Port `4004` Lokal/Staging, `5004` Production), diakses publik via API Gateway pada rute kanonikal `/api/comments/*` (mendukung alias kompatibilitas `/api/interaction/*`)
+* **Fitur / Lingkup:** `US-005` (Komentar, Balasan Thread, Stream Realtime SSE, & Riwayat Komentar Profil)
+* **Status Dokumen:** **Final Production (`v1.2.0`)**, selaras 100% dengan kode aktual `services/interaction-service` & `services/api-gateway`
+* **Port Layanan:** `services/interaction-service` (Port `5004` Production, `4004` Staging/Lokal), diakses publik via API Gateway pada rute kanonikal `/api/comments/*` (mendukung alias kompatibilitas `/api/interaction/*`)
 
 ---
 
@@ -68,10 +67,10 @@ sequenceDiagram
     InteractSvc-->>User: HTTP 204 No Content (+ event SSE comment_deleted)
 ```
 
-> [!NOTE]
-> **Prinsip Hak Akses:**
-> - **Membaca Komentar (`GET`):** Bersifat **Publik** — dapat diakses tanpa sesi login.
-> - **Menulis (`POST`) & Menghapus (`DELETE`):** Wajib sesi login aktif melalui cookie HttpOnly `mojiji_session` (atau header `Authorization: Bearer <token>` untuk Postman/API Client). API Gateway menyuntikkan `x-user-id`, `x-user-name`, dan `x-internal-key` setelah memverifikasi JWT.
+:::note[Prinsip Hak Akses Komentar]
+* **Membaca Komentar (`GET`):** Bersifat **Publik**, dapat diakses tanpa sesi login.
+* **Menulis (`POST`) & Menghapus (`DELETE`):** Wajib sesi login aktif melalui cookie `HttpOnly` (`mj_session` di Production / `mojiji_session` di Staging, atau header `Authorization: Bearer <token>` untuk Postman/API Client). API Gateway menyuntikkan `x-user-id`, `x-user-name`, dan `x-internal-key` setelah memverifikasi JWT.
+:::
 
 ---
 
@@ -104,7 +103,7 @@ Mengambil daftar komentar publik untuk suatu judul anime atau manga, diurutkan d
 #### Contoh Request
 ```http
 GET /api/comments/anime/20?page=1&limit=20 HTTP/1.1
-Host: staging.mojiji.web.id
+Host: mojiji.web.id
 ```
 
 #### Respons Berhasil (`200 OK`)
@@ -177,9 +176,9 @@ Menambahkan komentar baru pada judul anime atau manga.
 
 * **Metode HTTP:** `POST`
 * **Rute Kanonikal & Alias:**
-  * Kanonikal: `POST /api/comments/:mediaType/:malId` — body: `{ "content": "..." }`
-  * Alias kompatibilitas Frontend/QA: `POST /api/interaction/comments` — body: `{ "mediaType": "anime", "malId": 20, "content": "..." }` (juga menerima alias field `type` dan `mal_id`)
-* **Autentikasi:** Wajib Login (Cookie `mojiji_session` / Bearer JWT) + verifikasi `x-internal-key` dari API Gateway
+  * Kanonikal: `POST /api/comments/:mediaType/:malId` dengan body `{ "content": "..." }`
+  * Alias kompatibilitas Frontend/QA: `POST /api/interaction/comments` dengan body `{ "mediaType": "anime", "malId": 20, "content": "..." }` (juga menerima alias field `type` dan `mal_id`)
+* **Autentikasi:** Wajib Login (Cookie `mj_session` / Bearer JWT) + verifikasi `x-internal-key` dari API Gateway
 * **Rate Limiting:** Maksimal **5 komentar per menit per pengguna** (*in-memory sliding window*)
 
 #### Aturan Validasi Input
@@ -194,9 +193,9 @@ Menambahkan komentar baru pada judul anime atau manga.
 #### Contoh Request (Kanonikal)
 ```http
 POST /api/comments/anime/20 HTTP/1.1
-Host: staging.mojiji.web.id
+Host: mojiji.web.id
 Content-Type: application/json
-Cookie: mojiji_session=<jwt_token>
+Cookie: mj_session=<jwt_token>
 
 {
   "content": "Arc Chunin Exam adalah salah satu arc turnamen terbaik sepanjang masa."
@@ -342,7 +341,7 @@ Menghapus komentar milik pengguna sendiri (*Strict Ownership Deletion*).
 
 ---
 
-### 4.4 `GET /api/comments/me` *(Riwayat Komentar Pengguna — Halaman Profil)*
+### 4.4 `GET /api/comments/me` *(Riwayat Komentar Pengguna, Halaman Profil)*
 Mengambil daftar seluruh komentar dan balasan milik pengguna yang sedang login, diurutkan dari terbaru (`created_at DESC`).
 
 * **Metode HTTP:** `GET` (alias: `GET /api/interaction/comments/me`)

@@ -1,17 +1,17 @@
 ---
-title: "Laporan Uji Alur Reminder Ujung ke Ujung (MJ-154)"
-sidebar_position: 7
-tags: [backend, api, notification, reminder, web-push, e2e, testing, sprint-2, docusaurus]
+title: "Laporan Uji Alur Reminder Ujung ke Ujung (E2E)"
+sidebar_label: "Uji E2E Reminder & Push"
+sidebar_position: 10
+description: "Hasil pengujian ujung ke ujung fitur pengingat manual dan Web Push Notification: verifikasi integrasi Frontend-Backend, live worker 60 detik, dan cryptographic E2E suite."
+tags: [backend, api, notification, reminder, web-push, e2e, testing, docusaurus]
 ---
 
-# Laporan Uji Alur Reminder Ujung ke Ujung (MJ-154)
+# Laporan Uji Alur Reminder Ujung ke Ujung (E2E)
 
-* **Tiket:** `MJ-154` — Uji Alur Reminder Ujung ke Ujung (Minggu 11)
-* **PIC / Role:** Syafii (Backend)
-* **Tanggal Pengujian:** 9 Desember 2026
-* **Prasyarat Terpenuhi:** `MJ-137` (Backend Worker — Done), `MJ-132`/`MJ-133`/`MJ-150` (Frontend `/reminder/`, `sw.js`, & integrasi API — Done di `develop` `b6c919e`)
+* **Pemilik:** Tim Backend Engineering
+* **Tanggal Pengujian:** 9 Desember 2026 (live di Production `https://mojiji.web.id` pada `v1.1.0` & `v1.2.0`)
 * **Target Lingkungan:**
-  1. **Live Staging:** `https://staging.mojiji.web.id` (Caddy HTTPS + API Gateway + User Service + Notification Service + Supabase PostgreSQL + Background Worker 60 detik)
+  1. **Lingkungan Live Pra-Produksi:** `https://staging.mojiji.web.id` (Caddy HTTPS + API Gateway + User Service + Notification Service + Supabase PostgreSQL + Background Worker 60 detik)
   2. **Automated Cryptographic Web Push E2E Suite:** `services/notification-service/tests/reminder-e2e.test.js` (VAPID ES256 riil + enkripsi `aes128gcm` `web-push@4.0.0` + mock Push Service `201`/`410`/`404`)
 
 ---
@@ -20,7 +20,7 @@ tags: [backend, api, notification, reminder, web-push, e2e, testing, sprint-2, d
 
 Hasil audit silang berkas Frontend (`apps/web/public/sw.js`, `apps/web/lib/pushNotification.js`, `apps/web/lib/api.js`, `apps/web/components/reminder/ReminderWorkspace.jsx`) terhadap Backend (`services/api-gateway`, `services/notification-service`):
 
-| Komponen Integrasi | Implementasi Frontend (`MJ-132`/`MJ-133`/`MJ-150`) | Implementasi Backend (`MJ-134`–`MJ-137`) | Status |
+| Komponen Integrasi | Implementasi Frontend | Implementasi Backend | Status |
 | :--- | :--- | :--- | :---: |
 | **VAPID Public Key** | `GET /api/notifications/public-key` → konversi Base64URL ke `Uint8Array` | Mengembalikan `VAPID_PUBLIC_KEY` (65 byte uncompressed P-256, `0x04...`) | **COCOK** |
 | **Registrasi Subscription** | `POST /api/notifications/subscriptions` (`{ endpoint, keys: { p256dh, auth } }`) | Validasi Zod W3C + `ON CONFLICT (endpoint) DO UPDATE` (`201 Created`) | **COCOK** |
@@ -57,9 +57,9 @@ Untuk memverifikasi pengiriman Web Push riil dengan enkripsi `aes128gcm`, penand
 > notification-service@1.0.0 test
 > node tests/notification.test.js && node tests/reminder-e2e.test.js
 
-[SUCCESS] Semua 13 pengujian unit & integrasi Notification Service (MJ-137) berhasil 100%!
+[SUCCESS] Semua 13 pengujian unit & integrasi Notification Service berhasil 100%!
 
-[E2E TEST] Memulai uji alur Reminder ujung ke ujung (MJ-154)...
+[E2E TEST] Memulai uji alur Reminder ujung ke ujung...
   [PASS] 1. GET /api/notifications/public-key -> VAPID P-256 valid (65 byte)
   [PASS] 2. POST /api/notifications/subscriptions -> 2 perangkat User A terdaftar
   [PASS] 3. POST /api/notifications/reminders -> User A & User B terjadwal (pending)
@@ -68,7 +68,7 @@ Untuk memverifikasi pengiriman Web Push riil dengan enkripsi `aes128gcm`, penand
   [PASS] 6. Transisi status terverifikasi: User A -> 'sent' (+sentAt), User B (tanpa izin/sub) -> 'failed'
   [PASS] 7. Endpoint 404 Not Found terhapus otomatis & reminder berstatus 'failed'
 
-[SUCCESS] Semua 7 skenario E2E Reminder & Web Push (MJ-154) berhasil 100%!
+[SUCCESS] Semua 7 skenario E2E Reminder & Web Push berhasil 100%!
 ```
 
 ---
@@ -76,7 +76,4 @@ Untuk memverifikasi pengiriman Web Push riil dengan enkripsi `aes128gcm`, penand
 ## 4. Temuan Bug & Keputusan
 
 * **Bug Backend Ditemukan:** **0 bug blocker** (seluruh alur API Gateway, validasi, database Supabase, enkripsi Web Push VAPID, auto-cleanup `404`/`410`, dan background worker 60 detik berjalan sesuai spesifikasi).
-* **Catatan Handoff ke QA (`MJ-158`):**
-  * Seluruh jalur backend & aset HTTPS Staging (`/reminder/`, `/sw.js`, `/api/notifications/public-key`, worker 60 detik) telah terverifikasi aktif.
-  * Pengujian visual interaktif pop-up notifikasi browser + klik notifikasi ke halaman detail (`/detail/?type=...&id=...`) di Chrome/Edge dapat langsung dilanjutkan oleh QA pada tiket **`MJ-158`**.
-* **Keputusan `MJ-154`:** **LULUS — Alur Reminder berjalan di Staging dan siap diteruskan ke QA (`MJ-158`).**
+* **Hasil Integrasi:** Seluruh jalur backend, aset HTTPS (`/reminder/`, `/sw.js`, `/api/notifications/public-key`), dan worker 60 detik lulus verifikasi E2E dan telah berjalan di Production `https://mojiji.web.id` pada rilis `v1.2.0`.
