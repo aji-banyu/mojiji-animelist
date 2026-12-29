@@ -7,66 +7,212 @@ tags: [ui-ux, presentation, demo, uas, mojiji]
 # Materi Presentasi Akhir (UAS) & Skrip Alur Demo — Mojiji AnimeList
 
 * **Tiket yang Ditutup:** `MJ-185` ([#500](https://github.com/aji-banyu/mojiji-animelist/issues/500)), `MJ-201` ([#501](https://github.com/aji-banyu/mojiji-animelist/issues/501))
-* **Role / PIC:** UI/UX Designer (`@massan19` / Ichsan) & Seluruh Tim MOJIJI
-* **Target Aplikasi:** MOJIJI v1.2.0 ([`https://mojiji.web.id`](https://mojiji.web.id))
+* **Mata Kuliah / Dosen Pengampu:** Pemrograman Web Framework (Semester 5, STMIK Bina Patria) — **Joni Rodito, S.Kom**
+* **Role / PIC Materi:** UI/UX Designer (`@massan19` / Ichsan) & Seluruh Tim MOJIJI
+* **Target Aplikasi:** MOJIJI `v1.2.0` ([`https://mojiji.web.id`](https://mojiji.web.id))
+* **Versi Slide Interaktif (HTML):** [slide-presentasi-akhir.html](./slide-presentasi-akhir.html) *(buka di browser, tekan `←` / `→` untuk pindah slide, `F` untuk fullscreen, atau `Ctrl+P` untuk ekspor PDF)*
 
 ---
 
-## 1. Outline Slide-by-Slide Presentasi Akhir (10 Slide)
+## 1. Pembagian Peran Pembicara Presentasi (Total Durasi ± 15 Menit)
 
-| Slide | Judul Slide | Poin Utama & Konten | Aset Visual Pendukung (`./assets/`) |
-|:---:|---|---|---|
-| **1** | **Sampul & Identitas Tim** | Nama proyek **MOJIJI AnimeList**, tagline *"Platform Pencatatan & Pelacakan Anime dan Manga Terpadu"*, URL publik `https://mojiji.web.id`, daftar anggota & peran (DevOps, Backend, Frontend, DBA, UI/UX, QA). | Logo Mojiji + `02-beranda-dark-mode.png` |
-| **2** | **Latar Belakang & Masalah Pengguna** | Penggemar anime/manga sering mencatat progres di banyak tempat terpisah; kebutuhan aplikasi ringan, cepat (1–2 klik update episode/chapter), responsif di HP & desktop, tanpa fitur streaming ilegal. | — |
-| **3** | **Solusi & Cakupan Produk (MVP + Sprint 2)** | Ringkasan fitur: Autentikasi aman, Katalog & Pencarian Terpadu (Tenrai + Redis), Watchlist Tracker (`+1` Optimistic UI), Halaman Detail lengkap, Profil Pengguna, Mode Terang/Gelap, Komentar Komunitas, dan desain Pengingat (*Reminder*). | `04-jelajah-dan-filter.png` |
-| **4** | **Proses Desain UI/UX (Wireframe → Hi-Fi → Design System)** | Alur kerja di Figma (`Wireframe 603:167` → `Alur Utama 592:167` → `Dok UI UX 577:2`): token warna Dark & Light Mode, skala tipografi (`Bricolage Grotesque`, `Plus Jakarta Sans`, `JetBrains Mono`), grid 12 kolom (`1216 px`) & mobile (`360 px`). | `01-style-guide-dan-tokens.png` |
-| **5** | **Dual Theme & Aksesibilitas (Dark vs Light Mode + WCAG)** | Demonstrasi peralihan instan Dark Mode (`#16171B`) ↔ Light Mode (`#F5F6FA`), hasil audit kontras WCAG 2.1 AA (> 7:1 untuk teks sekunder & > 14:1 untuk teks utama), serta standar touch target `44×44 px`. | `02-beranda-dark-mode.png`, `03-beranda-light-mode.png` |
-| **6** | **Arsitektur Sistem & Infrastruktur Zero-Cost** | Diagram API Gateway + 5–6 Microservices (`user`, `catalog`, `tracker`, `interaction`, `notification`), Next.js Static Export + Caddy HTTPS otomatis, Supabase PostgreSQL, Upstash Redis, dan CI/CD GitHub Actions di VPS 2 GB RAM. | Diagram arsitektur (dari `README.md`) |
-| **7** | **Desain Fitur Sprint 2: Komentar, Profil & Reminder** | Penjelasan rancangan UI halaman Profil (`716:705`), seksi Komentar Detail, dan fitur Pengingat (`MJ-110` / `652:1034`: form tanggal/jam, daftar pengingat, dialog pre-permission, penanganan izin diblokir). | `05-detail-dan-komentar.png`, `07-fitur-reminder-dan-izin.png` |
-| **8** | **Responsivitas Multi-Perangkat (Desktop 1280px & Mobile 360px)** | Perbandingan layout desktop dan mobile (bottom navigation bar, kartu 2 kolom, modal slide-up mobile) serta konsistensi empty state ramah berbahasa Indonesia. | `08-tampilan-mobile-360px.png`, `06-tracker-dan-modal-kelola.png` |
-| **9** | **Quality Assurance, Usability Testing & Kesiapan Rilis** | Ringkasan hasil uji API/Postman, regresi Staging & Production, audit kontras/aksesibilitas UI/UX, serta perbaikan hasil review RC & URL publik. | Cuplikan ringkasan `audit-dan-usability-report.md` |
-| **10** | **Live Demo & Penutup** | Transisi menuju demo langsung aplikasi di `https://mojiji.web.id`, kesimpulan kontribusi tiap anggota, dan sesi tanya jawab. | — |
+| Sesi | Slide | Pembicara Utama | Durasi | Fokus Penyampaian |
+|---|---|---|---:|---|
+| **Pembuka & Masalah** | Slide 1–2 | **Ichsan** (UI/UX) / **Aji** (DevOps) | 2 menit | Latar belakang, ruang lingkup produk, pengenalan tim |
+| **Solusi & Desain UI/UX** | Slide 3–5 | **Ichsan** (UI/UX) | 3 menit | Design System, Dark/Light Mode, kontras WCAG, user flow |
+| **Arsitektur & Backend/DB** | Slide 6 | **Aji** (DevOps), **Syafii** (BE), **Ryan** (DBA) | 2,5 menit | 6 microservices, static export, Supabase, Redis, VPS 2 GB RAM |
+| **Implementasi & Fitur Sprint 2** | Slide 7–8 | **Andika** (Frontend) & **Ichsan** (UI/UX) | 2,5 menit | Komentar, Profil, Reminder Web Push, responsivitas mobile 360px |
+| **QA & Hasil Akhir** | Slide 9 | **Nadia** (QA) | 1,5 menit | 11/11 User Story & 7/7 NFR lulus, smoke test Production `v1.2.0` |
+| **Live Demo & Penutup** | Slide 10 | **Andika / Ichsan** (Operator Demo) + Tim | 5 menit | Demo end-to-end langsung di `https://mojiji.web.id` & tanya jawab |
 
 ---
 
-## 2. Skrip Alur Demo Langsung Aplikasi (Durasi ± 5–7 Menit)
+## 2. Konten Lengkap Slide-by-Slide (10 Slide Siap Presentasi)
 
-> **Persiapan sebelum demo:**
-> 1. Buka tab browser ke [`https://mojiji.web.id`](https://mojiji.web.id) (siapkan akun uji yang sudah terdaftar atau akun baru untuk demo registrasi).
-> 2. Siapkan viewport Desktop (`1280×800`) dan panel DevTools Emulation Mobile (`360×800`) pada tab cadangan.
-> 3. Pastikan koneksi stabil dan uji pencarian kata kunci populer (*misal: `Naruto` / `Shingeki no Kyojin`*) sebelum tampil agar cache Redis hangat (*Cache HIT*).
+### Slide 1 — Sampul & Identitas Proyek
+* **Judul Slide:** **MOJIJI AnimeList (`v1.2.0`)**
+* **Subjudul:** *Platform Pencatatan dan Pelacakan Anime & Manga Terpadu Berbasis Microservices*
+* **Info di Layar:**
+  * Mata Kuliah: Pemrograman Web Framework — Semester 5, STMIK Bina Patria
+  * Dosen Pengampu: Joni Rodito, S.Kom
+  * URL Aplikasi Live: `https://mojiji.web.id` (Production) | `https://staging.mojiji.web.id` (Staging)
+  * **Tim Pengembang:**
+    * **Aji** — DevOps Engineer & Release Manager
+    * **Syafii** — Backend Developer
+    * **Ryan** — Database Administrator (DBA)
+    * **Andika** — Frontend Developer
+    * **Ichsan** — UI/UX Designer
+    * **Nadia** — Quality Assurance (QA)
+* **Visual:** Logo Mojiji + `./assets/02-beranda-dark-mode.png`
+* **Speaker Notes:** *"Selamat pagi/siang Pak Joni dan rekan-rekan. Kami dari tim MOJIJI akan mempresentasikan hasil akhir pengembangan MOJIJI AnimeList v1.2.0, aplikasi web pelacak progres anime dan manga yang kini sudah live di mojiji.web.id."*
 
-### Adegan 1 — Autentikasi & Pengalaman Pertama (± 1 menit)
-1. **Aksi:** Tampilkan halaman `/login/` (dan tunjukkan sekilas `/register/`).
-2. **Narasi UI/UX:** *"Di halaman autentikasi, pengguna disambut desain kartu terpusat dengan latar kolase poster anime. Validasi input berjalan langsung dengan pesan error yang ramah dan aksesibel."*
-3. **Aksi:** Login menggunakan akun demo → masuk otomatis ke `/home/`.
+![Slide 1 - Beranda Dark Mode](./assets/02-beranda-dark-mode.png)
 
-### Adegan 2 — Beranda & Pengalihan Tema Gelap/Terang (± 1 menit)
-1. **Aksi:** Tunjukkan Hero Banner slider pada `/home/` serta seksi daftar (`Sedang Tayang`, `Top Rated`, `Paling Populer`).
-2. **Aksi:** Klik tombol ikon **Matahari/Bulan** di pojok kanan atas Navbar untuk berpindah dari **Dark Mode** ke **Light Mode** lalu kembali lagi.
-3. **Narasi UI/UX:** *"Perubahan tema berjalan instan tanpa reload halaman karena memakai CSS semantic tokens dan state Zustand yang tersimpan di localStorage. Seluruh kombinasi teks utama dan sekunder telah diaudit terhadap standar kontras WCAG 2.1 AA."*
+---
 
-### Adegan 3 — Jelajah Katalog, Filter & Halaman Detail (± 1,5 menit)
-1. **Aksi:** Masuk ke menu **Jelajah** (`/explore/`) atau gunakan kolom pencarian Navbar (shortcut `/`). Ketik kata kunci (misal `Frieren` atau `Berserk`) dan coba filter tipe (`Semua` / `Anime` / `Manga`) serta genre.
-2. **Aksi:** Klik salah satu kartu untuk membuka `/detail/?type=anime&id=...`.
-3. **Narasi UI/UX:** *"Halaman detail menggunakan rute statis berbasis query parameter agar ringan di-hosting sebagai static export. Di sini pengguna melihat skor, sinopsis, genre, karakter, staf, hingga seksi diskusi komentar komunitas."*
-4. *(Jika fitur Komentar aktif di environment demo)*: Gulir ke seksi komentar, ketik komentar singkat, lalu kirim dan tunjukkan pembaruan langsung.
+### Slide 2 — Latar Belakang & Rumusan Masalah
+* **Judul Slide:** **Mengapa MOJIJI Dibangun?**
+* **Poin di Layar:**
+  1. **Pencatatan Tersebar:** Penggemar anime dan manga sering mencatat episode dan chapter di banyak tempat berbeda (catatan ponsel, spreadsheet, atau situs terpisah).
+  2. **Alur Terlalu Panjang:** Sebagian platform pelacak terasa lambat atau penuh fitur sosial yang mengganggu fokus pencatatan harian.
+  3. **Kepatuhan Cakupan & Legalitas:** Diperlukan platform katalog & pelacakan yang ringan, responsif di HP/komputer, serta legal (tanpa streaming video atau pembaca manga bajakan).
+  4. **Batasan Infrastruktur:** Sistem harus berjalan stabil pada **1 VPS 2 GB RAM** dengan infrastruktur cloud *zero-cost*.
+* **Speaker Notes:** *"Masalah utama pengguna adalah mereka butuh satu tempat yang cepat untuk mencari judul anime maupun manga dan menaikkan progres dalam 1–2 klik saja, nyaman di HP maupun laptop, namun tetap ringan di server 2 GB RAM."*
+
+---
+
+### Slide 3 — Solusi & Cakupan Produk (`US-001` s.d. `US-011`)
+* **Judul Slide:** **Solusi: MOJIJI AnimeList (`11/11` User Story Terpenuhi)**
+* **Poin di Layar:**
+  * **Sprint 1 — Core MVP (`7 Must Have`):**
+    * Autentikasi aman (`Register`, `Login`, `Logout` via cookie `HttpOnly`).
+    * Jelajah & Pencarian Katalog terpadu Anime & Manga (`Tenrai API + Upstash Redis`).
+    * Halaman Detail lengkap & Dashboard Tracker (`5 Status`, tombol cepat `+1` *Optimistic UI*).
+  * **Sprint 2 & Final (`4 Fitur Lanjutan`):**
+    * **Halaman Profil** (`US-010`): Ringkasan statistik anime/manga & koleksi status.
+    * **Mode Terang & Gelap** (`US-011`): Peralihan tema instan tersimpan di `localStorage`.
+    * **Diskusi Komentar** (`US-005`): Ulasan komunitas di halaman detail.
+    * **Pengingat Manual / Reminder** (`US-006`): Penjadwalan notifikasi Web Push.
+* **Visual:** `./assets/04-jelajah-dan-filter.png`
+* **Speaker Notes:** *"Seluruh 11 User Story dari Mini PRD—mulai dari 7 fitur inti MVP hingga 4 fitur lanjutan di Sprint 2—berhasil dirilis penuh ke Production pada versi v1.2.0."*
+
+![Slide 3 - Jelajah dan Filter Katalog](./assets/04-jelajah-dan-filter.png)
+
+---
+
+### Slide 4 — Proses Desain UI/UX & Design System
+* **Judul Slide:** **Design System & Alur Perancangan di Figma**
+* **Poin di Layar:**
+  * **Tahapan Desain:** Wireframe (`603:167`) → Hi-Fi Alur Utama (`592:167`) → Desain Sprint 2 (`652:1034`) → Dokumentasi Token (`Dok UI UX Mojiji` `577:2`).
+  * **Tipografi:**
+    * Display & Heading: `Bricolage Grotesque` (SemiBold / Bold / ExtraBold)
+    * Body & UI: `Plus Jakarta Sans` (Regular / Medium / SemiBold)
+    * Angka Progres: `JetBrains Mono` (Bold)
+  * **Struktur Spasi & Grid:** Skala kelipatan `4 px`, radius dasar `10 px`, grid desktop `1216 px` (12 kolom, gutter `16 px`), serta layout mobile `360 px` dengan target sentuh minimal `44×44 px`.
+* **Visual:** `./assets/01-style-guide-dan-tokens.png`
+* **Speaker Notes:** *"Dari sisi UI/UX, seluruh tampilan dibangun dari Design System terstruktur di Figma yang langsung dipetakan ke CSS variables dan komponen Shadcn UI sehingga konsisten antara desain dan kode."*
+
+![Slide 4 - Style Guide dan Design Tokens](./assets/01-style-guide-dan-tokens.png)
+
+---
+
+### Slide 5 — Dual Theme (Dark & Light Mode) + Audit Kontras WCAG 2.1
+* **Judul Slide:** **Tema Gelap & Terang serta Kepatuhan Kontras**
+* **Poin di Layar:**
+  * **Peralihan Tema Instan:** State `themeStore` (Zustand) mengganti kelas `.dark` / `.light` di `<html>` tanpa reload halaman.
+  * **Hasil Audit Kontras WCAG 2.1 AA (`apps/web/app/globals.css`):**
+    * Dark Mode (`#16171B` / `#1E1F24`): Teks utama `15.46 : 1`, teks sekunder `7.77 : 1`, 4 status pill soft `8.14–8.97 : 1`.
+    * Light Mode (`#F5F6FA` / `#FFFFFF`): Teks utama `16.51 : 1`, teks sekunder `7.25 : 1`, 4 status pill soft `6.46–8.68 : 1`.
+  * **Perbaikan & Catatan Publik (`MJ-111`, `MJ-130`, `MJ-167`):** Penyesuaian token muted Light Mode (`#646A7E`), perbaikan kontras scrim Hero Light Mode, dan pelebaran hitbox tombol hapus input/password.
+* **Visual:** `./assets/02-beranda-dark-mode.png` & `./assets/03-beranda-light-mode.png`
+* **Speaker Notes:** *"Pengguna bebas memilih tema gelap atau terang. Kami mengaudit kontras warna di kedua tema—teks utama mencapai di atas 14:1 dan teks sekunder di atas 7:1—serta mencatat temuan minor di URL publik untuk penyempurnaan."*
+
+![Slide 5 - Beranda Light Mode](./assets/03-beranda-light-mode.png)
+
+---
+
+### Slide 6 — Arsitektur Sistem & Infrastruktur Zero-Cost
+* **Judul Slide:** **Arsitektur Microservices Efisien di VPS 2 GB RAM**
+* **Poin di Layar:**
+  * **Edge & Frontend:** Caddy v2 (HTTPS Let's Encrypt otomatis) menyajikan Next.js 15 Static Export (`output: "export"`) + routing `/api/*` ke API Gateway.
+  * **6 Microservices Node.js 20 / Express v5:** `api-gateway`, `user-service`, `catalog-service`, `tracker-service`, `interaction-service`, `notification-service`.
+  * **Data & Cache:** Supabase PostgreSQL (`8/8` migrasi Dbmate, isolasi multi-schema) + Upstash Redis (cache HIT `< 300 ms`, tercatat `257 ms` di Production).
+  * **Efisiensi Memori & CI/CD:** Zero-build di VPS (build image di GitHub Actions → GHCR); 13 kontainer Staging + Production berjalan bersamaan hanya menggunakan **`257.41 MiB`** (RAM host `40.42%`).
+* **Speaker Notes:** *"Untuk menjaga efisiensi VPS 2 GB RAM, frontend dikompilasi menjadi static export, sementara 6 microservice backend berjalan dengan batas memori ringan dan Redis caching agar pencarian tetap di bawah 300 ms."*
+
+---
+
+### Slide 7 — Fitur Lanjutan Sprint 2: Komentar, Profil & Reminder
+* **Judul Slide:** **Fitur Sprint 2: Interaksi Komunitas, Profil & Pengingat**
+* **Poin di Layar:**
+  * **Diskusi Komentar (`US-005`):** Daftar ulasan, form komentar di halaman Detail (`/detail/`), ajakan login untuk tamu, dan empty state ramah.
+  * **Halaman Profil (`US-010`):** Menampilkan ringkasan total anime/manga, episode/chapter, bar proporsi 5 status, dan item *Sedang Ditonton & Dibaca*.
+  * **Pengingat Jadwal / Reminder (`US-006` — `MJ-110`):**
+    * Form jadwal dengan pintasan cepat (`+15 mnt`, `+1 jam`, `Malam ini 20:00`, `Besok 19:00`), catatan opsional `0/250`, dan Web Push Service Worker.
+    * Penanganan 3 state izin browser: belum diaktifkan, aktif, dan diblokir beserta petunjuk pemulihan.
+* **Visual:** `./assets/05-detail-dan-komentar.png` & `./assets/07-fitur-reminder-dan-izin.png`
+* **Speaker Notes:** *"Pada Sprint 2 kami melengkapi pengalaman pengguna dengan seksi komentar, halaman profil statistik pribadi, serta fitur pengingat jadwal berbasis Web Push lengkap dengan alur izin notifikasi yang aman."*
+
+![Slide 7a - Detail dan Komentar](./assets/05-detail-dan-komentar.png)
+![Slide 7b - Pengingat Jadwal](./assets/07-fitur-reminder-dan-izin.png)
+
+---
+
+### Slide 8 — Pengalaman Tracker & Responsivitas Mobile
+* **Judul Slide:** **Pelacakan Cepat (`+1`) & Responsivitas Desktop–Mobile**
+* **Poin di Layar:**
+  * **Dashboard Tracker & Modal Kelola:** Filter per tipe & 5 status, tombol `+1` berbasis *Optimistic UI* (rollback otomatis bila gagal), dan modal kelola progres (`+1`, `+5`, `+10`, `Selesai`).
+  * **Adaptasi Mobile (`360 px`–`432 px`):** Navigasi berubah menjadi *Bottom Tab Bar* (`Beranda`, `Jelajah`, `Tracker`, `Profil`), grid kartu 2–3 kolom rapat rapi, dan seluruh aksi utama dapat dijangkau satu tangan.
+  * **Konsistensi Empty State:** Pesan informatif seragam di Pencarian, Tracker, Komentar, dan Antrean Pengingat.
+* **Visual:** `./assets/06-tracker-dan-modal-kelola.png` & `./assets/08-tampilan-mobile-360px.png`
+* **Speaker Notes:** *"Pembaruan progres di Tracker dirancang sesingkat satu klik. Di layar ponsel, navigasi otomatis berpindah ke bottom tab bar agar tetap nyaman digunakan dengan satu tangan."*
+
+![Slide 8a - Tracker dan Modal Kelola](./assets/06-tracker-dan-modal-kelola.png)
+![Slide 8b - Tampilan Mobile](./assets/08-tampilan-mobile-360px.png)
+
+---
+
+### Slide 9 — Quality Assurance & Kesiapan Produksi (`v1.2.0`)
+* **Judul Slide:** **Verifikasi Kualitas, Keamanan & Kesiapan Rilis**
+* **Poin di Layar:**
+  * **Kepatuhan Fungsional & NFR:** **`11/11` User Story** dan **`7/7` NFR** terverifikasi lulus QA dengan **`0` bug blocker**.
+  * **Smoke Test & Regression:** `23` skenario regression otomatis di CI (`ci.yml`) + `10/10` endpoint smoke test Production `v1.2.0` lulus (`200 OK`, cached search `257 ms`).
+  * **Keamanan Produksi:** Password hash `bcrypt`, cookie sesi `HttpOnly + Secure + SameSite=Lax`, pencabutan JWT via Redis saat logout (`MJ-189`), isolasi jaringan internal Docker, dan backup `pg_dump` otomatis.
+  * **Dokumentasi Terstandarisasi:** Seluruh dokumentasi teknis (`api`, `architecture`, `database`, `deployment`, `prd`, `qa`, `ui-ux`) siap dirender di portal Docusaurus.
+* **Speaker Notes:** *"Sebelum rilis final v1.2.0, tim QA memverifikasi 11 User Story dan 7 aspek NFR tanpa bug blocker, dilengkapi pengujian otomatis di CI serta pengamanan sesi dan backup database."*
+
+---
+
+### Slide 10 — Live Demo & Penutup
+* **Judul Slide:** **Live Demo Aplikasi (`https://mojiji.web.id`)**
+* **Poin di Layar:**
+  * **Alur Demo:** Login → Beranda & Toggle Tema → Jelajah & Filter → Detail & Komentar → Tracker `+1` & Modal Kelola → Profil & Pengingat → Tampilan Mobile.
+  * **Tautan Penting:**
+    * Web Live: `https://mojiji.web.id`
+    * Repositori: `github.com/aji-banyu/mojiji-animelist`
+    * Arsip Desain: `docs/ui-ux/` & Kanvas Figma `MOJIJI`
+  * **Terima Kasih & Sesi Tanya Jawab**
+* **Speaker Notes:** *"Sekarang kami masuk ke sesi demo langsung di mojiji.web.id untuk memperlihatkan seluruh alur utama dari awal hingga fitur Sprint 2."*
+
+---
+
+## 3. Skrip Alur Demo Langsung Aplikasi (Durasi ± 5 Menit)
+
+> **Persiapan H-1 & Sebelum Tampil:**
+> 1. Buka tab browser ke [`https://mojiji.web.id`](https://mojiji.web.id) (siapkan akun uji aktif dan beberapa item tracker).
+> 2. Siapkan viewport Desktop (`1280×800` / `1920×1080`) dan tab cadangan dengan DevTools Mobile (`360×800`).
+> 3. Uji pencarian kata kunci populer (*misal: `Naruto` / `Shingeki no Kyojin`*) sebelum tampil agar cache Redis hangat (*Cache HIT*).
+
+### Adegan 1 — Autentikasi & Pengalaman Pertama (± 45 detik)
+1. **Aksi:** Tampilkan halaman `/login/` (dan sekilas tab `/register/`).
+2. **Narasi:** *"Halaman masuk menggunakan tata letak split-screen dengan poster kolase di kiri dan validasi input instan di kanan."*
+3. **Aksi:** Login → masuk ke `/home/`.
+
+### Adegan 2 — Beranda & Pengalihan Tema Gelap/Terang (± 45 detik)
+1. **Aksi:** Tunjukkan Hero slider, `Lanjut Tracker`, serta seksi daftar (`Sedang Tayang`, `Top Rated`, `Paling Populer`).
+2. **Aksi:** Klik ikon **Matahari/Bulan** di Navbar untuk berpindah **Dark Mode ↔ Light Mode**.
+3. **Narasi:** *"Tema berpindah instan tanpa reload memakai CSS tokens dan tersimpan di localStorage."*
+
+### Adegan 3 — Jelajah Katalog, Filter & Halaman Detail + Komentar (± 1 menit)
+1. **Aksi:** Buka **Jelajah** (`/explore/`), coba ketik judul atau aktifkan filter Tipe/Genre, lalu klik salah satu judul ke `/detail/?type=anime&id=...`.
+2. **Aksi:** Tunjukkan poster, badge skor, sinopsis, info detail, lalu gulir ke seksi **Komentar** — kirim 1 komentar demo.
+3. **Narasi:** *"Halaman detail memakai query parameter statis agar kompatibel dengan Next.js static export, sekaligus terhubung ke Interaction Service untuk komentar."*
 
 ### Adegan 4 — Dashboard Tracker & Tombol Cepat `+1` (± 1 menit)
-1. **Aksi:** Dari halaman Detail, klik **"Tambah ke Tracker"** dengan status `Watching`. Buka menu **Tracker** (`/tracker/`).
-2. **Aksi:** Klik tombol **`+1`** pada kartu tracker beberapa kali, lalu buka modal **Kelola** untuk mengubah status/progres.
-3. **Narasi UI/UX:** *"Pembaruan progres dirancang selesai dalam satu klik berkat pola Optimistic UI—angka langsung naik di layar sebelum respons server selesai, dan otomatis rollback jika koneksi terputus."*
+1. **Aksi:** Dari Detail klik **`+ Tambah ke Tracker`**, lalu buka **Tracker** (`/tracker/`).
+2. **Aksi:** Tekan **`+1`** beberapa kali, lalu klik **`Kelola`** untuk menunjukkan update status & preset `+5`/`+10`.
+3. **Narasi:** *"Pembaruan progres menggunakan Optimistic UI: angka langsung bertambah di layar dan rollback otomatis jika server gagal merespons."*
 
-### Adegan 5 — Halaman Profil, Rancangan Reminder & Tampilan Mobile 360 px (± 1,5 menit)
-1. **Aksi:** Buka menu Avatar → **Profil Saya** (`/profile/`), lalu perkecil jendela atau pindah ke tab DevTools **Mobile `360 px`**.
-2. **Narasi UI/UX:** *"Pada layar mobile 360 px, navigasi berpindah menjadi bottom tab bar yang mudah dijangkau satu tangan dengan target sentuh minimal 44×44 px. Untuk fitur Pengingat (Reminder), kami juga telah merancang alur perizinan notifikasi 4 langkah termasuk dialog pre-permission dan penanganan ramah saat izin browser diblokir."*
-3. **Penutup:** Tunjukkan global footer kredit atribusi (*"Sumber data katalog: Tenrai API & MyAnimeList"*), ucapkan terima kasih, dan buka sesi tanya jawab.
+### Adegan 5 — Profil, Pengingat Jadwal & Mobile `360 px` (± 1,5 menit)
+1. **Aksi:** Buka **Profil** (`/profile/`) → tunjukkan statistik & koleksi status → buka **Pengingat Jadwal** (`/reminders/`) untuk menunjukkan banner izin Web Push, form + pintasan waktu, dan antrean pengingat.
+2. **Aksi:** Aktifkan DevTools Mobile (`360 px`) untuk menunjukkan *Bottom Tab Bar* dan tata letak responsif.
+3. **Penutup:** Kembali ke tim dan buka sesi tanya jawab.
 
 ---
 
-## 3. Checklist Latihan Demo Bersama Tim (`MJ-201`)
+## 4. Checklist Latihan Demo Bersama Tim (`MJ-201`)
 
-- [ ] Pembagian peran bicara saat presentasi & operator demo live disepakati (UI/UX, Frontend, Backend, DBA, DevOps, QA).
-- [ ] Seluruh 8 screenshot di [`docs/ui-ux/assets/`](./assets/) telah dicek dan tampil jernih di slide presentasi.
+- [ ] Pembagian peran pembicara (Slide 1–10) & operator demo live disepakati seluruh anggota tim.
+- [ ] Seluruh 8 screenshot di [`docs/ui-ux/assets/`](./assets/) dan dek [slide-presentasi-akhir.html](./slide-presentasi-akhir.html) sudah diuji tampilannya.
 - [ ] Akun uji, data tracker contoh, dan kata kunci pencarian demo telah diuji pada [`https://mojiji.web.id`](https://mojiji.web.id) H-1 sebelum presentasi.
-- [ ] Rekaman video cadangan (*backup screen recording*) disiapkan apabila jaringan internet lokasi presentasi mengalami gangguan.
+- [ ] Rekaman video cadangan (*backup screen recording*) disiapkan apabila koneksi internet lokasi presentasi mengalami gangguan.

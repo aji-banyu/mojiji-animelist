@@ -163,23 +163,27 @@ Fitur pengingat (US-006) dirancang lengkap pada Section 5 Figma (`node-id=652:10
 
 ![Fitur Reminder dan Alur Izin Notifikasi](./assets/07-fitur-reminder-dan-izin.png)
 
-### 5.1 Komponen Halaman Pengingat (`Minggu 9 · Pengingat`, `652:167`)
+### 5.1 Komponen Halaman Pengingat (Figma `652:167` & Implementasi Web `Pengingat Jadwal`)
+
+![Fitur Reminder dan Alur Izin Notifikasi](./assets/07-fitur-reminder-dan-izin.png)
+
 1. **Header Halaman:**
-   * Judul: **Pengingat**
-   * Subjudul: *"Atur waktu sendiri. Notifikasi akan muncul di browser pada waktu yang kamu pilih."*
+   * **Figma (`652:167`):** Judul **Pengingat**, subjudul *"Atur waktu sendiri. Notifikasi akan muncul di browser pada waktu yang kamu pilih."*
+   * **Web Live:** Judul **Pengingat Jadwal**, subjudul *"Atur jadwal notifikasi pribadi untuk anime dan manga di koleksimu agar episode dan chapter terbaru tidak terlewat."* dilengkapi tombol cepat **`Aktifkan Web Push`** dan tautan kembali `← Kembali ke Tracker`.
 2. **Banner Status Izin Notifikasi (3 State):**
-   * **State 1 — Belum Mengaktifkan (`652:294`):** Banner netral bertuliskan *"Aktifkan notifikasi agar pengingat bisa muncul — MOJIJI hanya mengirim notifikasi untuk pengingat yang kamu buat."* disertai tombol CTA **`Aktifkan notifikasi`**.
+   * **State 1 — Belum Mengaktifkan (`652:294` & Web Live):** Banner netral bertuliskan *"Aktifkan notifikasi peramban untuk perangkat ini — Izin notifikasi diperlukan agar pengingat muncul tepat waktu meskipun tab Mojiji sedang ditutup"* (Figma: *"Aktifkan notifikasi agar pengingat bisa muncul"*) disertai tombol CTA **`Aktifkan Notifikasi`**.
    * **State 2 — Izin Aktif (`652:167`):** Banner status hijau (`Status Completed` `#6FB28F`) bertuliskan **"Notifikasi browser aktif"** — *"Pengingat akan muncul pada waktu yang kamu pilih."*
    * **State 3 — Izin Diblokir (`652:384`):** Banner peringatan merah (`Second Accent` `#EC5B75`) bertuliskan **"Notifikasi diblokir di browser"** — *"Buka pengaturan situs, pilih Notifikasi, ubah ke Izinkan, lalu muat ulang halaman ini."* dilengkapi tautan/tombol **`Lihat caranya`**. Pada kondisi ini, tombol `Simpan pengingat` dinonaktifkan disertai pesan bantuan *"Aktifkan notifikasi dulu untuk menyimpan pengingat"*, dan item pengingat yang ada menampilkan keterangan *"Tidak akan muncul sebagai notifikasi"*.
-3. **Form `Buat pengingat`:**
-   * **Field `Judul`:** Pemilih judul dari daftar koleksi tracker pengguna (menampilkan nama judul & sub-info tipe, misal: `Shingeki no Kyojin` · `Anime · di tracker kamu`).
-   * **Field `Tanggal`:** Pemilih tanggal (contoh format tampil: `Sabtu, 14 Nov 2026`).
-   * **Field `Jam`:** Pemilih waktu lokal (`20:00`) dengan catatan zona waktu perangkat (WIB, UTC+7).
-   * **Tombol Aksi:** **`Simpan pengingat`** (aktif saat izin `granted` dan waktu valid di masa depan; nonaktif saat izin `denied` / belum aktif).
-4. **Panel `Pengingat saya`:**
-   * Header menampilkan jumlah total (misal `Pengingat saya (4)`).
-   * **Tab Filter:** `Semua`, `Terjadwal`, `Terkirim`.
-   * **Kartu Item Pengingat:** Menampilkan judul anime/manga, tanggal & jam terjadwal (`Sab, 14 Nov 2026 · 20:00`), status jadwal/terkirim, serta aksi hapus/batalkan.
+3. **Kartu Ringkasan & Form `Jadwalkan Pengingat` (`Buat pengingat`):**
+   * **Ringkasan Status (Web Live):** Kartu `Jadwal Terdekat` serta 3 metrik antrean (`Menunggu`, `Terkirim`, `Gagal`).
+   * **Field `Judul dari Tracker`:** Pemilih dropdown judul dari koleksi tracker pengguna (menampilkan preview poster, judul, tipe & status saat ini, misal: `[Manga] One Punch-Man · Completed`).
+   * **Field `Tanggal` & `Jam`:** Input tanggal (`DD/MM/YYYY`), jam lokal (`HH:MM`, WIB UTC+7), serta tombol **Pintasan Waktu Cepat** di web live (`+15 mnt`, `+1 jam`, `Malam ini 20:00`, `Besok 19:00`).
+   * **Field `Catatan (opsional)`:** Textarea hingga 250 karakter (`0/250`).
+   * **Tombol Aksi:** **`+ Simpan Pengingat`** (aktif saat izin `granted` dan waktu valid di masa depan; nonaktif saat izin `denied` / belum aktif).
+4. **Panel `Antrean Pengingat` (`Pengingat saya`):**
+   * Header memuat judul & tombol refresh; Figma menampilkan hitungan total (`Pengingat saya (4)`).
+   * **Tab Filter:** `Menunggu`, `Terkirim`, `Gagal`, `Semua` (di Figma: `Semua`, `Terjadwal`, `Terkirim`).
+   * **Empty State & Item Pengingat:** Ketika kosong menampilkan *"Antrean pengingat sedang kosong — Jadwalkan anime atau manga dari koleksi tracker di formulir samping agar notifikasi dikirim tepat waktu."* Ketika terisi menampilkan judul, waktu jadwal (`Sab, 14 Nov 2026 · 20:00`), status, serta tombol batal/hapus.
 
 ### 5.2 Alur Izin Notifikasi 4 Langkah & Dialog Pre-Permission (`652:779`, `652:764`)
 

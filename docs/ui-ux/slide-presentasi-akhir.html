@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Presentasi Akhir UAS — MOJIJI AnimeList v1.2.0</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=JetBrains+Mono:wght@700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #16171b;
+      --surface: #1e1f24;
+      --surface-2: #28292e;
+      --border: #373a42;
+      --text: #eceef6;
+      --text-2: #a5aac0;
+      --text-muted: #6d7390;
+      --cyan: #2ba7d8;
+      --violet: #6b68c6;
+      --gold: #e2a63e;
+      --green: #6fb28f;
+      --rose: #ec5b75;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0d0e11;
+      color: var(--text);
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .deck {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .slide {
+      display: none;
+      width: 100%;
+      max-width: 1220px;
+      aspect-ratio: 16 / 9;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 40px 48px;
+      box-shadow: 0 24px 70px rgba(0,0,0,0.55);
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+    .slide.active { display: flex; }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+    .pill {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(43, 167, 216, 0.14);
+      border: 1px solid rgba(43, 167, 216, 0.35);
+      color: #7cd3f5;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    h1, h2, h3 {
+      font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+      line-height: 1.15;
+    }
+    h1 { font-size: 42px; font-weight: 800; }
+    h2 { font-size: 30px; font-weight: 800; margin-bottom: 14px; }
+    h3 { font-size: 17px; font-weight: 700; margin-bottom: 8px; color: var(--text); }
+    p, li { font-size: 15px; line-height: 1.55; color: var(--text-2); }
+    ul { padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+    strong { color: var(--text); }
+    code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: #a9d9f5;
+    }
+    .cols {
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      gap: 28px;
+      align-items: center;
+      flex: 1;
+      margin: 12px 0;
+    }
+    .cols-equal {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      flex: 1;
+      margin: 14px 0;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+    }
+    .img-frame {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      max-height: 430px;
+      overflow: hidden;
+    }
+    .img-frame img {
+      width: 100%;
+      max-height: 390px;
+      object-fit: contain;
+      border-radius: 8px;
+    }
+    .img-caption {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+    .team-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .team-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+    }
+    .team-card b { display: block; color: var(--text); font-size: 14px; }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .metric {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      text-align: center;
+    }
+    .metric .val {
+      font-family: 'Bricolage Grotesque', sans-serif;
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--cyan);
+    }
+    .metric .lbl { font-size: 12px; color: var(--text-2); margin-top: 4px; }
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .controls {
+      height: 52px;
+      background: #121318;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      font-size: 13px;
+      color: var(--text-2);
+    }
+    button.nav-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button.nav-btn:hover { border-color: var(--cyan); }
+    @media print {
+      body { background: #fff; overflow: visible; height: auto; }
+      .controls { display: none; }
+      .deck { display: block; padding: 0; }
+      .slide {
+        display: flex !important;
+        page-break-after: always;
+        max-width: none;
+        border-radius: 0;
+        box-shadow: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck">
+    <!-- SLIDE 1 -->
+    <section class="slide active">
+      <div class="topbar">
+        <span>Pemrograman Web Framework · STMIK Bina Patria</span>
+        <span class="pill">Presentasi Akhir UAS · v1.2.0</span>
+      </div>
+      <div class="cols">
+        <div>
+          <h1 style="margin-bottom:12px;">MOJIJI AnimeList</h1>
+          <p style="font-size:17px; color:var(--text); margin-bottom:14px;">
+            Platform Pencatatan &amp; Pelacakan Anime dan Manga Terpadu Berbasis Microservices
+          </p>
+          <p style="margin-bottom:12px;">
+            Dosen Pengampu: <strong>Joni Rodito, S.Kom</strong><br />
+            URL Publik: <code>https://mojiji.web.id</code>
+          </p>
+          <div class="team-grid">
+            <div class="team-card"><b>Aji</b>DevOps &amp; Release</div>
+            <div class="team-card"><b>Syafii</b>Backend Developer</div>
+            <div class="team-card"><b>Ryan</b>Database Admin</div>
+            <div class="team-card"><b>Andika</b>Frontend Developer</div>
+            <div class="team-card"><b>Ichsan</b>UI/UX Designer</div>
+            <div class="team-card"><b>Nadia</b>Quality Assurance</div>
+          </div>
+        </div>
+        <div class="img-frame">
+          <img src="./assets/02-beranda-dark-mode.png" alt="Beranda MOJIJI Dark Mode" />
+          <div class="img-caption">Tampilan Live Beranda MOJIJI (Dark Mode)</div>
+        </div>
+      </div>
+      <div class="footer"><span>MOJIJI AnimeList · Slide 1 / 10</span><span>github.com/aji-banyu/mojiji-animelist</span></div>
+    </section>
+
+    <!-- SLIDE 2 -->
+    <section class="slide">
+      <div class="topbar"><span>01 · Latar Belakang</span><span class="pill">Masalah &amp; Tujuan</span></div>
+      <div style="flex:1; display:flex; flex-direction:column; justify-content:center;">
+        <h2>Mengapa MOJIJI Dibangun?</h2>
+        <div class="cols-equal">
+          <div class="card">
+            <h3>Masalah Pengguna</h3>
+            <ul>
+              <li><strong>Pencatatan Tersebar:</strong> Progres anime &amp; manga sering dicatat terpisah di catatan HP atau banyak situs.</li>
+              <li><strong>Alur Terlalu Berat:</strong> Banyak platform terasa lambat saat sekadar menambah 1 episode/chapter.</li>
+              <li><strong>Kenyamanan Multi-Perangkat:</strong> Dibutuhkan tampilan cepat di HP maupun laptop dengan pilihan Dark &amp; Light Mode.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Batasan &amp; Prinsip Proyek</h3>
+            <ul>
+              <li><strong>1–2 Klik Selesai:</strong> Fokus pada pelacakan progres cepat tanpa fitur sosial yang mengganggu.</li>
+              <li><strong>100% Legal &amp; Patuh PRD:</strong> Menggunakan data Tenrai API / MyAnimeList; <strong>tanpa</strong> streaming video atau pembaca manga ilegal.</li>
+              <li><strong>Zero-Cost Infrastructure:</strong> Harus stabil di <strong>1 VPS 2 GB RAM</strong> bersama seluruh layanan cloud gratis.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="footer"><span>MOJIJI AnimeList · Slide 2 / 10</span><span>Pembicara: Ichsan / Aji</span></div>
+    </section>
+
+    <!-- SLIDE 3 -->
+    <section class="slide">
+      <div class="topbar"><span>02 · Solusi Produk</span><span class="pill">11 / 11 User Story</span></div>
+      <div class="cols">
+        <div>
+          <h2>Cakupan Fitur MVP hingga v1.2.0</h2>
+          <div class="card" style="margin-bottom:12px;">
+            <h3>Sprint 1 — Core MVP (7 Must Have)</h3>
+            <ul>
+              <li>Autentikasi sesi aman (<code>Register</code>, <code>Login</code>, <code>Logout</code> cookie <code>HttpOnly</code>).</li>
+              <li>Jelajah &amp; Pencarian Katalog terpadu (Tenrai API + Upstash Redis).</li>
+              <li>Halaman Detail lengkap &amp; Tracker 5 status dengan tombol <code>+1</code>.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Sprint 2 &amp; Final (4 Fitur Lanjutan)</h3>
+            <ul>
+              <li><strong>Profil (`US-010`):</strong> Ringkasan statistik anime/manga &amp; status koleksi.</li>
+              <li><strong>Dark / Light Mode (`US-011`):</strong> Toggle tema instan + simpan preferensi.</li>
+              <li><strong>Komentar (`US-005`) &amp; Reminder (`US-006`):</strong> Diskusi judul + jadwal Web Push.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="img-frame">
+          <img src="./assets/04-jelajah-dan-filter.png" alt="Jelajah dan Filter Katalog" />
+          <div class="img-caption">Halaman Jelajah Katalog &amp; Sidebar Filter</div>
+        </div>
+      </div>
+      <div class="footer"><span>MOJIJI AnimeList · Slide 3 / 10</span><span>Pembicara: Ichsan</span></div>
+    </section>
+
+    <!-- SLIDE 4 -->
+    <section class="slide">
+      <div class="topbar"><span>03 · Design System UI/UX</span><span class="pill">Figma → Kode</span></div>
+      <div class="cols">
+        <div>
+          <h2>Proses Desain &amp; Token Visual</h2>
+          <ul>
+            <li><strong>Kanvas Figma Terstruktur:</strong> Wireframe (<code>603:167</code>) → Alur Utama Hi-Fi (<code>592:167</code>) → Sprint 2 Reminder/Profil (<code>652:1034</code>) → <code>Dok UI UX Mojiji</code> (<code>577:2</code>).</li>
+            <li><strong>3 Keluarga Tipografi:</strong> <code>Bricolage Grotesque</code> (Heading), <code>Plus Jakarta Sans</code> (Body/UI), <code>JetBrains Mono</code> (Angka progres).</li>
+            <li><strong>Spasi &amp; Grid:</strong> Skala spasi kelipatan <code>4 px</code>, radius <code>10 px</code>, grid desktop <code>1216 px</code> (12 kolom) &amp; mobile <code>360 px</code> dengan target sentuh min. <code>44×44 px</code>.</li>
+          </ul>
+        </div>
+        <div class="img-frame">
+          <img src="./assets/01-style-guide-dan-tokens.png" alt="Style Guide dan Tokens" />
+          <div class="img-caption">Dok UI UX Mojiji — Token Warna Dark &amp; Light Mode</div>
+        </div>
+      </div>
+      <div class="footer"><span>MOJIJI AnimeList · Slide 4 / 10</span><span>Pembicara: Ichsan</span></div>
+    </section>
+
+    <!-- SLIDE 5 -->
+    <section class="slide">
+      <div class="topbar"><span>04 · Dual Theme &amp; WCAG</span><span class="pill">Dark ↔ Light Mode</span></div>
+      <div style="flex:1; display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <h2>Audit Kontras Tema Gelap &amp; Terang (WCAG 2.1 AA)</h2>
+          <p>Switch tema instan via Zustand <code>themeStore</code>. Teks utama &amp; sekunder pada <code>globals.css</code> memenuhi batas 4.5:1 (Dark: <code>15.46:1</code> / <code>7.77:1</code>; Light: <code>16.51:1</code> / <code>7.25:1</code>), plus catatan polish minor pada Hero Light Mode &amp; token muted.</p>
+        </div>
+        <div class="cols-equal">
+          <div class="img-frame">
+            <img src="./assets/02-beranda-dark-mode.png" alt="Beranda Dark Mode" />
+            <div class="img-caption">Dark Mode (#16171B)</div>
+          </div>
+          <div class="img-frame">
+            <img src="./assets/03-beranda-light-mode.png" alt="Beranda Light Mode" />
+            <div class="img-caption">Light Mode (#F5F6FA)</div>
+          </div>
+        </div>
+      </div>
+      <div class="footer"><span>MOJIJI AnimeList · Slide 5 / 10</span><span>Pembicara: Ichsan</span></div>
+    </section>
+
+    <!-- SLIDE 6 -->
+    <section class="slide">
+      <div class="topbar"><span>05 · Arsitektur &amp; Infrastruktur</span><span class="pill">Microservices</span></div>
+      <div style="flex:1; display:flex; flex-direction:column; justify-content:center;">
+        <h2>Arsitektur Terdistribusi di VPS 2 GB RAM</h2>
+        <div class="cols-equal">
+          <div class="card">
+            <h3>Stack Aplikasi &amp; Layanan</h3>
+            <ul>
+              <li><strong>Edge:</strong> Caddy v2 (HTTPS otomatis) + Next.js 15 Static Export.</li>
+              <li><strong>6 Microservices:</strong> <code>api-gateway</code>, <code>user</code>, <code>catalog</code>, <code>tracker</code>, <code>interaction</code>, <code>notification</code> (Express v5 / Node 20).</li>
+              <li><strong>Database &amp; Cache:</strong> Supabase PostgreSQL (8 migrasi Dbmate, multi-schema) &amp; Upstash Redis.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Efisiensi &amp; CI/CD</h3>
+            <ul>
+              <li><strong>Zero-Build on VPS:</strong> Build dijalankan di GitHub Actions → push image ke GHCR.</li>
+              <li><strong>Isolasi &amp; Keamanan:</strong> Jaringan <code>mojiji_prod_internal</code>, guard <code>PROD_INTERNAL_KEY</code>, backup <code>pg_dump</code>, &amp; monitor kesehatan tiap 6 jam.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="metrics">
+          <div class="metric"><div class="val">6</div><div class="lbl">Microservices Aktif</div></div>
+          <div class="metric"><div class="val">257.4 MiB</div><div class="lbl">Total 13 Kontainer</div></div>
+          <div class="metric"><div class="val">40.42%</div><div class="lbl">Pemakaian RAM Host</div></div>
+          <div class="metric"><div class="val">257 ms</div><div class="lbl">Cached Search Prod</div></div>
+        </div>
+      </div>
+      <div class="footer"><span>MOJIJI AnimeList · Slide 6 / 10</span><span>Pembicara: Aji, Syafii, Ryan</span></div>
+    </section>
+
+    <!-- SLIDE 7 -->
+    <section class="slide">
+      <div class="topbar"><span>06 · Fitur Sprint 2</span><span class="pill">Komentar, Profil &amp; Reminder</span></div>
+      <div style="flex:1; display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <h2>Interaksi Komunitas, Profil &amp; Pengingat Jadwal</h2>
+          <p>Halaman Detail dilengkapi seksi Komentar; Profil merangkum statistik tontonan/bacaan; dan Pengingat Jadwal menyediakan pilihan judul dari tracker, pintasan waktu cepat (<code>+15 mnt</code>, <code>+1 jam</code>, <code>Malam ini 20:00</code>), antrean, serta alur izin notifikasi Web Push.</p>
+        </div>
+        <div class="cols-equal">
+          <div class="img-frame">
+            <img src="./assets/05-detail-dan-komentar.png" alt="Detail dan Komentar" />
+            <div class="img-caption">Halaman Detail &amp; Seksi Komentar</div>
+          </div>
+          <div class="img-frame">
+            <img src="./assets/07-fitur-reminder-dan-izin.png" alt="Pengingat Jadwal" />
+            <div class="img-caption">Halaman Pengingat Jadwal (Web Push)</div>
+          </div>
+        </div>
+      </div>
+      <div class="footer"><span>MOJIJI AnimeList · Slide 7 / 10</span><span>Pembicara: Andika &amp; Ichsan</span></div>
+    </section>
+
+    <!-- SLIDE 8 -->
+    <section class="slide">
+      <div class="topbar"><span>07 · Tracker &amp; Mobile</span><span class="pill">Optimistic UI · 360px</span></div>
+      <div style="flex:1; display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <h2>Pelacakan Cepat (+1) &amp; Responsivitas Mobile</h2>
+          <p>Tombol <code>+1</code> memperbarui progres secara instan (Optimistic UI + rollback otomatis bila gagal) dan modal Kelola memudahkan ubah status/progres. Pada layar ponsel, navigasi beralih ke <em>Bottom Tab Bar</em> yang nyaman dijangkau satu tangan.</p>
+        </div>
+        <div class="cols-equal">
+          <div class="img-frame">
+            <img src="./assets/06-tracker-dan-modal-kelola.png" alt="Tracker dan Modal Kelola" />
+            <div class="img-caption">Dashboard Tracker &amp; Modal Kelola</div>
+          </div>
+          <div class="img-frame">
+            <img src="./assets/08-tampilan-mobile-360px.png" alt="Tampilan Mobile" />
+            <div class="img-caption">Tampilan Mobile: Beranda, Detail, Tracker, Profil, Pengingat</div>
+          </div>
+        </div>
+      </div>
+      <div class="footer"><span>MOJIJI AnimeList · Slide 8 / 10</span><span>Pembicara: Andika &amp; Ichsan</span></div>
+    </section>
+
+    <!-- SLIDE 9 -->
+    <section class="slide">
+      <div class="topbar"><span>08 · Quality Assurance</span><span class="pill">QA Sign-Off v1.2.0</span></div>
+      <div style="flex:1; display:flex; flex-direction:column; justify-content:center;">
+        <h2>Verifikasi Kualitas &amp; Kesiapan Rilis Produksi</h2>
+        <div class="metrics" style="margin-bottom:18px;">
+          <div class="metric"><div class="val">11 / 11</div><div class="lbl">User Story Lulus</div></div>
+          <div class="metric"><div class="val">7 / 7</div><div class="lbl">Aspek NFR Terpenuhi</div></div>
+          <div class="metric"><div class="val">10 / 10</div><div class="lbl">Smoke Test Prod 200 OK</div></div>
+          <div class="metric"><div class="val">0</div><div class="lbl">Bug Blocker / Secret Leak</div></div>
+        </div>
+        <div class="cols-equal" style="flex:0;">
+          <div class="card">
+            <h3>Pengujian Fungsional &amp; Otomatis</h3>
+            <ul>
+              <li>23 skenario regression Postman otomatis di GitHub Actions CI.</li>
+              <li>Verifikasi kontrak API, isolasi multi-tenant, dan pencabutan token JWT di Redis saat logout.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Audit UI/UX &amp; URL Publik</h3>
+            <ul>
+              <li>Audit kontras WCAG 2.1 Dark/Light Mode dan pengecekan aksesibilitas form/touch target.</li>
+              <li>Pengecekan live desktop &amp; mobile di <code>https://mojiji.web.id</code> serta dokumentasi Docusaurus lengkap di <code>/docs</code>.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="footer"><span>MOJIJI AnimeList · Slide 9 / 10</span><span>Pembicara: Nadia</span></div>
+    </section>
+
+    <!-- SLIDE 10 -->
+    <section class="slide">
+      <div class="topbar"><span>09 · Live Demo &amp; Penutup</span><span class="pill">https://mojiji.web.id</span></div>
+      <div style="flex:1; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center;">
+        <h1 style="margin-bottom:14px;">Live Demo Aplikasi MOJIJI</h1>
+        <p style="font-size:18px; max-width:740px; margin-bottom:24px;">
+          Alur Demo: Login → Beranda &amp; Toggle Tema → Jelajah &amp; Filter → Detail &amp; Komentar → Tracker <code>+1</code> &amp; Modal Kelola → Profil &amp; Pengingat → Tampilan Mobile
+        </p>
+        <div class="card" style="max-width:680px; width:100%; text-align:left;">
+          <h3>Tautan Proyek</h3>
+          <ul>
+            <li><strong>Web Live:</strong> <code>https://mojiji.web.id</code> (Staging: <code>https://staging.mojiji.web.id</code>)</li>
+            <li><strong>Repositori:</strong> <code>https://github.com/aji-banyu/mojiji-animelist</code></li>
+            <li><strong>Arsip Desain &amp; Materi:</strong> <code>docs/ui-ux/</code></li>
+          </ul>
+        </div>
+        <p style="margin-top:24px; font-size:20px; color:var(--text); font-weight:700;">Terima kasih — Sesi Tanya Jawab</p>
+      </div>
+      <div class="footer"><span>MOJIJI AnimeList · Slide 10 / 10</span><span>Seluruh Tim MOJIJI</span></div>
+    </section>
+  </div>
+
+  <div class="controls">
+    <button class="nav-btn" onclick="go(-1)">← Sebelumnya</button>
+    <span id="counter">Slide 1 / 10</span>
+    <button class="nav-btn" onclick="go(1)">Berikutnya →</button>
+    <button class="nav-btn" onclick="toggleFS()">Fullscreen (F)</button>
+  </div>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    let idx = 0;
+    function show(n) {
+      idx = (n + slides.length) % slides.length;
+      slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+      document.getElementById('counter').textContent = `Slide ${idx + 1} / ${slides.length}`;
+    }
+    function go(d) { show(idx + d); }
+    function toggleFS() {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+      else document.exitFullscreen();
+    }
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ') go(1);
+      if (e.key === 'ArrowLeft') go(-1);
+      if (e.key.toLowerCase() === 'f') toggleFS();
+    });
+  </script>
+</body>
+</html>

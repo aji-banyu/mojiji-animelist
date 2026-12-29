@@ -119,24 +119,26 @@ Daftar berikut merangkum selisih desain (*gap*) yang ditemukan dari pemeriksaan 
 | **GAP-01** | `MJ-055` / `MJ-092` | `CatalogCard.js` (Metadata) | Metadata kartu memakai `--text-3` (`#6D7390`, 3.53:1 di kartu). | **Ditutup di MVP** — Metadata ditingkatkan ke `--text-2` (`#A5AAC0`, 7.14:1). |
 | **GAP-02** | `MJ-111` / `MJ-184` | `globals.css` (Light `--text-3`) | Token `--text-3` Light (`#7A809C`) hanya 3.60:1 di `#F5F6FA`. | **Diperbaiki di Figma (`578:18`)** menjadi `#646A7E` (~5.1:1); disarankan sinkronisasi ke `globals.css`. |
 | **GAP-03** | `MJ-130` / `MJ-184` | `SearchInput.jsx` & `input.jsx` | Tombol clear `X` pada `SearchInput` dan toggle password pada `Input` belum berukuran target sentuh 44×44 px (`tabIndex={-1}` pada toggle password). | **Dicatat untuk Frontend** — Tambah wrapper `h-9 w-9` / `min-h-11` dan hapus `tabIndex={-1}`. |
-| **GAP-04** | `MJ-147` / `MJ-184` | Konsistensi Warna Aksen | Figma `Dok UI UX Mojiji` (`578:18`) & Section 5 (`652:1034`) memakai `Aksen Cyan` (`#2BA7D8` Dark / `#17779F` Light), sedangkan `globals.css` & Section 1 (`592:167`) memakai Periwinkle Violet (`#6B68C6`). | **Diselaraskan** — Tetapkan `#6B68C6` sebagai brand primer global MVP–v1.2.0 dan `#2BA7D8` sebagai aksen khusus halaman Profil/Pengingat (atau samakan satu token). |
-| **GAP-05** | `MJ-147` / `MJ-148` | `apps/web/app/profile/page.js` (branch lokal) | Halaman `/profile/` pada branch `docs/MJ-109-handoff-sprint-2` masih placeholder MVP; desain lengkap tersedia di Figma `716:705`. | **Menunggu merge branch Frontend Sprint 2 (`MJ-114`)** — Verifikasi akhir dilakukan terhadap branch `develop` / URL Staging & Production. |
-| **GAP-06** | `MJ-147` / `MJ-148` | Komentar & Reminder (Sprint 2) | Desain seksi Komentar (`MJ-109`) & halaman Pengingat (`MJ-110` / `652:1034`) telah lengkap di Figma beserta state kosong, diblokir, dan mobile `360 px`. | **Siap Verifikasi RC** — Pastikan empty state Komentar & banner izin diblokir tampil konsisten di Staging. |
-| **GAP-07** | `MJ-184` | Konsistensi Empty State & Spacing | Penyeragaman pesan empty state ramah berbahasa Indonesia di Pencarian (*"Tidak ada hasil pencarian"*), Tracker, Komentar, dan Pengingat serta jarak antar kartu `16 px` (`gap-4`). | **Terdokumentasi** di [style-guide-dan-komponen.md](./style-guide-dan-komponen.md). |
+| **GAP-04** | `MJ-147` / `MJ-184` | Konsistensi Warna Aksen | Di Figma `Dok UI UX Mojiji` (`578:18`) & web live tombol utama memakai Cyan (`#2BA7D8` / `#17779F`), sedangkan pada Hero Beranda tombol `Lihat detail` memakai Cyan sementara `+ Tracker` masih memakai Periwinkle (`#6B68C6`). | **Temuan Konsistensi (`MJ-184`)** — Selaraskan penggunaan Cyan vs Periwinkle pada pasangan tombol CTA Hero. |
+| **GAP-05** | `MJ-165` / `MJ-167` / `MJ-184` | Hero Beranda — **Light Mode** | Dari screenshot web live Light Mode, pada slide *Boku no Hero Academia* teks gelap berada langsung di atas gambar latar logo cerah tanpa scrim/overlay cukup sehingga kontras teks turun. | **Temuan URL Publik (`MJ-165`/`MJ-167`)** — Tambahkan gradient overlay terang (`from-bg/95 via-bg/75`) di sisi kiri Hero pada Light Mode. |
+| **GAP-06** | `MJ-165` / `MJ-167` | Kartu Jelajah (Poster Kosong) | Pada pencarian tertentu (*misal: `shaun the sheep`*), beberapa kartu menampilkan area poster hitam kosong tanpa fallback inisial/ikon. | **Temuan Kecil (`MJ-167`)** — Pastikan fallback inisial tampil ketika URL poster kosong atau gagal dimuat. |
+| **GAP-07** | `MJ-165` / `MJ-167` / `MJ-184` | Antrean Pengingat — Mobile | Pada screenshot mobile (`~432 px`), tab ke-4 `"Semua"` di `Antrean Pengingat` terpotong di tepi kanan (`"Semu"`). | **Temuan Kecil (`MJ-167`)** — Gunakan `overflow-x-auto` atau perkecil padding horizontal tab pada layar kecil. |
+| **GAP-08** | `MJ-147` / `MJ-184` | Konsistensi Empty State & Spacing | Empty state ramah berbahasa Indonesia sudah tampil konsisten di Pencarian (*"Tidak Ada Judul yang ditemukan"*), Tracker (*"Belum ada anime di tracker Anda"*), Komentar (*"Belum ada komentar"*), dan Pengingat (*"Antrean pengingat sedang kosong"*). | **Terverifikasi di Web Live** — Spacing dan gaya panel empty state seragam di seluruh halaman. |
 
-### 4.2 Checklist Verifikasi Tampilan Staging (`MJ-147`) & URL Publik `https://mojiji.web.id` (`MJ-165`, `MJ-167`)
+### 4.2 Checklist Verifikasi Tampilan Staging (`MJ-147`) & URL Publik (`MJ-165`, `MJ-167`)
 
-Gunakan checklist berikut saat melakukan pengecekan akhir langsung di [`https://staging.mojiji.web.id`](https://staging.mojiji.web.id) dan [`https://mojiji.web.id`](https://mojiji.web.id):
+Hasil verifikasi berdasarkan tangkapan layar aktual web pada **29 Desember 2026** (tersimpan di [`./assets/`](./assets/)):
 
-| Area Pemeriksaan | Desktop (`1280px` / `1440px`) | Mobile (`360px`) | Dark Mode | Light Mode |
+| Area Pemeriksaan | Desktop (`1917px`) | Mobile (`~432px`) | Dark Mode | Light Mode |
 |---|:---:|:---:|:---:|:---:|
-| **Beranda (`/home/`)** — Hero slider, 8 seksi daftar, logo & navbar | `[ ]` | `[ ]` | `[ ]` | `[ ]` |
-| **Jelajah (`/explore/`)** — Sidebar filter, search debounce, grid kartu, pagination | `[ ]` | `[ ]` | `[ ]` | `[ ]` |
-| **Detail (`/detail/`)** — Poster, skor, sinopsis, info, trailer/karakter, komentar | `[ ]` | `[ ]` | `[ ]` | `[ ]` |
-| **Tracker (`/tracker/`)** — Filter 5 status, tombol `+1` optimistik, modal kelola/hapus | `[ ]` | `[ ]` | `[ ]` | `[ ]` |
-| **Profil (`/profile/`)** — Data akun, statistik, koleksi status | `[ ]` | `[ ]` | `[ ]` | `[ ]` |
-| **Pengingat (`/reminders/` / modal)** — Form waktu, daftar, banner izin *(jika dirilis)* | `[ ]` | `[ ]` | `[ ]` | `[ ]` |
-| **Footer Global** — Atribusi *"Sumber data katalog: Tenrai API & MyAnimeList"* | `[ ]` | `[ ]` | `[ ]` | `[ ]` |
+| **Autentikasi (`/login/`, `/register/`)** — Form, validasi error merah, kekuatan password | `[x]` | `[ ]` | `[x]` | `[ ]` |
+| **Beranda (`/home/`)** — Hero slider, Lanjut Tracker, 8 seksi daftar, logo & navbar | `[x]` | `[x]` | `[x]` | `[x]` *(lihat GAP-05)* |
+| **Jelajah (`/explore/`)** — Sidebar filter, search hasil & empty state | `[x]` | `[x]` | `[x]` | `[ ]` |
+| **Detail (`/detail/`)** — Poster, skor, sinopsis, tombol tracker/pengingat, komentar | `[x]` | `[x]` | `[x]` | `[ ]` |
+| **Tracker (`/tracker/`)** — Filter 5 status, tombol `+1`, modal Kelola & empty state | `[x]` | `[x]` | `[x]` | `[ ]` |
+| **Profil (`/profile/`)** — Statistik, Ringkasan Anime/Manga, Koleksi Status, Sedang Ditonton | `[x]` | `[x]` | `[x]` | `[ ]` |
+| **Pengingat (`/reminders/`)** — Web Push banner, Jadwal Terdekat, Form + pintasan, Antrean | `[x]` | `[x]` *(lihat GAP-07)* | `[x]` | `[ ]` |
+| **Footer Global** — Atribusi *"Sumber data katalog: Tenrai API & MyAnimeList"* | `[ ]` *(perlu cek scroll bawah)* | `[ ]` | `[ ]` | `[ ]` |
 
 ### Preview Perbandingan Tema & Mobile
 ![Beranda Dark Mode](./assets/02-beranda-dark-mode.png)

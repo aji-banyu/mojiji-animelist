@@ -41,7 +41,7 @@ Dokumen ini melengkapi arsip Sprint 1 yang telah ada sekaligus menjadi penutup s
 | [README.md](./README.md) | `MJ-166`, `MJ-202` | Indeks arsip desain final, pemetaan 16 tiket UI/UX, ringkasan kontribusi, dan galeri aset visual. |
 | [style-guide-dan-komponen.md](./style-guide-dan-komponen.md) | `MJ-109`, `MJ-110`, `MJ-149` | Design System (Light/Dark Mode), tipografi, grid, katalog komponen, User Flow lengkap, dan spesifikasi fitur Reminder. |
 | [audit-dan-usability-report.md](./audit-dan-usability-report.md) | `MJ-111`, `MJ-128`, `MJ-129`, `MJ-130`, `MJ-147`, `MJ-148`, `MJ-165`, `MJ-167`, `MJ-184` | Audit kontras WCAG 2.1 (Dark/Light), cek aksesibilitas dasar, rencana & temuan usability testing (3–5 pengguna), review RC Staging, dan pengecekan URL publik. |
-| [materi-presentasi-akhir.md](./materi-presentasi-akhir.md) | `MJ-185`, `MJ-201` | Outline slide-by-slide presentasi UAS, poin kontribusi UI/UX, dan skrip alur demo langsung aplikasi MOJIJI. |
+| [materi-presentasi-akhir.md](./materi-presentasi-akhir.md) | `MJ-185`, `MJ-201` | Naskah lengkap 10 slide presentasi UAS, pembagian pembicara, skrip live demo MOJIJI, plus dek interaktif [slide-presentasi-akhir.html](./slide-presentasi-akhir.html). |
 
 ### 2.2 Arsip Dokumen Sprint 1 (MVP) — Dipertahankan
 
