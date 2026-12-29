@@ -1,12 +1,14 @@
 ---
 title: "Pemantauan Berkala & Penanganan Kegagalan Layanan"
+sidebar_label: "Monitoring & Alerting"
 sidebar_position: 13
+description: "Standar pemantauan berkala tiap 6 jam melalui check-health.sh dan health-monitor.yml untuk Production & Staging, pencegahan auto-pause Supabase, dan SOP pemulihan."
 tags: [infrastruktur, devops, monitoring, healthcheck, logs, cron, github-actions, alert]
 ---
 
 # Pemantauan Berkala & Penanganan Kegagalan Layanan
 
-Dokumen ini menjelaskan standar pemantauan kesehatan layanan (*health monitoring*) secara berkala untuk lingkungan **Production** (`https://mojiji.web.id`) dan **Staging** (`https://staging.mojiji.web.id`), pembacaan log layanan, serta tindakan pemulihan cepat apabila ditemukan kegagalan sesuai tiket **MJ-181**.
+Dokumen ini menjelaskan standar pemantauan kesehatan layanan (*health monitoring*) secara berkala untuk lingkungan **Production** (`https://mojiji.web.id`) dan **Staging** (`https://staging.mojiji.web.id`), pembacaan log layanan, serta tindakan pemulihan cepat apabila ditemukan kegagalan.
 
 ---
 
@@ -107,9 +109,9 @@ Jika workflow `Health Monitor` gagal atau ditemukan kontainer tidak sehat:
 
 ---
 
-## 5. Bukti Verifikasi Live Awal (`2026-12-19 19:09:41 UTC`)
+## 5. Bukti Verifikasi Live (`v1.1.0` hingga `v1.2.0`)
 
-Pengujian eksekusi pertama workflow **`Health Monitor (Scheduled & Manual)`** menghasilkan status **`HEALTHY`** (`0` kegagalan, `0` peringatan):
+Pengujian eksekusi pertama workflow **`Health Monitor (Scheduled & Manual)`** (`19 Desember 2026`) maupun pemeriksaan rutin terbaru pasca-rilis final **`v1.2.0`** (Run `#27`, `29 Desember 2026`) konsisten menghasilkan status **`HEALTHY`** (`0` kegagalan, `0` peringatan):
 
 | Lingkungan | Endpoint & Probe Diuji | Hasil Aktual |
 | :--- | :--- | :---: |
@@ -119,4 +121,4 @@ Pengujian eksekusi pertama workflow **`Health Monitor (Scheduled & Manual)`** me
 *(Catatan: Pengecekan HTTP pada runner GitHub Actions dijalankan dengan `CHECK_LOCAL_HOST=false` agar laporan HTTP tidak bercampur dengan spesifikasi RAM runner GitHub, sementara metrik RAM/Disk/Docker VPS yang asli dipantau pada job `vps-resource-and-recovery` via SSH.)*
 
 ---
-*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-181** (Minggu 12).*
+*Dikelola oleh Tim DevOps Mojiji AnimeList.*

@@ -1,48 +1,48 @@
 ---
-title: "Rincian Tugas Backend & Standar Respons (MJ-026)"
-sidebar_position: 4
-tags: [backend, microservices, task-breakdown, architecture, docusaurus]
+title: "Standar Layanan Backend & Format Respons API"
+sidebar_label: "Standar Layanan & Respons"
+sidebar_position: 5
+description: "Pembagian tanggung jawab 6 microservices backend, alokasi port produksi & lokal, format JSON sukses/error terstandarisasi, dan pemetaan kode HTTP."
+tags: [backend, microservices, response-standard, architecture, docusaurus]
 ---
 
-# Rincian Tugas Backend dan Standar Respons — Mojiji AnimeList
+# Standar Layanan Backend & Format Respons API
 
 ## 1. Informasi Dokumen
 
 | Kolom | Nilai |
-|---|---|
-| Proyek | Mojiji AnimeList |
-| Tiket | MJ-026 |
-| Pemilik | Syafii — Backend |
-| Tiket terkait | MJ-025 — Kontrak API MVP |
-| Status dokumen | Standar kerja untuk implementasi dan QA |
-| Terakhir diperbarui | 2026-10-10 |
+| :--- | :--- |
+| **Proyek** | Mojiji AnimeList |
+| **Pemilik** | Tim Backend Engineering |
+| **Status Dokumen** | Standar Produksi Aktif (`v1.2.0`) |
+| **Dokumen Terkait** | [Kontrak API Inti](api-contract-mvp.md), [API Interaction](interaction.md), [API Notification](notification.md) |
 
 ## 2. Tujuan
 
-Dokumen ini merinci pekerjaan Backend untuk MVP dan menetapkan standar respons yang konsisten bagi tim Backend, Frontend, dan QA. Dokumen ini harus tetap selaras dengan `docs/api/api-contract-mvp.md`. Setiap perubahan terhadap kontrak API publik harus ditinjau oleh pihak yang terdampak dan dicatat pada kedua dokumen tersebut.
-
-Dokumen ini menjelaskan standar kerja yang telah disepakati dan rencana tugas. Dokumen ini **tidak menyatakan bahwa seluruh endpoint telah selesai diimplementasikan atau diuji**.
+Dokumen ini menetapkan batas tanggung jawab seluruh microservices backend serta standar format respons JSON, pemetaan kode status HTTP, dan aturan validasi lintas-layanan bagi tim Backend, Frontend, dan QA. Setiap perubahan kontrak API publik wajib diselaraskan dengan dokumen kontrak di direktori `docs/api/`.
 
 ## 3. Layanan dan Tanggung Jawab
 
 ```mermaid
 flowchart TB
     subgraph CLIENT ["Klien / Frontend"]
-        UI["Next.js Web Client (:3000)"]
+        UI["Next.js Web Client (mojiji.web.id)"]
     end
 
     subgraph EDGE ["Edge / Reverse Proxy"]
         Caddy["Caddy Server (:80 / :443)"]
     end
 
-    subgraph GATEWAY ["API Gateway (:4000)"]
+    subgraph GATEWAY ["API Gateway (:5000 / :4000)"]
         GW["Express Proxy + Auth Verifier"]
     end
 
-    subgraph SERVICES ["Microservices Backend"]
-        UserSvc["User Service (:4001)<br/>Auth, JWT, Register, Login, Me"]
-        CatSvc["Catalog Service (:4002)<br/>Tenrai Client, Redis Cache"]
-        TrackSvc["Tracker Service (:4003)<br/>Tracker CRUD, Progress +1"]
+    subgraph SERVICES ["6 Microservices Backend"]
+        UserSvc["User Service (:5001 / :4001)<br/>Auth, JWT, Profil, Media"]
+        CatSvc["Catalog Service (:5002 / :4002)<br/>Tenrai Client, Redis Cache"]
+        TrackSvc["Tracker Service (:5003 / :4003)<br/>Watchlist CRUD, Progress +1, Log"]
+        InteractSvc["Interaction Service (:5004 / :4004)<br/>Komentar, Balasan, SSE Stream"]
+        NotifSvc["Notification Service (:5005 / :4005)<br/>Reminder, Web Push Worker"]
     end
 
     subgraph STORAGE ["Storage & Cache"]
@@ -53,28 +53,32 @@ flowchart TB
 
     UI -->|HTTPS| Caddy
     Caddy -->|/api/*| GW
-    GW -->|/api/auth & /api/users| UserSvc
+    GW -->|/api/auth, /api/users| UserSvc
     GW -->|/api/catalog| CatSvc
     GW -->|/api/tracker| TrackSvc
+    GW -->|/api/comments| InteractSvc
+    GW -->|/api/notifications| NotifSvc
     UserSvc --> PG
     CatSvc --> Redis
     CatSvc --> Tenrai
     TrackSvc --> PG
+    InteractSvc --> PG
+    NotifSvc --> PG
     TrackSvc -.->|/internal/catalog| CatSvc
 ```
 
-> [!NOTE]
-> Dokumen ini merinci pembagian tugas teknis microservices backend dan standar kontrak respons bersama bagi tim Backend, Frontend, dan QA untuk memastikan interoperabilitas sistem yang kokoh.
+:::note[Standar Interoperabilitas Antar-Layanan]
+Seluruh 6 microservices backend berbagi satu format respons sukses/error JSON yang seragam agar penanganan error di Frontend dan pengujian otomatis QA tetap konsisten.
+:::
 
-
-| Layanan | Port lokal default | Tanggung jawab |
-|---|---:|---|
-| API Gateway | 3000 | Titik masuk permintaan dari klien dan penerusan permintaan ke layanan yang sesuai |
-| User Service | 3001 | Registrasi, login/logout, dan profil pengguna yang sedang login |
-| Catalog Service | 3002 | Pencarian dan pengambilan detail anime/manga dari penyedia katalog eksternal |
-| Tracker Service | 3003 | Daftar anime/manga yang dilacak pengguna serta perubahan status dan progres |
-
-Port tersebut menjelaskan konfigurasi lokal dan tidak berarti seluruh endpoint sudah diimplementasikan.
+| Layanan | Port Production | Port Lokal / Staging | Tanggung Jawab |
+| :--- | :---: | :---: | :--- |
+| **API Gateway** | `5000` | `4000` | Titik masuk tunggal `/api/*`, sanitasi anti-spoofing, verifikasi JWT + blacklist Redis, dan penerusan ke downstream |
+| **User Service** | `5001` | `4001` | Registrasi, login/logout cookie `HttpOnly`, profil kustom, unggah media biner, dan profil publik |
+| **Catalog Service** | `5002` | `4002` | Pencarian & detail anime/manga dari Tenrai API v1 dengan cache Upstash Redis & stale fallback |
+| **Tracker Service** | `5003` | `4003` | Watchlist pribadi, pembaruan status canonical, increment progres `+1`, dan log aktivitas |
+| **Interaction Service** | `5004` | `4004` | Komentar publik, balasan thread, SSE realtime stream, anti-spam, dan riwayat komentar |
+| **Notification Service** | `5005` | `4005` | VAPID public key, PushSubscription, CRUD pengingat manual, dan background worker polling 60 detik |
 
 ## 4. Rincian Endpoint MVP
 
@@ -94,26 +98,22 @@ Endpoint berikut mengikuti gambaran umum API proyek dan dokumen Kontrak API MVP.
 | Tracker | `POST /api/tracker/:id/increment` | Menambah progres sesuai aturan pelacakan yang telah disepakati |
 | Tracker | `DELETE /api/tracker/:id` | Menghapus item milik pengguna dari daftar pelacakan |
 
-Komentar, notifikasi, dan pengingat berada di luar cakupan MVP ini, kecuali jika Product Owner secara eksplisit menambahkannya ke dalam cakupan.
+Komentar dan notifikasi pengingat didokumentasikan secara terpisah pada [interaction.md](interaction.md) dan [notification.md](notification.md).
 
-## 5. Delapan Kolom Wajib pada Tiket GitHub Projects
+## 5. Standar Kelengkapan Spesifikasi Fitur Backend
 
-Setiap tiket Backend harus memiliki:
+Setiap spesifikasi fitur atau perubahan layanan Backend mencakup delapan elemen utama:
 
-1. **ID Tiket** — identitas unik, misalnya `MJ-026`.
-2. **Judul** — nama singkat yang menjelaskan tindakan atau pekerjaan.
-3. **Deskripsi/Cakupan** — menjelaskan pekerjaan yang termasuk dan tidak termasuk dalam tiket.
-4. **Kriteria Penerimaan (Acceptance Criteria/AC)** — kondisi yang dapat diamati untuk menentukan bahwa pekerjaan selesai.
-5. **Pemilik (Owner)** — orang yang bertanggung jawab menyelesaikan pekerjaan.
-6. **Prioritas** — tingkat kepentingan relatif yang disepakati tim.
-7. **Status** — keadaan pekerjaan, seperti Todo, In Progress, In Review, atau Done.
-8. **Dependensi** — tiket atau keputusan yang harus diselesaikan terlebih dahulu. Gunakan `None` jika tidak ada dependensi.
+1. **ID Referensi:** identitas pelacakan unik pada papan kerja tim.
+2. **Judul:** nama singkat yang menjelaskan tindakan atau pekerjaan.
+3. **Deskripsi/Cakupan:** menjelaskan pekerjaan yang termasuk dan tidak termasuk dalam ruang lingkup.
+4. **Kriteria Penerimaan (Acceptance Criteria/AC):** kondisi yang dapat diamati untuk menentukan bahwa pekerjaan selesai.
+5. **Pemilik (Owner):** insinyur yang bertanggung jawab atas implementasi.
+6. **Prioritas:** tingkat kepentingan relatif yang disepakati tim.
+7. **Status:** keadaan pekerjaan (Todo, In Progress, In Review, atau Done).
+8. **Dependensi:** layanan atau keputusan yang harus diselesaikan terlebih dahulu (`None` jika tidak ada).
 
-Estimasi atau tanggal jatuh tempo dapat ditambahkan jika diperlukan oleh papan kerja tim, tetapi keduanya tidak termasuk dalam delapan kolom wajib tersebut.
-
-## 6. Rincian Tugas Backend yang Diusulkan
-
-Buat atau perbarui tugas-tugas berikut sebagai tiket yang benar-benar tercatat di GitHub Projects. Pengelompokan di bawah ini **bukan bukti bahwa tiket-tiket tersebut sudah dibuat**. Tetapkan ID tiket, pemilik, prioritas, status, dan dependensi pada papan kerja.
+## 6. Standar Cakupan & Kriteria Kualitas per Layanan
 
 ### A. API Gateway
 
@@ -345,22 +345,9 @@ Jangan langsung meneruskan status HTTP atau respons mentah dari penyedia ekstern
 - Memverifikasi status HTTP, format respons, validasi, autentikasi, kepemilikan, dan gangguan penyedia eksternal.
 - Melaporkan penyimpangan terhadap kontrak API yang telah didokumentasikan.
 
-## 10. Kriteria Penyelesaian — MJ-026
+## 10. Prosedur Perubahan Standar API
 
-- [ ] Dokumen telah di-commit sebagai `docs/api/backend-task-breakdown.md`.
-- [ ] `docs/api/api-contract-mvp.md` telah diperiksa dan diselaraskan dengan standar respons.
-- [ ] Tiket tugas Backend telah dibuat di GitHub Projects dan memiliki delapan kolom wajib.
-- [ ] Setiap tiket memiliki kriteria penerimaan yang dapat diamati dan dependensi yang jelas.
-- [ ] Standar respons telah dicatat dalam dokumentasi proyek dan dibagikan kepada Frontend serta QA.
-- [ ] Masukan hasil peninjauan telah diselesaikan dan diterapkan pada dokumen.
-- [ ] Pull Request telah ditinjau dan di-merge sesuai alur kerja repositori.
-
-Jangan menandai suatu item sebagai selesai tanpa bukti. Dokumen tertulis saja tidak membuktikan bahwa tiket telah dibuat, pengujian telah berhasil, atau implementasi telah selesai.
-
-## 11. Status dan Tindak Lanjut Git
-
-Dokumen MJ-026 telah di-commit dan di-merge ke branch `develop` melalui Pull Request. Karena itu, langkah pembuatan branch, commit, push, dan pembukaan Pull Request untuk MJ-026 tidak perlu diulangi.
-
-Jika ditemukan perubahan atau perbaikan pada dokumen ini, buat branch baru dari `develop`, lakukan perubahan, periksa hasilnya, lalu ajukan Pull Request baru dengan target `develop`.
-
-Sebelum mengajukan perubahan, bandingkan `docs/api/api-contract-mvp.md` dengan standar ini dan perbaiki contoh yang bertentangan jika perubahan tersebut telah disepakati oleh tim.
+Setiap perubahan terhadap format respons bersama atau pemetaan kode status HTTP wajib mengikuti alur berikut:
+1. Buat branch fitur dari `develop` dan ajukan Pull Request yang memuat pembaruan kode beserta unit/integration test terkait.
+2. Selaraskan seluruh contoh payload pada [api-contract-mvp.md](api-contract-mvp.md), [interaction.md](interaction.md), atau [notification.md](notification.md) dalam PR yang sama.
+3. Informasikan tim Frontend dan QA pada bagian `HANDOFF` deskripsi Pull Request agar koleksi Postman dan konsumsi API di klien ikut terverifikasi.

@@ -1,0 +1,20 @@
+{
+  "theme.SearchBar.label": {
+    "message": "Cari dokumentasi..."
+  },
+  "theme.SearchBar.seeAllOutsideContext": {
+    "message": "Lihat semua hasil"
+  },
+  "theme.SearchBar.searchInContext": {
+    "message": "Lihat hasil di \"{context}\""
+  },
+  "theme.SearchBar.seeAll": {
+    "message": "Lihat semua hasil"
+  },
+  "theme.SearchBar.noResultsText": {
+    "message": "Tidak ada dokumen yang cocok."
+  },
+  "theme.SearchBar.searchClearButtonTitle": {
+    "message": "Hapus pencarian"
+  }
+}

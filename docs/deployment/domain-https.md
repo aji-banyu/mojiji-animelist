@@ -1,12 +1,14 @@
 ---
 title: "Konfigurasi Domain, Caddy & HTTPS Otomatis"
-sidebar_position: 4
+sidebar_label: "Domain, Caddy & HTTPS"
+sidebar_position: 7
+description: "Konfigurasi DNS A/CNAME mojiji.web.id, SNI ingress NAT VPS, Caddyfile dual-ingress dengan header keamanan, persistensi volume caddy_data, dan pemulihan TLS."
 tags: [infrastruktur, devops, caddy, dns, ssl, domain, https, reverse-proxy, shared-hosting]
 ---
 
 # Konfigurasi Domain, Caddy & HTTPS Otomatis
 
-Dokumen ini mencatat konfigurasi domain publik, integrasi DNS Management, mekanisme *SNI Edge Ingress* pada peladen NAT VPS Xeon Shared, arsitektur *Reverse Proxy* berbasis Caddy, serta otomatisasi sertifikat SSL/TLS menggunakan Let's Encrypt / ZeroSSL untuk proyek **Mojiji AnimeList** sesuai tiket **MJ-054**.
+Dokumen ini mencatat konfigurasi domain publik, integrasi DNS Management, mekanisme *SNI Edge Ingress* pada peladen NAT VPS Xeon Shared, arsitektur *Reverse Proxy* berbasis Caddy, serta otomatisasi sertifikat SSL/TLS menggunakan Let's Encrypt / ZeroSSL untuk proyek **Mojiji AnimeList**.
 
 ---
 
@@ -33,23 +35,23 @@ flowchart TD
     end
 
     subgraph BACKEND_NETWORK ["Jaringan Internal Docker (compose_default)"]
-        GATEWAY_STG["mojiji_gateway_server_staging (:4000)"]
         GATEWAY_PRD["mojiji_gateway_server_production (:5000)"]
-        STATIC_STG["File Statis Staging (/srv)"]
         STATIC_PRD["File Statis Production (/srv/production)"]
+        GATEWAY_STG["mojiji_gateway_server_staging (:4000)"]
+        STATIC_STG["File Statis Staging (/srv)"]
     end
 
-    WebUser -->|"HTTPS staging.mojiji.web.id"| EDGE_ROUTER
+    WebUser -->|"HTTPS mojiji.web.id"| EDGE_ROUTER
     ApiUser -->|"HTTPS mojiji.web.id/api/*"| EDGE_ROUTER
     EDGE_ROUTER -->|"Teruskan Traffic Domain ke VPS"| TLS
     
     WebUser -.->|"Akses Langsung http://31.59.119.246"| IP_BLOCK
     
     TLS --> GZIP --> ROUTER
-    ROUTER -->|"Staging /api/*"| GATEWAY_STG
-    ROUTER -->|"Staging /*"| STATIC_STG
     ROUTER -->|"Production /api/*"| GATEWAY_PRD
     ROUTER -->|"Production /*"| STATIC_PRD
+    ROUTER -->|"Staging /api/*"| GATEWAY_STG
+    ROUTER -->|"Staging /*"| STATIC_STG
 
     style PROVIDER_EDGE fill:#fff3cd,stroke:#ffc107,color:#856404
     style CADDY_EDGE fill:#e8f4f8,stroke:#17a2b8,color:#0c5460
@@ -70,8 +72,9 @@ Dua A-Record diarahkan ke IP Publik VPS (`31.59.119.246`) untuk aplikasi Staging
 | **`staging`** | `A` | `31.59.119.246` | 3600 | Lingkungan Staging (`staging.mojiji.web.id`) |
 | **`docs`** | `CNAME` | `aji-banyu.github.io` | 3600 | Portal Dokumentasi Docusaurus (`docs.mojiji.web.id`, GitHub Pages + SSL otomatis) |
 
-> [!NOTE] Strategi Single-Origin Path Routing:
-> Pada perancangan awal sempat dipertimbangkan subdomain terpisah `api.mojiji.web.id`. Namun, untuk mengeliminasi kendala **CORS (*Cross-Origin Resource Sharing*)** serta pembatasan pemblokiran *Third-Party Cookies* pada peramban modern (Safari, Chrome), tim memutuskan strategi **Single-Origin Path-Based Routing**: `/api/*` diteruskan ke API Gateway pada domain yang sama.
+:::note[Strategi Single-Origin Path Routing]
+Pada perancangan awal sempat dipertimbangkan subdomain terpisah `api.mojiji.web.id`. Namun, untuk mengeliminasi kendala **CORS (*Cross-Origin Resource Sharing*)** serta pembatasan pemblokiran *Third-Party Cookies* pada peramban modern (Safari, Chrome), tim memutuskan strategi **Single-Origin Path-Based Routing**: `/api/*` diteruskan ke API Gateway pada domain yang sama.
+:::
 
 ### B. Registrasi Domain di Panel Provider NAT VPS (Port 80/443 Routing)
 Karena peladen berjalan di atas arsitektur **Xeon Shared NAT VPS**, akses web port 80 dan 443 via raw IP dinonaktifkan oleh provider. Sebagai gantinya, provider menyediakan fitur panel **"Domain & Website (port 80/443)"**:
@@ -97,7 +100,7 @@ Konfigurasi peladen web Caddy dipisahkan ke dalam direktori independen di `infra
 staging.mojiji.web.id {
     encode gzip zstd
 
-    # Header Keamanan (Hardening MJ-162)
+    # Header Keamanan HTTP
     header {
         -Server
         X-Content-Type-Options "nosniff"
@@ -136,7 +139,7 @@ staging.mojiji.web.id {
 mojiji.web.id {
     encode gzip zstd
 
-    # Header Keamanan (Hardening MJ-162)
+    # Header Keamanan HTTP
     header {
         -Server
         X-Content-Type-Options "nosniff"
@@ -176,12 +179,12 @@ mojiji.web.id {
 
 ## 4. Persistensi Sertifikat SSL & Volume `caddy_data`
 
-> [!CAUTION]
-> **PERINGATAN KRITIS DEVOPS:**  
-> Kontainer Caddy memanfaatkan volume bernama **`caddy_data`** untuk menyimpan sertifikat SSL dan kunci privat kriptografi Let's Encrypt.
->
-> **DILARANG KERAS MENGHAPUS VOLUME `caddy_data`!**  
-> Jika volume ini dihapus secara berkala, Caddy akan meminta sertifikat baru setiap kali *boot*. Otoritas Let's Encrypt menerapkan batas ketat (*Rate Limit* maksimal 5 sertifikat duplikat per minggu). Melewati batas ini akan menyebabkan domain gagal memperoleh HTTPS dan terkunci selama 7 hari penuh!
+:::danger[Peringatan Kritis Volume caddy_data]
+Kontainer Caddy memanfaatkan volume bernama **`caddy_data`** untuk menyimpan sertifikat SSL dan kunci privat kriptografi Let's Encrypt.
+
+**DILARANG KERAS MENGHAPUS VOLUME `caddy_data`!**  
+Jika volume ini dihapus secara berkala, Caddy akan meminta sertifikat baru setiap kali *boot*. Otoritas Let's Encrypt menerapkan batas ketat (*Rate Limit* maksimal 5 sertifikat duplikat per minggu). Melewati batas ini akan menyebabkan domain gagal memperoleh HTTPS dan terkunci selama 7 hari penuh.
+:::
 
 Pemetaan volume pada `infra/compose/docker-compose.server.yml`:
 ```yaml
@@ -212,11 +215,11 @@ volumes:
 Verifikasi keberhasilan penerbitan sertifikat SSL melalui terminal:
 
 ```bash
-# Uji header HTTPS domain staging
-curl -I https://staging.mojiji.web.id/api/health
+# Uji header HTTPS domain production
+curl -I https://mojiji.web.id/api/health
 ```
 
-**Bukti Respons Valid (Pasca-Hardening `MJ-162`):**
+**Bukti Respons Valid (Pasca-Hardening Header Keamanan):**
 ```text
 HTTP/1.1 200 OK
 Alt-Svc: h3=":443"; ma=2592000
@@ -231,13 +234,14 @@ X-Frame-Options: DENY
 
 ---
 
-## 6. Verifikasi Produksi, Persistensi Volume & Prosedur Bila Sertifikat Gagal (20 Desember 2026)
+## 6. Verifikasi Produksi, Persistensi Volume & Prosedur Bila Sertifikat Gagal
 
-### A. Hasil Verifikasi Live DNS, Sertifikat TLS & Perangkat (`20 Desember 2026`)
-| Domain | DNS Record `A` | Protokol & Issuer | Masa Berlaku Sertifikat | Sisa Masa Berlaku | Uji Perangkat & Endpoint |
+### A. Hasil Verifikasi Live DNS, Sertifikat TLS & Perangkat
+| Domain | DNS Record | Protokol & Issuer | Masa Berlaku Sertifikat | Sisa Masa Berlaku | Uji Perangkat & Endpoint |
 | :--- | :---: | :--- | :--- | :---: | :--- |
-| **`mojiji.web.id`** *(Production)* | `31.59.119.246` | `TLSv1.3` — **Let's Encrypt (`YE1`)** *(Authorized: `true`)* | `Oct 28 04:41:20 2026 GMT` s.d. **`Jan 26 04:41:19 2027 GMT`** | ~37 hari | Desktop (`200 OK` `/api/health`, HSTS, HTTP/3) & **Mobile/HP: Valid aman** |
-| **`staging.mojiji.web.id`** *(Staging)* | `31.59.119.246` | `TLSv1.3` — **Let's Encrypt (`YE2`)** *(Authorized: `true`)* | `Oct 30 09:08:01 2026 GMT` s.d. **`Jan 28 09:08:00 2027 GMT`** | ~39 hari | Desktop (`200 OK` `/api/health`, HSTS, HTTP/3) & **Mobile/HP: Valid aman** |
+| **`mojiji.web.id`** *(Production)* | `A -> 31.59.119.246` | `TLSv1.3`, **Let's Encrypt (`YE1`)** *(Authorized: `true`)* | `Oct 28 04:41:20 2026 GMT` s.d. **`Jan 26 04:41:19 2027 GMT`** | ~37 hari *(verif 20 Des)* | Desktop (`200 OK` `/api/health`, HSTS, HTTP/3) & **Mobile/HP: Valid aman** |
+| **`staging.mojiji.web.id`** *(Staging)* | `A -> 31.59.119.246` | `TLSv1.3`, **Let's Encrypt (`YE2`)** *(Authorized: `true`)* | `Oct 30 09:08:01 2026 GMT` s.d. **`Jan 28 09:08:00 2027 GMT`** | ~39 hari *(verif 20 Des)* | Desktop (`200 OK` `/api/health`, HSTS, HTTP/3) & **Mobile/HP: Valid aman** |
+| **`docs.mojiji.web.id`** *(Portal Docs)* | `CNAME -> aji-banyu.github.io` | `TLSv1.3`, **GitHub Pages Auto-SSL** *(Enforce HTTPS)* | Dikelola otomatis oleh GitHub Pages | Auto-renew | Verifikasi 29 Des 2026 (`7/7` rute Docusaurus `200 OK`, 0 beban VPS) |
 
 * **Mekanisme Perpanjangan Otomatis:** Caddy memperbarui sertifikat ACME secara otomatis di latar belakang ketika sisa masa berlaku mendekati 1/3 masa aktif (< 30 hari sebelum kedaluwarsa), tanpa downtime maupun intervensi manual.
 
@@ -268,4 +272,4 @@ Jika suatu saat HTTPS menampilkan peringatan sertifikat atau Caddy gagal memperb
 5. **Validasi ulang dari luar VPS:** cek kembali HTTP status `200`, header `Strict-Transport-Security`, tanggal `Valid To`, dan akses langsung dari browser desktop serta HP.
 
 ---
-*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-054** (Minggu 5), pembaruan hardening **MJ-162** (Minggu 11), dan verifikasi domain/HTTPS **MJ-182** (Minggu 12).*
+*Dikelola oleh Tim DevOps Mojiji AnimeList.*

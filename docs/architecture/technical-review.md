@@ -1,22 +1,22 @@
 ---
-title: "Technical Review Kode Backend Lintas Service (MJ-153)"
+title: "Technical Review Kode Backend Lintas Service"
+sidebar_label: "Technical Review Backend"
 sidebar_position: 5
-tags: [backend, architecture, technical-review, security, microservices, sprint-2, docusaurus]
+description: "Hasil audit kualitas kode, keamanan, isolasi kepemilikan, pool DB max 3, graceful shutdown, dan 84/84 automated test pada 6 microservices backend."
+tags: [backend, architecture, technical-review, security, microservices, docusaurus]
 ---
 
-# Technical Review Kode Backend Lintas Service (MJ-153)
+# Technical Review Kode Backend Lintas Service
 
-* **Tiket:** `MJ-153` — Technical Review Kode Backend Lintas Service (diperbarui pasca hardening `MJ-171`, `MJ-172`, `MJ-173`, `MJ-189`, & `MJ-190`)
-* **PIC / Role:** Syafii (Backend)
-* **Tanggal Review:** 9 Desember 2026 *(Pembaruan terakhir: 20 Desember 2026)*
-* **Prasyarat:** `MJ-137` (Pengiriman notifikasi terjadwal — Done)
+* **Pemilik:** Tim Backend Engineering
+* **Tanggal Review:** 9 Desember 2026 *(Pembaruan final: 29 Desember 2026, rilis `v1.2.0`)*
 * **Cakupan Audit:** Seluruh 6 layanan backend pada monorepo `services/`:
-  1. `api-gateway` (`:4000`)
-  2. `user-service` (`:4001`)
-  3. `catalog-service` (`:4002`)
-  4. `tracker-service` (`:4003`)
-  5. `interaction-service` (`:4004`)
-  6. `notification-service` (`:4005`)
+  1. `api-gateway` (`:5000` Prod / `:4000` Dev)
+  2. `user-service` (`:5001` Prod / `:4001` Dev)
+  3. `catalog-service` (`:5002` Prod / `:4002` Dev)
+  4. `tracker-service` (`:5003` Prod / `:4003` Dev)
+  5. `interaction-service` (`:5004` Prod / `:4004` Dev)
+  6. `notification-service` (`:5005` Prod / `:4005` Dev)
 
 ---
 
@@ -57,7 +57,7 @@ tags: [backend, architecture, technical-review, security, microservices, sprint-
 
 ---
 
-## 3. Temuan Penting yang Diperbaiki pada PR Ini (`MJ-153`)
+## 3. Temuan Penting yang Diperbaiki pada Audit Awal
 
 Seluruh temuan penting berikut telah langsung diperbaiki tanpa mengubah kontrak API (*non-breaking*):
 
@@ -71,26 +71,26 @@ Seluruh temuan penting berikut telah langsung diperbaiki tanpa mengubah kontrak 
 
 ---
 
-## 4. Penyempurnaan Lanjutan (`MJ-171`, `MJ-172`, `MJ-173`, `MJ-180`, `MJ-189`, & `MJ-190`) serta Catatan Backlog
+## 4. Penyempurnaan Hardening Lanjutan & Catatan Backlog
 
-Temuan minor yang tercatat pada review awal telah ditindaklanjuti pada tiket hardening dan uji pasca-rilis:
+Temuan minor yang tercatat pada review awal seluruhnya telah ditindaklanjuti menuju rilis final `v1.2.0`:
 
-1. **In-Memory Fallback pada `interaction-service` (`commentController.js`) — SELESAI (`MJ-171`):**
+1. **In-Memory Fallback pada `interaction-service` (`commentController.js`) - Selesai:**
    * Fallback `inMemoryComments` kini dibatasi hanya untuk lingkungan lokal/development (`APP_ENV !== "staging" && APP_ENV !== "production"`), sehingga gangguan database di staging/production tidak pernah menulis ke memori sementara.
-2. **Kebijakan Fail-Closed `INTERNAL_KEY` di Production — SELESAI (`MJ-173`):**
+2. **Kebijakan Fail-Closed `INTERNAL_KEY` di Production - Selesai:**
    * Seluruh middleware internal (`catalog`, `tracker`, `interaction`, `notification`) dan jalur header gateway `user-service` kini menolak permintaan (`500`/`401`) secara *fail-closed* bila `INTERNAL_KEY` kosong saat `APP_ENV=production`, sambil mencetak peringatan satu kali di `staging` dan tetap ramah pengujian lokal.
-3. **Normalisasi Email Case-Insensitive & Keseragaman Health Route — SELESAI (`MJ-173`):**
+3. **Normalisasi Email Case-Insensitive & Keseragaman Health Route - Selesai:**
    * `user-service` menormalisasi email ke huruf kecil saat validasi serta mencocokkan dengan `LOWER(email) = LOWER($1)`.
-   * Rute health diseragamkan lintas service dengan penambahan `GET /api/catalog/health` (menutup observasi QA `OBS-RC-01`), `GET /api/auth/health`, dan `GET /api/users/health`.
-4. **Gerbang Autentikasi Mutasi Komentar & Ketahanan Koneksi — SELESAI (`MJ-172`, `MJ-180`, `MJ-190`):**
-   * API Gateway menambahkan `requireAuthForMutations` pada `/api/comments` dan `/api/interaction` sehingga tamu yang memanggil `POST`/`DELETE` ditolak `401 UNAUTHORIZED` sebelum diteruskan ke downstream (`MJ-172`).
-   * Keempat service ber-database menambahkan `keepAlive`, `idleTimeoutMillis: 15000`, `connectionTimeoutMillis: 5000`, dan 1x *transient retry* pada error pooler (`PR #465`), sementara `catalog-service` menerapkan 1x retry error jaringan serta pemetaan `429`/timeout yang teruji otomatis (`MJ-190`).
-5. **Pencabutan Token JWT Pasca-Logout via Redis (`OBS-PROD-01`) — SELESAI (`MJ-189`):**
+   * Rute health diseragamkan lintas service dengan penambahan `GET /api/catalog/health`, `GET /api/auth/health`, dan `GET /api/users/health`.
+4. **Gerbang Autentikasi Mutasi Komentar & Ketahanan Koneksi - Selesai:**
+   * API Gateway menambahkan `requireAuthForMutations` pada `/api/comments` dan `/api/interaction` sehingga tamu yang memanggil `POST`/`DELETE` ditolak `401 UNAUTHORIZED` sebelum diteruskan ke downstream.
+   * Keempat service ber-database menambahkan `keepAlive`, `idleTimeoutMillis: 15000`, `connectionTimeoutMillis: 5000`, dan 1x *transient retry* pada error pooler, sementara `catalog-service` menerapkan 1x retry error jaringan serta pemetaan `429`/timeout yang teruji otomatis.
+5. **Pencabutan Token JWT Pasca-Logout via Redis - Selesai:**
    * `user-service` menyertakan klaim `jti` unik saat login dan mencabut token terverifikasi ke blacklist Redis (`auth:revoked:jti:<jti>`, fallback `sha256`) sesuai sisa TTL token saat `POST /api/auth/logout`.
    * `api-gateway` (`extractSession`) dan `user-service` (`requireAuth`) menolak token tercabut dengan `401 UNAUTHORIZED` serta menerapkan *fail-open* yang aman saat Redis offline.
-6. **Standarisasi Guard Entrypoint & Kebersihan Repo — SELESAI (`MJ-207`):**
-   * Menambahkan guard `if (require.main === module)` pada entrypoint Sprint 1 (`user-service`, `catalog-service`, `tracker-service`) agar konsisten lintas seluruh 6 service.
-   * Melengkapi `README.md` di setiap service serta membersihkan file/impor usang di `services/`.
+6. **Standarisasi Guard Entrypoint & Kebersihan Repo - Selesai:**
+   * Menambahkan guard `if (require.main === module)` pada seluruh entrypoint service agar aman diimpor unit test tanpa memicu port conflict.
+   * Melengkapi `README.md` di setiap service serta membersihkan berkas/impor usang di `services/`.
 7. **Catatan Backlog Non-Blocker:**
    * Pengetatan verifikasi sertifikat CA penuh pada koneksi TLS Redis (`catalog-service/src/config/redis.js`) setelah verifikasi sertifikat produksi Upstash.
 
@@ -98,7 +98,7 @@ Temuan minor yang tercatat pada review awal telah ditindaklanjuti pada tiket har
 
 ## 5. Hasil Verifikasi Unit & Integrasi Lintas Service
 
-Seluruh 6 paket test backend dijalankan ulang setelah seluruh pembaruan rilis `v1.1.0`, `MJ-172`, `MJ-189`, dan `MJ-190`:
+Seluruh 6 paket test backend dijalankan ulang setelah seluruh pembaruan hardening rilis `v1.2.0`:
 
 | Service | Perintah Uji | Hasil |
 | :--- | :--- | :---: |
@@ -114,5 +114,5 @@ Seluruh 6 paket test backend dijalankan ulang setelah seluruh pembaruan rilis `v
 
 ## 6. Keputusan Technical Review
 
-* **Status:** **APPROVED — SIAP MENUJU RELEASE CANDIDATE SPRINT 2 (`MJ-159` & `MJ-163`).**
-* Seluruh 6 layanan backend telah lolos audit struktur, keamanan, isolasi data, batas koneksi VPS, graceful shutdown, dan 55/55 pengujian otomatis.
+* **Status:** **APPROVED (Rilis Final `v1.2.0`).**
+* Seluruh 6 layanan backend telah lolos audit struktur, keamanan, isolasi data, batas koneksi VPS, graceful shutdown, dan **84/84 pengujian otomatis**.

@@ -1,12 +1,15 @@
 ---
 title: "Panduan Deployment, CI/CD Zero-Build & SOP Server"
-sidebar_position: 6
+sidebar_label: "Pipeline CI/CD & Deploy"
+sidebar_position: 10
+slug: /deployment/deployment
+description: "SOP arsitektur Zero-Build on VPS, alur pipeline staging.yml, production.yml, docs.yml, filter paths-ignore, penanganan cache Caddy, log, dan rollback."
 tags: [infrastruktur, devops, deployment, cicd, zero-build, github-actions, rollback, logs, staging, production]
 ---
 
 # Panduan Deployment, CI/CD Zero-Build & SOP Server
 
-Dokumen ini merupakan panduan operasional standar (*Standard Operating Procedure / SOP*) bagi seluruh anggota tim pengembang **Mojiji AnimeList** (DevOps, Backend, DBA, Frontend, QA). Panduan ini memuat tata letak arsitektur server VPS final (pasca-rilis `v1.1.0` — 6 microservices Staging, 6 microservices Production, dan Caddy Ingress), alur otomatisasi deployment CI/CD tanpa beban di server (*Zero-Build Architecture*), penanganan *caching* & *hot-reload* web server, prosedur tanggap darurat (*rollback*), serta tata cara penelusuran log sistem.
+Dokumen ini merupakan panduan operasional standar (*Standard Operating Procedure / SOP*) bagi seluruh anggota tim pengembang **Mojiji AnimeList** (DevOps, Backend, DBA, Frontend, QA). Panduan ini memuat tata letak arsitektur server VPS final (rilis **`v1.2.0`**: 6 microservices Staging, 6 microservices Production, Caddy Ingress, serta portal dokumentasi GitHub Pages), alur otomatisasi deployment CI/CD tanpa beban di server (*Zero-Build Architecture*), filter `paths-ignore`, penanganan *caching* & *hot-reload* web server, prosedur tanggap darurat (*rollback*), serta tata cara penelusuran log sistem.
 
 ---
 
@@ -37,7 +40,7 @@ Peladen VPS Mojiji menggunakan sistem operasi **Ubuntu 24.04 LTS (x86_64)** pada
 │       ├── (file statis staging)      # HTML/JS/CSS staging (staging.mojiji.web.id)
 │       └── production/                # Mount /srv/production untuk mojiji.web.id
 │
-└── mojiji-production/                 # Lingkungan Production (mojiji.web.id - MJ-106 & MJ-180)
+└── mojiji-production/                 # Lingkungan Production (mojiji.web.id)
     ├── .env                           # Konfigurasi secret production (chmod 600, port 5000-5005)
     ├── .last_good_tag                 # Tag GHCR stabil terakhir untuk auto/manual rollback
     ├── infra/
@@ -136,18 +139,27 @@ sequenceDiagram
      ```
    * **Healthcheck Fail-Closed & Auto-Rollback:** Verifikasi internal `mojiji_gateway_server_production` port `5000` untuk semua 6 service ditambah `https://mojiji.web.id/api/health` (maksimal 12x5 detik). Bila gagal, pipeline mengembalikan container Production ke `PREV_TAG` (`.last_good_tag`).
 
+### C. Deployment Portal Dokumentasi (`docs.mojiji.web.id`) & Optimasi `paths-ignore`
+1. **Pipeline Khusus Dokumentasi (`.github/workflows/docs.yml`):**
+   * Setiap Pull Request ke `develop` atau `main` yang mengubah `docs/**` atau `apps/docs/**` otomatis menjalankan verifikasi build statis Docusaurus (`npm ci && npm run build`) termasuk indeks pencarian lokal.
+   * Setiap `push` ke cabang **`main`** (atau `workflow_dispatch`) otomatis men-deploy hasil build statis ke **GitHub Pages** pada custom domain **`https://docs.mojiji.web.id`** (`0 MB` beban VPS).
+2. **Isolasi Pembaruan Dokumentasi (`paths-ignore`):**
+   * Kedua workflow aplikasi (`.github/workflows/staging.yml` dan `.github/workflows/production.yml`) menerapkan `paths-ignore` untuk `docs/**`, `apps/docs/**`, `**/*.md`, `.env.example`, `.github/PULL_REQUEST_TEMPLATE.md`, dan `.github/workflows/docs.yml`.
+   * Dengan aturan ini, perubahan yang hanya menyentuh dokumentasi tidak pernah memicu rebuild 6 kontainer backend, migrasi database, maupun restart layanan produksi di VPS.
+
 ---
 
 ## 4. Pelajaran Kritis Operasional: Caddy Configuration & In-Memory Cache
 
-> [!WARNING] Catatan Penanganan Insiden Caddy (Incident Retrospective)
-> Saat melakukan deployment perubahan konfigurasi Caddyfile atau penggantian berkas statis frontend:
-> 1. **Perilaku Docker Compose:** Docker Compose hanya mendeteksi perubahan konfigurasi kontainer pada file YAML. Jika image tag kontainer Caddy (`caddy:2-alpine`) tidak berubah, Docker Compose akan menandai Caddy sebagai *up-to-date* dan **TIDAK AKAN me-restart kontainer Caddy**.
-> 2. **In-Memory Cache Caddy:** Caddy memuat konfigurasi `Caddyfile` ke dalam memori RAM saat proses awal dinyalakan. Jika file `Caddyfile` yang di-mount berubah, Caddy tetap menggunakan konfigurasi lama di memori hingga diperintahkan *reload* (wajib menyertakan flag `--adapter caddyfile`).
-> 3. **Solusi Standar:** Setiap skrip dan workflow deployment menyertakan perintah eksplisit pemuatan ulang Caddy:
->    ```bash
->    docker exec mojiji_caddy_server_staging caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile 2>/dev/null || docker restart mojiji_caddy_server_staging
->    ```
+:::warning[Penanganan Insiden Caddy (In-Memory Cache)]
+Saat melakukan deployment perubahan konfigurasi `Caddyfile` atau penggantian berkas statis frontend:
+1. **Perilaku Docker Compose:** Docker Compose hanya mendeteksi perubahan konfigurasi kontainer pada file YAML. Jika image tag kontainer Caddy (`caddy:2-alpine`) tidak berubah, Docker Compose akan menandai Caddy sebagai *up-to-date* dan **tidak akan me-restart kontainer Caddy**.
+2. **In-Memory Cache Caddy:** Caddy memuat konfigurasi `Caddyfile` ke dalam memori RAM saat proses awal dinyalakan. Jika file `Caddyfile` yang di-mount berubah, Caddy tetap menggunakan konfigurasi lama di memori hingga diperintahkan *reload* (wajib menyertakan flag `--adapter caddyfile`).
+3. **Solusi Standar:** Setiap skrip dan workflow deployment menyertakan perintah eksplisit pemuatan ulang Caddy:
+   ```bash
+   docker exec mojiji_caddy_server_staging caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile 2>/dev/null || docker restart mojiji_caddy_server_staging
+   ```
+:::
 
 ---
 
@@ -162,7 +174,7 @@ docker ps --format "table {{.Names}}\t{{.Status}}"
 ```
 
 ### B. Memeriksa Log Aplikasi & Kesehatan Berkala (Troubleshooting Error)
-Selain pemeriksaan otomatis terjadwal setiap 6 jam oleh **`.github/workflows/health-monitor.yml`** (`MJ-181`), pemantauan manual dapat dilakukan melalui `./infra/scripts/check-health.sh all` atau memeriksa log masing-masing kontainer dengan opsi `--tail 100` dan `-f` (*follow*):
+Selain pemeriksaan otomatis terjadwal setiap 6 jam oleh **`.github/workflows/health-monitor.yml`**, pemantauan manual dapat dilakukan melalui `./infra/scripts/check-health.sh all` atau memeriksa log masing-masing kontainer dengan opsi `--tail 100` dan `-f` (*follow*):
 ```bash
 # Cek kesehatan seluruh endpoint Production & Staging sekaligus
 ./infra/scripts/check-health.sh all
@@ -212,7 +224,7 @@ Jika rilis terbaru menimbulkan bug kritis di lingkungan Staging maupun Productio
 ```mermaid
 flowchart TD
     Issue["Insiden / Bug Kritis Ditemukan Pasca Deploy"] --> Check["Periksa Ketersediaan .last_good_tag"]
-    Check --> Action["Eksekusi ./infra/scripts/rollback.sh staging"]
+    Check --> Action["Eksekusi ./infra/scripts/rollback.sh production"]
     Action --> ReadTag["Ambil Tag Stabil Sebelumnya"]
     ReadTag --> Recreate["docker compose up -d dengan Tag Lama"]
     Recreate --> ReloadCaddy["docker restart / reload caddy"]
@@ -229,13 +241,13 @@ flowchart TD
    ```
 2. Masuk ke direktori lingkungan terkait dan jalankan skrip pemulihan darurat:
    ```bash
-   # Untuk Staging:
-   cd /home/aji/mojiji-staging
-   ./infra/scripts/rollback.sh staging
-
    # Untuk Production:
    cd /home/aji/mojiji-production
    ./infra/scripts/rollback.sh production
+
+   # Untuk Staging:
+   cd /home/aji/mojiji-staging
+   ./infra/scripts/rollback.sh staging
    ```
 3. Skrip akan membaca tag stabil dari `.last_good_tag`, menghidupkan kembali kontainer versi sebelumnya, memuat ulang Caddy (`--adapter caddyfile`), dan mengonfirmasi respons status `200 OK`. Untuk panduan langkah demi langkah insiden dan restore database, rujuk [`runbook.md`](runbook.md).
 
@@ -261,4 +273,4 @@ Untuk menjaga kesinambungan antar-peran dalam tim Mojiji:
    * Verifikasi pengujian Staging dapat dilakukan kapan saja di `https://staging.mojiji.web.id` (Mode Always-On) tanpa perlu meminta DevOps menyalakan server secara manual.
 
 ---
-*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-090** (Minggu 7), pembaruan 6 layanan Sprint 2, dan finalisasi dokumentasi deployment **MJ-199** (Minggu 13).*
+*Dikelola oleh Tim DevOps Mojiji AnimeList.*
