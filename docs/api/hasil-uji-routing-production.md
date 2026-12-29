@@ -1,15 +1,16 @@
 ---
-title: "Laporan Uji Routing API Gateway Production (MJ-172)"
-sidebar_position: 8
+title: "Laporan Uji Routing API Gateway Production"
+sidebar_label: "Uji Routing Gateway"
+sidebar_position: 9
+description: "Hasil pengujian 46 skenario routing, anti-spoofing, gerbang autentikasi 401 untuk mutasi campuran, dan CRUD lintas 6 microservices pada mojiji.web.id."
 tags: [backend, api-gateway, routing, security, production, testing, docusaurus]
 ---
 
-# Laporan Uji Routing API Gateway Seluruh Service di Production (`MJ-172`)
+# Laporan Uji Routing API Gateway Production
 
-* **Tiket:** `MJ-172` — Pastikan routing gateway semua service
-* **PIC / Role:** Syafii (Backend)
-* **Tanggal Pengujian:** 20 Desember 2026
-* **Target Pengujian:** `https://mojiji.web.id` (Rilis `v1.1.0` — `main` `5b537d6`) + verifikasi perbaikan lokal `services/api-gateway`
+* **Pemilik:** Tim Backend Engineering
+* **Tanggal Pengujian:** 20 Desember 2026 (verifikasi lanjutan live pada `v1.2.0`, 29 Desember 2026)
+* **Target Pengujian:** `https://mojiji.web.id` + pengujian integrasi `services/api-gateway`
 
 ---
 
@@ -22,7 +23,7 @@ Pengujian mencakup **46 skenario** terhadap seluruh 6 layanan di balik API Gatew
 | Health Check Lintas Service (`/api/*/health`) | 8 | **8/8 PASS (`200 OK`)** | Lengkap mencakup alias plural/singular |
 | Rute Publik (`catalog`, `comments GET`, `public-profiles`, `public-key`) | 5 | **5/5 PASS (`200 OK`)** | Selaras dengan kontrak API |
 | Gerbang Tamu & Anti-Spoofing (`x-user-id` & `x-internal-key` palsu) | 14 | **11/14 `401`**, **3/14 `403`** | Diperbaiki di `api-gateway` (`requireAuthForMutations`) |
-| Registrasi, Login Case-Insensitive (`MJ-173`), & Profil (`PATCH /users/me`) | 4 | **4/4 PASS** | Cookie `mj_session` HttpOnly + Secure aktif |
+| Registrasi, Login Case-Insensitive, & Profil (`PATCH /users/me`) | 4 | **4/4 PASS** | Cookie `mj_session` HttpOnly + Secure aktif |
 | Rute Terlindungi Tracker, Comments, Notifications (CRUD + Cleanup) | 13 | **13/13 PASS** | `GET /api/tracker/activities` mengembalikan `{ activities, pagination }` |
 | Logout, Invalidation Sesi, & Fallback `404 NOT_FOUND` | 2 | **2/2 PASS** | Sesi berakhir mengembalikan `401 UNAUTHORIZED` |
 
@@ -72,11 +73,11 @@ Akun dummy sementara didaftarkan (`POST /api/auth/register` → `201`), masuk de
 * `tracker-service`: `POST /api/tracker` (`201`), `GET /api/tracker?status=watching` (`200`), `POST /api/tracker/:id/increment` (`200`), `GET /api/tracker/activities` (`200`), `DELETE /api/tracker/:id` (`204`), `DELETE /api/tracker/activities` (`200`).
 * `interaction-service`: `POST /api/comments/anime/20` (`201`), `GET /api/comments/me` (`200`), `DELETE /api/comments/:id` (`204`).
 * `notification-service`: `POST /api/notifications/reminders` (`201`), `GET /api/notifications/reminders?status=pending` (`200`), `DELETE /api/notifications/reminders/:id` (`204`).
-* Rute tidak dikenal `GET /api/unknown-route-mj172` → `404 NOT_FOUND`.
+* Rute tidak dikenal `GET /api/unknown-route-check` → `404 NOT_FOUND`.
 
 ---
 
-## 3. Temuan Bug & Perbaikan yang Diterapkan (`MJ-172`)
+## 3. Temuan Bug & Perbaikan yang Diterapkan
 
 * **Akar Masalah:** API Gateway sebelumnya tidak memasang middleware `requireAuth` untuk metode mutasi (`POST`/`DELETE`) pada prefix `/api/comments` dan `/api/interaction` (karena `GET` publik berbagi prefix yang sama). Akibatnya, saat `PROD_INTERNAL_KEY` aktif di Production, permintaan tamu ke `POST`/`DELETE /api/comments/*` lolos ke `interaction-service` tanpa `x-internal-key` dan ditolak `verifyInternalAccess` dengan `403 FORBIDDEN` sebelum sempat mencapai `requireAuth` (`401 UNAUTHORIZED`).
 * **Perbaikan:**
@@ -84,4 +85,4 @@ Akun dummy sementara didaftarkan (`POST /api/auth/register` → `201`), masuk de
   2. Memasang `app.use("/api/comments", requireAuthForMutations)` dan `app.use("/api/interaction", requireAuthForMutations)` di `services/api-gateway/src/index.js`.
   3. Menambahkan skenario unit test #7 di `services/api-gateway/tests/gateway.test.js` dan memverifikasi integrasi HTTP langsung pada gateway bahwa tamu yang memanggil `POST`/`DELETE` komentar serta `GET /api/comments/me` kini ditolak `401 UNAUTHORIZED`.
 
-*(Catatan rilis: perbaikan gateway ini masuk melalui PR ke `develop` dan akan aktif di `https://mojiji.web.id` pada sinkronisasi `develop` → `main` berikutnya.)*
+*(Status rilis: perbaikan gateway ini telah aktif di Production `https://mojiji.web.id` sejak rilis final **`v1.2.0`** dan terverifikasi kembali pada [cek-akhir-production.md](cek-akhir-production.md).)*

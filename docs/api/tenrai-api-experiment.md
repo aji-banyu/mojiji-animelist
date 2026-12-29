@@ -1,22 +1,23 @@
 ---
-title: "Eksperimen Tenrai API & Caching (MJ-009)"
-sidebar_position: 3
+title: "Riset Integrasi Tenrai API & Strategi Caching"
+sidebar_label: "Riset Tenrai API & Caching"
+sidebar_position: 7
+description: "Hasil evaluasi struktur respons Tenrai API v1, batasan rate limit publik (4 req/detik & 120 req/menit), dan arsitektur caching Upstash Redis pada Catalog Service."
 tags: [backend, catalog, tenrai, caching, redis, docusaurus]
 ---
 
-# Tenrai API Experiment — MJ-009
+# Riset Integrasi Tenrai API & Strategi Caching
 
 ## 1. Informasi Pengujian
 
 | Item            | Keterangan                                    |
 | --------------- | --------------------------------------------- |
 | Project         | Mojiji AnimeList                              |
-| Ticket          | MJ-009                                        |
 | API Provider    | Tenrai API                                    |
 | API Version     | v1                                            |
 | Base URL        | `https://api.tenrai.org/v1`                   |
-| Jenis Pengujian | Pengujian manual endpoint API                 |
-| Status          | Pengujian pencarian dan detail anime berhasil |
+| Jenis Pengujian | Evaluasi struktur endpoint & batas rate limit |
+| Status          | Terintegrasi di `catalog-service` (`v1.2.0`)  |
 
 ## 2. Tujuan
 
@@ -137,8 +138,9 @@ flowchart TD
     I -->|Stale Tidak Ada| K["Return Error Terstandar<br/>(429 / 502 / 504)"]
 ```
 
-> [!WARNING]
-> Kuota publik Tenrai API dibatasi maksimum 4 request/detik dan 120 request/menit per IP. Seluruh pengguna Mojiji berbagi 1 IP server yang sama di VPS, sehingga implementasi Redis Caching dan throttling antrean bersifat wajib (*mandatory*).
+:::warning[Batasan Rate Limit Publik Tenrai API]
+Kuota publik Tenrai API dibatasi maksimum 4 request/detik dan 120 request/menit per IP. Seluruh pengguna Mojiji berbagi 1 IP server yang sama di VPS, sehingga implementasi Redis Caching dan throttling antrean bersifat wajib (*mandatory*).
+:::
 
 
 Berdasarkan dokumentasi resmi Tenrai API yang ditinjau, batas permintaan publik yang didokumentasikan adalah:
@@ -152,7 +154,7 @@ Berdasarkan dokumentasi resmi Tenrai API yang ditinjau, batas permintaan publik 
 
 Jika menerima respons `429`, klien perlu menghormati waktu tunggu yang ditunjukkan oleh header `Retry-After` apabila tersedia, sebelum mencoba kembali.
 
-**Catatan:** angka di atas berasal dari dokumentasi resmi, bukan hasil pengujian beban atau pengujian rate limit secara langsung. Eksperimen MJ-009 ini belum memverifikasi batas tersebut melalui pengiriman request berulang.
+**Catatan:** angka di atas berasal dari dokumentasi resmi Tenrai API. Verifikasi performa cache produksi dan uji beban paralel 8 request terhadap `RateLimitedQueue(4)` tercatat pada [performa-dan-batas-hosting.md](performa-dan-batas-hosting.md).
 
 ## 6. Kendala dan Batas Pengujian
 

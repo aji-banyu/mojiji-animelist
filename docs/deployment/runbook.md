@@ -1,6 +1,8 @@
 ---
-title: "Runbook Operasional Peladen: Deploy Ulang, Rollback, Log & Backup"
-sidebar_position: 14
+title: "Runbook Operasional Peladen"
+sidebar_label: "Runbook Operasional"
+sidebar_position: 12
+description: "Panduan cepat copy-paste operasi harian dan insiden VPS: cek /health, baca log, restart kontainer, deploy ulang, rollback, hemat RAM, dan restore backup pg_dump."
 tags: [infrastruktur, devops, runbook, sop, rollback, logs, backup, ram, staging, production]
 ---
 
@@ -32,15 +34,16 @@ flowchart TD
   ssh -p 21185 aji@31.59.119.246
   ```
 * **Direktori Kerja di VPS:**
-  * **Staging (`staging.mojiji.web.id`):** `/home/aji/mojiji-staging` (`infra/compose/docker-compose.server.yml`, port internal `4000–4005`)
   * **Production (`mojiji.web.id`):** `/home/aji/mojiji-production` (`infra/compose/docker-compose.prod.yml`, project `-p mojiji-prod`, port internal `5000–5005`)
+  * **Staging (`staging.mojiji.web.id`):** `/home/aji/mojiji-staging` (`infra/compose/docker-compose.server.yml`, port internal `4000–4005`)
   * **Backup Database Production:** `/home/aji/mojiji-production/backups/`
+  * **Portal Dokumentasi (`docs.mojiji.web.id`):** Di-host terpisah di **GitHub Pages** (`.github/workflows/docs.yml`), tidak membutuhkan SSH VPS.
 
-> [!CAUTION]
-> **Aturan Keselamatan VPS:**
-> 1. **Jangan** pernah menjalankan `docker build` atau `npm run build` di VPS (build hanya di GitHub Actions).
-> 2. **Jangan** pernah menjalankan `docker compose down -v` atau `docker volume rm compose_caddy_data` (menghapus sertifikat HTTPS Let's Encrypt).
-> 3. **Jangan** mengeksekusi `dbmate down` otomatis di Production saat rollback aplikasi.
+:::danger[Aturan Keselamatan VPS]
+1. **Jangan** pernah menjalankan `docker build` atau `npm run build` di VPS (build hanya di GitHub Actions).
+2. **Jangan** pernah menjalankan `docker compose down -v` atau `docker volume rm compose_caddy_data` (menghapus sertifikat HTTPS Let's Encrypt).
+3. **Jangan** mengeksekusi `dbmate down` otomatis di Production saat rollback aplikasi.
+:::
 
 ---
 
@@ -113,6 +116,7 @@ Jika yang perlu disegarkan adalah **Caddy Reverse Proxy**:
 ### A. Cara Utama Tanpa SSH (Direkomendasikan)
 * **Production:** Buka GitHub **Actions → `Production Pipeline (Build, Backup & Release)` → Run workflow** pada branch **`main`** (otomatis build frontend/backend, backup `pg_dump`, migrasi `dbmate up`, `up -d`, reload Caddy, dan verifikasi `/health`).
 * **Staging:** Merge PR ke `develop` (memicu `Staging Pipeline`).
+* **Portal Dokumentasi (`docs.mojiji.web.id`):** Merge perubahan `docs/**` atau `apps/docs/**` ke `main` (atau jalankan **Actions → `Docs Portal (Docusaurus -> GitHub Pages)`**). Berkat `paths-ignore`, pembaruan docs saja tidak memicu deploy ulang VPS.
 
 ### B. Deploy Ulang Langsung di VPS (Memakai Image GHCR yang Sudah Ada)
 Pastikan tag image target (`prod-<sha>` / `staging-<sha>` atau `latest`) sudah tersedia di GHCR (lihat `.last_good_tag` untuk tag stabil saat ini):
@@ -200,11 +204,11 @@ Jika beban RAM host VPS melampaui 75% (`>= 1.536 MB`), matikan sementara 6 backe
 
 Setiap kali `production.yml` atau `deploy.sh production` berjalan, sistem otomatis membuat dump SQL polos (*plain SQL*) sebelum migrasi di `/home/aji/mojiji-production/backups/mojiji_prod_backup_YYYYMMDD_HHMMSS.sql`.
 
-> [!WARNING]
-> **Prosedur Wajib Sebelum Restore ke Production:**
-> 1. **Uji pulihkan dulu ke database lokal** (PostgreSQL Docker dev) untuk memastikan berkas `.sql` utuh dan tidak rusak.
-> 2. Ambil **snapshot backup kondisi terbaru** sebelum menimpa data saat ini agar masih bisa kembali bila terjadi kesalahan.
-> 3. Gunakan container `postgres:17-alpine` + `psql` (karena format dump dari `production.yml` adalah plain SQL `.sql`, bukan format custom `-Fc`).
+:::warning[Prosedur Wajib Sebelum Restore ke Production]
+1. **Uji pulihkan dulu ke database lokal** (PostgreSQL Docker dev) untuk memastikan berkas `.sql` utuh dan tidak rusak.
+2. Ambil **snapshot backup kondisi terbaru** sebelum menimpa data saat ini agar masih bisa kembali bila terjadi kesalahan.
+3. Gunakan container `postgres:17-alpine` + `psql` (karena format dump dari `production.yml` adalah plain SQL `.sql`, bukan format custom `-Fc`).
+:::
 
 ### A. Daftar Berkas Backup yang Tersedia
 ```bash
@@ -251,20 +255,20 @@ docker run --rm -v "$(pwd)/.env:/tmp/.env:ro" -v "$(pwd)/backups:/backups:ro" po
      ```
    * Jika proyek sempat berstatus *Paused*, klik **Restore Project** di dashboard Supabase minimal 15 menit sebelum sesi demo.
 2. **Memantau Kuota Upstash Redis (`500.000` commands/bulan & `250 MB`):**
-   * Periksa metrik *Monthly Commands* dan *Data Size* di `https://console.upstash.com` setiap awal pekan dan H-1 demo (audit aktual `MJ-164`: `420` commands/bulan = `0.08%`).
+   * Periksa metrik *Monthly Commands* dan *Data Size* di `https://console.upstash.com` setiap awal pekan dan H-1 demo (audit aktual: `420` commands/bulan = `0.08%`).
    * Jika Upstash mendekati batas atau sementara tidak dapat diakses, `catalog-service`, `api-gateway`, dan `user-service` memiliki *graceful fallback* sehingga layanan tetap beroperasi. Rincian lengkap ambang batas dan mitigasi tercatat pada [`batas-hosting.md`](batas-hosting.md).
 
 ---
 
 ## 9. Verifikasi Review & Keterbacaan Runbook Bersama Rekan Tim
 
-Sesuai Acceptance Criteria tiket **MJ-183** (*"Anggota lain bisa mengikuti runbook"*) dan **MJ-199** (*peer review Backend*):
+Runbook ini telah ditinjau oleh rekan lintas-peran untuk memastikan prosedur darurat dapat dijalankan tanpa ketergantungan pada satu operator:
 
 | Parameter Verifikasi | Catatan Aktual |
 | :--- | :--- |
-| **Review PR Runbook (`MJ-183`)** | **Approved** oleh `andika-as` (Frontend) pada **19 Desember 2026** (`PR #474`) |
-| **Peer Review Deployment Final (`MJ-199`)** | **Approved** oleh `spycy123` (Syafii — Backend / Secondary DevOps) pada **23 Desember 2026** (`PR #488`) |
+| **Review Keterbacaan Runbook** | **Approved** oleh `andika-as` (Frontend) pada **19 Desember 2026** (`PR #474`) |
+| **Peer Review Operasional Final** | **Approved** oleh `spycy123` (Syafii, Backend / Secondary DevOps) pada **23 Desember 2026** (`PR #488`) |
 | **Status Kesiapan Prosedur** | Seluruh perintah `check-health.sh`, `deploy.sh`, `rollback.sh`, `staging-up/down.sh`, `caddy reload --adapter caddyfile`, dan restore `psql` selaras dengan konfigurasi live VPS |
 
 ---
-*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-183** (Minggu 12) dan finalisasi **MJ-199** (Minggu 13).*
+*Dikelola oleh Tim DevOps Mojiji AnimeList.*

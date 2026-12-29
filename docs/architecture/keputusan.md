@@ -1,27 +1,27 @@
 ---
-title: "Catatan Keputusan Arsitektur & Pelajaran Teknis (MJ-208)"
+title: "Catatan Keputusan Arsitektur & Pelajaran Teknis"
+sidebar_label: "Keputusan Arsitektur (ADR)"
 sidebar_position: 6
+description: "Architecture Decision Records (ADR-01 hingga ADR-06), trade-off microservices, Next.js static export, Caddy, JWT Redis blacklist, Supabase pooler, dan pelajaran teknis."
 tags: [architecture, adr, lessons-learned, backend, microservices, cache, security, docusaurus]
 ---
 
-# Catatan Keputusan Arsitektur dan Pelajaran Teknis — Mojiji AnimeList
+# Catatan Keputusan Arsitektur & Pelajaran Teknis
 
 ## 1. Informasi Dokumen
 
 | Kolom | Nilai |
 | :--- | :--- |
 | **Proyek** | Mojiji AnimeList |
-| **Tiket** | `MJ-208` — Catatan keputusan arsitektur dan pelajaran teknis |
-| **Pemilik** | Syafii (Backend) |
-| **Prasyarat** | `MJ-207` (Rapikan repo backend — Done) |
-| **Tanggal Penyusunan** | 20 Desember 2026 |
+| **Pemilik** | Tim Backend & Arsitektur |
+| **Rilis Acuan** | Production Final `v1.2.0` (`https://mojiji.web.id`) |
 | **Target Pembaca** | Seluruh tim (Backend, Frontend, DBA, QA, DevOps, UI/UX) |
 
 ---
 
 ## 2. Keputusan Arsitektur Penting & Alasannya
 
-### ADR-01 — Microservices Domain + API Gateway Tunggal
+### ADR-01: Microservices Domain + API Gateway Tunggal
 
 * **Keputusan:** Memecah backend menjadi 6 layanan Node.js (Express 5) independen dalam satu monorepo (`api-gateway`, `user-service`, `catalog-service`, `tracker-service`, `interaction-service`, dan `notification-service`), dengan satu schema PostgreSQL terpisah per layanan ber-database (`user_service`, `tracker_service`, `interaction_service`, `notification_service`).
 * **Pertimbangan & Alasan:**
@@ -31,7 +31,7 @@ tags: [architecture, adr, lessons-learned, backend, microservices, cache, securi
 
 ---
 
-### ADR-02 — Next.js Static Export (`output: "export"`) + Caddy Web Server
+### ADR-02: Next.js Static Export (`output: "export"`) + Caddy Web Server
 
 * **Keputusan:** Menggunakan mode *static export* pada `apps/web` (menghasilkan berkas HTML/JS/CSS statis murni di `out/`) dan menyajikannya langsung via Caddy tanpa kontainer Next.js runtime/SSR.
 * **Pertimbangan & Alasan:**
@@ -41,19 +41,19 @@ tags: [architecture, adr, lessons-learned, backend, microservices, cache, securi
 
 ---
 
-### ADR-03 — Caddy Reverse Proxy & Isolasi Jaringan Staging vs Production
+### ADR-03: Caddy Reverse Proxy & Isolasi Jaringan Production vs Staging
 
 * **Keputusan:** Menggunakan satu kontainer Caddy (`caddy:2-alpine`) sebagai terminasi HTTPS/TLS otomatis (Let's Encrypt) untuk `mojiji.web.id` dan `staging.mojiji.web.id`, sementara trafik internal antar-kontainer Production dipisahkan ke jaringan Docker eksternal `mojiji_prod_internal` dengan penamaan host eksplisit (`http://mojiji_<service>_server_production:500x`).
 * **Pertimbangan & Alasan:**
   * Menghindari duplikasi setup Certbot/Nginx di VPS sempit dan memastikan satu pintu masuk seragam (`/api/*` menuju `api-gateway`, sisanya ke static files `/srv`).
-  * Penamaan DNS jaringan default Compose sempat berpotensi menimbulkan konflik resolusi service antara kontainer Staging dan Production jika berada di bridge Docker yang sama; pemisahan `mojiji_prod_internal` memastikan Gateway Production tidak pernah salah me-route request ke kontainer Staging (`MJ-180`).
+  * Penamaan DNS jaringan default Compose sempat berpotensi menimbulkan konflik resolusi service antara kontainer Staging dan Production jika berada di bridge Docker yang sama; pemisahan `mojiji_prod_internal` memastikan Gateway Production tidak pernah salah me-route request ke kontainer Staging.
 * **Konsekuensi (*Trade-off*):** Pengaturan jaringan `mojiji_prod_internal` dan `compose_default` harus dibuat sebagai *external networks* terlebih dahulu di VPS sebelum `docker compose up`.
 
 ---
 
-### ADR-04 — Sesi Cookie `HttpOnly` JWT, Anti-Spoofing Gateway, & Blacklist Token di Redis
+### ADR-04: Sesi Cookie `HttpOnly` JWT, Anti-Spoofing Gateway, & Blacklist Token di Redis
 
-* **Keputusan:** Autentikasi klien menggunakan cookie `HttpOnly`, `SameSite=Lax`, `Secure` (di Staging/Production) berisi JWT 7 hari dengan klaim unik `jti` (plus dukungan `Authorization: Bearer` untuk API client/Postman). Verifikasi sesi dan pencabutan token dilakukan di `api-gateway`, lalu diteruskan ke downstream lewat header tepercaya (`x-user-id`, `x-user-name`, `x-user-email`) yang diamankan dengan `x-internal-key` (**fail-closed** di `production`). Saat `POST /api/auth/logout`, token aktif dicabut ke blacklist Redis (`auth:revoked:jti:<jti>`) selama sisa masa berlakunya (`OBS-PROD-01` / `MJ-189`).
+* **Keputusan:** Autentikasi klien menggunakan cookie `HttpOnly`, `SameSite=Lax`, `Secure` (di Production/Staging) berisi JWT 7 hari dengan klaim unik `jti` (plus dukungan `Authorization: Bearer` untuk API client/Postman). Verifikasi sesi dan pencabutan token dilakukan di `api-gateway`, lalu diteruskan ke downstream lewat header tepercaya (`x-user-id`, `x-user-name`, `x-user-email`) yang diamankan dengan `x-internal-key` (**fail-closed** di `production`). Saat `POST /api/auth/logout`, token aktif dicabut ke blacklist Redis (`auth:revoked:jti:<jti>`) selama sisa masa berlakunya.
 * **Pertimbangan & Alasan:**
   * Cookie `HttpOnly` melindungi token sesi dari pencurian via JavaScript/XSS di browser.
   * Gateway membersihkan header `x-user-*` dari luar sebelum mengekstrak JWT, sehingga klien eksternal tidak bisa memalsukan identitas pengguna (`SEC-01`).
@@ -62,7 +62,7 @@ tags: [architecture, adr, lessons-learned, backend, microservices, cache, securi
 
 ---
 
-### ADR-05 — Supabase PostgreSQL Session Pooler & Pool Ketat `max: 3` per Service
+### ADR-05: Supabase PostgreSQL Session Pooler & Pool Ketat `max: 3` per Service
 
 * **Keputusan:** Menggunakan PostgreSQL terkelola di Supabase lewat Session Pooler terpisah per lingkungan (Staging & Production), migrasi berurutan via **Dbmate** (`001` s.d. `008`), dan membatasi pool koneksi `pg` menjadi `max: 3` per microservice ber-DB (`4 x 3 = 12` koneksi maksimum per lingkungan) lengkap dengan `keepAlive`, `idleTimeoutMillis: 15000`, `connectionTimeoutMillis: 5000`, dan `1x` retry pada error jaringan transien.
 * **Pertimbangan & Alasan:**
@@ -72,11 +72,11 @@ tags: [architecture, adr, lessons-learned, backend, microservices, cache, securi
 
 ---
 
-### ADR-06 — Cache-Aside Upstash Redis & Ketahanan Tenrai API
+### ADR-06: Cache-Aside Upstash Redis & Ketahanan Tenrai API
 
 * **Keputusan:** `catalog-service` menerapkan strategi *cache-aside* dengan **Upstash Redis** (isolasi `REDIS_KEY_PREFIX`: `mojiji_local:`, `mojiji_staging:`, `mojiji_prod:`), TTL bertingkat (`3600s` pencarian, `86400s` detail, `604800s` salinan `:stale`), pembatas antrean **`RateLimitedQueue(4)`** (maks 4 request/detik ke Tenrai), timeout `8000 ms`, `1x` retry hanya pada error jaringan/`5xx`/timeout, dan **tidak mengulang** `HTTP 429`.
 * **Pertimbangan & Alasan:**
-  * Menjaga pemakaian kuota gratis Upstash sangat hemat (~0,08% dari 500.000 commands/bulan pada audit `MJ-190`) dan memangkas latensi berulang ke di bawah target NFR `< 300 ms` (`50–128 ms` `X-Cache: HIT`).
+  * Menjaga pemakaian kuota gratis Upstash sangat hemat (~0,08% dari 500.000 commands/bulan) dan memangkas latensi berulang ke di bawah target NFR `< 300 ms` (`50–128 ms` `X-Cache: HIT`).
   * Melindungi aplikasi saat upstream Tenrai lambat atau limit tercapai dengan menyajikan `:stale` fallback (`X-Cache: STALE`) atau merespons `429 RATE_LIMITED` + header `Retry-After` secara bersih tanpa *retry storm*.
 * **Konsekuensi (*Trade-off*):** Pembaruan data katalog dari upstream baru terlihat setelah TTL cache berakhir (1 jam untuk pencarian, 24 jam untuk detail).
 
@@ -88,12 +88,12 @@ tags: [architecture, adr, lessons-learned, backend, microservices, cache, securi
    * Inkonsistensi nilai status `tracker_service.trackers` antara huruf besar (`WATCHING`, `PAUSED`) dan huruf kecil (`watching`, `on_hold`, `reading`) serta ketidakcocokan penamaan schema (`interaction_svc` vs `interaction_service`) sempat menimbulkan kegagalan constraint di awal Sprint 2.
    * Penyelarasan kontrak sejak dini dan migrasi normalisasi terstruktur (`005` & `006`) menghilangkan bug lintas layer Frontend–Backend–Database.
 2. **Jangan Mendahului Pipeline Migrasi Secara Manual:**
-   * Menjalankan migrasi SQL manual ke database staging/production sebelum commit masuk branch memicu benturan `schema_migrations_pkey` (`23505`) saat CI Dbmate berjalan otomatis. Seluruh migrasi wajib mengalir tunggal lewat repo (`develop`/`main`) + `pre-migration pg_dump` (`MJ-174`).
+   * Menjalankan migrasi SQL manual ke database staging/production sebelum commit masuk branch memicu benturan `schema_migrations_pkey` (`23505`) saat CI Dbmate berjalan otomatis. Seluruh migrasi wajib mengalir tunggal lewat repo (`develop`/`main`) + `pre-migration pg_dump`.
 3. **Bedakan Kapan Sistem Harus *Fail-Closed* vs *Fail-Open*:**
    * Jalur otorisasi internal (`INTERNAL_KEY` di production) dan fallback penyimpanan komentar in-memory wajib bersifat **fail-closed** (menolak request / memaksa error DB terlihat, bukan diam-diam menulis data ke RAM yang akan hilang saat restart).
    * Sebaliknya, lapisan cache dan token revocation Redis wajib bersifat **fail-open** dengan timeout pendek dan `enableOfflineQueue: false` agar gangguan Redis tidak menjatuhkan API utama maupun menghabiskan memori Node.js.
 4. **Pemisahan Gerbang `401` (Gateway) dan `403` (Internal Service) pada Rute Campuran:**
-   * Pada endpoint dengan `GET` publik dan mutasi privat (`/api/comments*`), melewatkan permintaan mutasi tanpa login ke downstream service yang memakai `verifyInternalAccess` membuat tamu mendapat `403 FORBIDDEN` alih-alih `401 UNAUTHORIZED`. Penambahan middleware `requireAuthForMutations` di API Gateway (`MJ-172`) menutup celah ini dengan rapi.
+   * Pada endpoint dengan `GET` publik dan mutasi privat (`/api/comments*`), melewatkan permintaan mutasi tanpa login ke downstream service yang memakai `verifyInternalAccess` membuat tamu mendapat `403 FORBIDDEN` alih-alih `401 UNAUTHORIZED`. Penambahan middleware `requireAuthForMutations` di API Gateway menutup celah ini dengan rapi.
 5. **Ketergantungan ke API Publik Eksternal di Pipeline CI Sangat Rentan terhadap Shared IP Rate Limit:**
    * Pemanggilan langsung ke `api.tenrai.org` dari runner CI (`ubuntu-latest` GitHub Actions) sesekali memicu `HTTP 429` pada uji regresi Newman ketika beberapa endpoint katalog (pencarian + detail yang memanggil `/full`, `/characters`, dan `/staff`) ditembak rapat dalam hitungan detik dari IP shared runner.
 6. **Guard Entrypoint `if (require.main === module)` Sejak Awal Mempermudah Pengujian Otomatis:**

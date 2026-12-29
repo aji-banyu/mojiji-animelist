@@ -1,16 +1,16 @@
 ---
-title: "Kontrak API MVP Final (MJ-098)"
-sidebar_position: 1
-tags: [backend, api, contract, rest-api, mvp, docusaurus]
+title: "Kontrak API Inti (Auth, Catalog, Tracker)"
+sidebar_label: "Kontrak API Inti"
+sidebar_position: 2
+description: "Spesifikasi lengkap REST API Authentication, User Profile & Media, Catalog Discovery (Tenrai + Redis), Watchlist Tracker, Activity Log, dan Health Check."
+tags: [backend, api, contract, rest-api, auth, catalog, tracker, docusaurus]
 ---
 
-# API Contract MVP — Mojiji AnimeList
+# Kontrak API Inti (Auth, Catalog, Tracker)
 
-* **Status:** Final MVP (Terverifikasi & Sesuai Kode Produksi)
-* **Scope:** Authentication, User Profile, Catalog Discovery, Tracker Service, dan Health Check
-* **Acuan:** Mojiji PRD Revisi 4, bagian 18 — API Overview & Tiket MJ-098
-* **Pemilik Dokumen:** Syafii (Backend)
-* **Reviewer:** Andika (Frontend), Nadia (QA)
+* **Status:** Final Production (`v1.2.0`, terverifikasi sesuai kode live)
+* **Lingkup:** Authentication, User Profile & Media, Catalog Discovery, Watchlist Tracker, Activity Log, dan Health Check
+* **Pemilik Dokumen:** Tim Backend Mojiji AnimeList
 
 ---
 
@@ -20,14 +20,14 @@ tags: [backend, api, contract, rest-api, mvp, docusaurus]
 sequenceDiagram
     autonumber
     actor User as Klien / Browser
-    participant Caddy as Caddy Reverse Proxy
-    participant Gateway as API Gateway (:4000)
-    participant Service as Microservices (:4001 - :4003)
+    participant Caddy as Caddy Reverse Proxy (mojiji.web.id)
+    participant Gateway as API Gateway (:5000 / :4000)
+    participant Service as Microservices (:5001-:5005 / :4001-:4005)
     participant Storage as PostgreSQL / Redis / Tenrai
 
     User->>Caddy: Permintaan HTTPS (/api/*)
     Caddy->>Gateway: Reverse Proxy (Penerusan Lokal)
-    Note over Gateway: 1. Pembersihan Header Spoofing<br/>2. Ekstraksi & Verifikasi JWT Sesi
+    Note over Gateway: 1. Pembersihan Header Spoofing<br/>2. Ekstraksi & Verifikasi JWT + Redis Blacklist
     alt Sesi Valid / Endpoint Publik
         Gateway->>Service: Teruskan + Inject X-User-Id & X-Internal-Key
         Service->>Storage: Operasi DB / Cache / Tenrai API
@@ -40,8 +40,9 @@ sequenceDiagram
     end
 ```
 
-> [!IMPORTANT]
-> Seluruh endpoint privat (`/api/users/me`, `/api/tracker/*`) wajib melalui verifikasi sesi terpusat di API Gateway. Klien eksternal dilarang memanipulasi header identitas (`X-User-Id`) secara langsung.
+:::warning[Verifikasi Sesi Terpusat di API Gateway]
+Seluruh endpoint privat (`/api/users/me`, `/api/tracker/*`, mutasi komentar, dan pengingat) wajib melalui verifikasi sesi terpusat di API Gateway. Klien eksternal dilarang memanipulasi header identitas (`X-User-Id`) secara langsung.
+:::
 
 
 1. **Prefix API:** Seluruh endpoint publik disajikan melalui API Gateway dengan prefix `/api`.
@@ -120,11 +121,11 @@ Aturan Response Error:
 ## 2. Authentication & User Profile
 
 Base URL:
-* Melalui API Gateway (Rute Publik): `http://localhost:4000/api/auth` & `http://localhost:4000/api/users`
-* Direct Service (Lokal Development): `http://localhost:4001`
-* Staging / Production: `https://staging.mojiji.web.id/api/*` / `https://mojiji.web.id/api/*`
+* **Production:** `https://mojiji.web.id/api/auth` & `https://mojiji.web.id/api/users`
+* **Staging:** `https://staging.mojiji.web.id/api/auth` & `https://staging.mojiji.web.id/api/users`
+* **Lokal (API Gateway):** `http://localhost:4000/api/auth` & `http://localhost:4000/api/users` (Direct service: `http://localhost:4001`)
 
-### 2.1 POST /api/auth/register
+### 2.1 `POST /api/auth/register`
 
 * **Tujuan:** Mendaftarkan akun pengguna baru.
 * **Autentikasi:** Publik (tanpa login).
@@ -151,7 +152,7 @@ Contoh Request:
 ```
 
 #### Status HTTP & Response
-* **`201 Created`** — Akun berhasil dibuat:
+* **`201 Created`:** Akun berhasil dibuat:
 ```json
 {
   "success": true,
@@ -192,7 +193,7 @@ Contoh Request:
 
 ---
 
-### 2.2 POST /api/auth/login
+### 2.2 `POST /api/auth/login`
 
 * **Tujuan:** Mengautentikasi pengguna dan menerbitkan cookie sesi JWT HTTP-Only.
 * **Autentikasi:** Publik.
@@ -213,7 +214,7 @@ Contoh Request:
 ```
 
 #### Status HTTP & Response
-* **`200 OK`** — Login berhasil. Header `Set-Cookie` mengirimkan `mojiji_session=<jwt>; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800` (disertai `Secure` pada staging/production):
+* **`200 OK`:** Login berhasil. Header `Set-Cookie` mengirimkan `mj_session=<jwt>; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800; Secure` pada Production (atau `mojiji_session` pada Staging/Lokal):
 ```json
 {
   "success": true,
@@ -251,13 +252,13 @@ Contoh Request:
 
 ---
 
-### 2.3 POST /api/auth/logout
+### 2.3 `POST /api/auth/logout`
 
 * **Tujuan:** Menghapus cookie sesi login pengguna di peramban.
 * **Autentikasi:** Publik / Sesi opsional.
 
 #### Status HTTP & Response
-* **`200 OK`** — Header `Set-Cookie` mengirimkan instruksi invalidasi cookie (`Expires=Thu, 01 Jan 1970 00:00:00 GMT`):
+* **`200 OK`:** Header `Set-Cookie` mengirimkan instruksi invalidasi cookie (`Expires=Thu, 01 Jan 1970 00:00:00 GMT`) dan mencatat `jti` token ke blacklist Redis:
 ```json
 {
   "success": true,
@@ -269,13 +270,13 @@ Contoh Request:
 
 ---
 
-### 2.4 GET /api/users/me
+### 2.4 `GET /api/users/me`
 
 * **Tujuan:** Mengambil data profil pengguna yang sedang login.
 * **Autentikasi:** Wajib (Cookie sesi `mojiji_session` atau header `Authorization: Bearer <token>`).
 
 #### Status HTTP & Response
-* **`200 OK`** — Data profil pengguna:
+* **`200 OK`:** Data profil pengguna:
 ```json
 {
   "success": true,
@@ -305,7 +306,7 @@ Contoh Request:
 
 ---
 
-### 2.5 PATCH /api/users/me *(Lanjutan Profil — Migrasi `008`)*
+### 2.5 `PATCH /api/users/me` *(Lanjutan Profil, Migrasi `008`)*
 
 * **Tujuan:** Memperbarui profil kustom pengguna (`displayName`, `bio`, `avatarUrl`, `bannerUrl`).
 * **Autentikasi:** Wajib (Cookie sesi / Bearer JWT).
@@ -321,7 +322,7 @@ Contoh Request:
 
 ---
 
-### 2.6 POST /api/users/me/media?kind=avatar|banner *(Unggah Media Profil — Migrasi `008`)*
+### 2.6 `POST /api/users/me/media` *(Unggah Media Profil, Migrasi `008`)*
 
 * **Tujuan:** Mengunggah berkas gambar biner (`image/jpeg`, `image/png`, `image/webp`) maksimal **2 MB** langsung ke tabel `user_service.user_media` dan memperbarui kolom `avatar_url` atau `banner_url` pengguna.
 * **Autentikasi:** Wajib.
@@ -334,7 +335,7 @@ Contoh Request:
 
 ---
 
-### 2.7 GET /api/users/media/:id *(Publik)*
+### 2.7 `GET /api/users/media/:id` *(Publik)*
 
 * **Tujuan:** Menyajikan berkas gambar biner profil dari `user_service.user_media`.
 * **Header Keamanan & Cache:** `X-Content-Type-Options: nosniff` dan `Cache-Control: public, max-age=31536000, immutable`.
@@ -342,7 +343,7 @@ Contoh Request:
 
 ---
 
-### 2.8 GET /api/users/public-profiles?ids=uuid1,uuid2,... *(Publik)*
+### 2.8 `GET /api/users/public-profiles` *(Publik)*
 
 * **Tujuan:** Mengambil peta profil publik ringkas (maksimal 100 UUID unik per panggilan) untuk memperkaya tampilan avatar dan nama pada thread komentar (`interaction-service`).
 * **Keamanan:** Hanya mengembalikan `{ id, username, displayName, avatarUrl }` tanpa pernah menyertakan `email` maupun `password_hash`.
@@ -359,12 +360,12 @@ Base URL:
 * Direct Service: `http://localhost:4002/api/catalog`
 * Internal Microservice (Private): `http://catalog-service:4002/internal/catalog`
 
-### 3.0 Kebijakan Caching Redis & Ketahanan Upstream (Tiket MJ-079)
+### 3.0 Kebijakan Caching Redis & Ketahanan Upstream
 * **Header `X-Cache`:** Mengembalikan `HIT` (data dari cache memori < 15 ms), `MISS` (data dari Tenrai API), atau `STALE` (fallback salinan lama jika Tenrai 429/502).
 * **TTL:** Search = 1 jam (3600s), Detail = 24 jam (86400s), Backup Stale = 7 hari.
 * **Throttling:** Dibatasi maksimal 4 permintaan per detik ke Tenrai API.
 
-### 3.1 GET /api/catalog/search?type=anime&q=naruto
+### 3.1 `GET /api/catalog/search`
 
 * **Tujuan:** Mencari anime atau manga berdasarkan kata kunci.
 * **Autentikasi:** Publik.
@@ -378,7 +379,7 @@ Base URL:
 | `limit` | `integer` | Tidak | Hasil per halaman (default: 20, max: 25) |
 
 #### Status HTTP & Response
-* **`200 OK`** — Daftar hasil (array kosong `[]` jika tidak ada judul cocok):
+* **`200 OK`:** Daftar hasil (array kosong `[]` jika tidak ada judul cocok):
 ```json
 {
   "success": true,
@@ -429,7 +430,7 @@ Base URL:
 
 ---
 
-### 3.2 GET /api/catalog/:type/:malId
+### 3.2 `GET /api/catalog/:type/:malId`
 
 * **Tujuan:** Mengambil detail satu anime atau manga berdasarkan MAL ID.
 * **Autentikasi:** Publik.
@@ -472,7 +473,7 @@ Base URL:
 
 ---
 
-### 3.3 GET /internal/catalog/:type/:malId (Internal Microservice Endpoint)
+### 3.3 `GET /internal/catalog/:type/:malId` *(Internal)*
 
 * **Tujuan:** Digunakan oleh Tracker Service untuk memverifikasi dan menarik metadata judul secara otomatis saat `POST /api/tracker`.
 * **Autentikasi:** Header `X-Internal-Key` (`process.env.INTERNAL_KEY`).
@@ -483,13 +484,13 @@ Base URL:
 ## 4. Tracker Service
 
 Base URL:
-* Melalui API Gateway: `http://localhost:4000/api/tracker`
-* Direct Service: `http://localhost:4003/api/tracker`
-* Staging / Production: `https://staging.mojiji.web.id/api/tracker` / `https://mojiji.web.id/api/tracker`
+* **Production:** `https://mojiji.web.id/api/tracker`
+* **Staging:** `https://staging.mojiji.web.id/api/tracker`
+* **Lokal (API Gateway):** `http://localhost:4000/api/tracker` (Direct service: `http://localhost:4003/api/tracker`)
 
 Pemberlakuan Keamanan: Seluruh endpoint pelacakan wajib membawa cookie sesi `mojiji_session` atau header `Authorization: Bearer <token>`. Gateway memverifikasi sesi dan menyuntikkan header `X-User-Id` ke Tracker Service.
 
-### 4.1 GET /api/tracker?status=watching
+### 4.1 `GET /api/tracker`
 
 * **Tujuan:** Mengambil daftar anime/manga yang dilacak pengguna (dapat disaring berdasarkan status).
 * **Autentikasi:** Wajib.
@@ -548,7 +549,7 @@ Pemberlakuan Keamanan: Seluruh endpoint pelacakan wajib membawa cookie sesi `moj
 
 ---
 
-### 4.2 POST /api/tracker
+### 4.2 `POST /api/tracker`
 
 * **Tujuan:** Menambahkan anime atau manga ke daftar pelacakan pengguna. Metadata judul, gambar, dan total episode/chapter ditarik otomatis dari Catalog Service.
 * **Autentikasi:** Wajib.
@@ -609,7 +610,7 @@ Contoh Request:
 
 ---
 
-### 4.3 PATCH /api/tracker/:id/status (dan alias PATCH /api/tracker/:id)
+### 4.3 `PATCH /api/tracker/:id/status` *(alias `PATCH /api/tracker/:id`)*
 
 * **Tujuan:** Mengubah status pelacakan item (misal dari `watching` menjadi `completed`).
 * **Autentikasi:** Wajib.
@@ -633,7 +634,7 @@ Contoh Request:
 ```
 
 #### Status HTTP & Response
-* **`200 OK`** — Status berhasil diperbarui (jika status diubah ke `completed` dan total diketahui serta progress 0, progress otomatis disamakan dengan total):
+* **`200 OK`:** Status berhasil diperbarui (jika status diubah ke `completed` dan total diketahui serta progress 0, progress otomatis disamakan dengan total):
 ```json
 {
   "success": true,
@@ -658,7 +659,7 @@ Contoh Request:
 
 ---
 
-### 4.4 POST /api/tracker/:id/increment
+### 4.4 `POST /api/tracker/:id/increment`
 
 * **Tujuan:** Menambah progres tontonan (episode) atau bacaan (chapter) sebesar +1 (mendukung tombol quick +1).
 * **Autentikasi:** Wajib.
@@ -711,7 +712,7 @@ Contoh Request:
 
 ---
 
-### 4.5 DELETE /api/tracker/:id
+### 4.5 `DELETE /api/tracker/:id`
 
 * **Tujuan:** Menghapus item dari daftar pelacakan pengguna.
 * **Autentikasi:** Wajib.
@@ -722,13 +723,13 @@ Contoh Request:
 | `id` | `string` | Ya | UUID item tracker |
 
 #### Status HTTP & Response
-* **`204 No Content`** — Berhasil dihapus. Tidak ada response body.
+* **`204 No Content`:** Berhasil dihapus. Tidak ada response body.
 * **`401 Unauthorized`** (`UNAUTHORIZED`): Belum login.
 * **`404 Not Found`** (`NOT_FOUND`): Item tracker tidak ditemukan atau bukan milik pengguna yang sedang login.
 
 ---
 
-### 4.6 GET /api/tracker/activities?page=1&limit=30&order=desc *(Log Aktivitas — Migrasi `008`)*
+### 4.6 `GET /api/tracker/activities` *(Log Aktivitas, Migrasi `008`)*
 
 * **Tujuan:** Mengambil riwayat historis aktivitas pelacakan (`added`, `progress_incremented`, `progress_updated`, `status_changed`, `completed`, `deleted`) milik pengguna yang sedang login.
 * **Autentikasi:** Wajib.
@@ -769,7 +770,7 @@ Contoh Request:
 
 ---
 
-### 4.7 DELETE /api/tracker/activities *(Hapus Log Aktivitas — Migrasi `008`)*
+### 4.7 `DELETE /api/tracker/activities` *(Hapus Log Aktivitas, Migrasi `008`)*
 
 * **Tujuan:** Mengosongkan riwayat log aktivitas pelacakan pengguna tanpa menghapus daftar koleksi tracker aktif.
 * **Autentikasi:** Wajib.
@@ -777,7 +778,7 @@ Contoh Request:
 
 ---
 
-### 4.8 GET /health & GET /api/health
+### 4.8 `GET /health` & `GET /api/health`
 
 * **Tujuan:** Endpoint pemantauan kesehatan layanan (*health check*) untuk Caddy, Docker Compose, dan deployment pipeline.
 * **Autentikasi:** Publik.
@@ -819,9 +820,9 @@ Koleksi Postman resmi tersimpan pada direktori `tests/api/`:
 * Arsip koleksi MVP: `tests/api/MOJIJI-MVP.postman_collection.json`
 
 Environment Postman:
-* `tests/api/local.postman_environment.json` (`baseUrl`: `http://localhost:4000`)
-* `tests/api/staging.postman_environment.json` (`baseUrl`: `https://staging.mojiji.web.id`)
 * `tests/api/production.postman_environment.json` (`baseUrl`: `https://mojiji.web.id`)
+* `tests/api/staging.postman_environment.json` (`baseUrl`: `https://staging.mojiji.web.id`)
+* `tests/api/local.postman_environment.json` (`baseUrl`: `http://localhost:4000`)
 
 ### Contoh Perintah cURL untuk Pengujian Cepat
 
@@ -873,10 +874,10 @@ curl -X DELETE http://localhost:4000/api/tracker/<TRACKER_UUID> \
 
 ---
 
-## 7. Status Sign-Off dan Persetujuan Tim
+## 7. Status Kesiapan & Sign-Off Kontrak API
 
-* [x] **Format Respons & Kode Error:** Disepakati seragam di seluruh service (MJ-081 & MJ-098).
-* [x] **Mekanisme Autentikasi & Cookie:** JWT dalam cookie HTTP-Only terverifikasi (MJ-042 & MJ-044).
-* [x] **Isolasi Data & Anti-Spoofing:** Diuji dan lulus verifikasi (MJ-064 & MJ-097).
-* [x] **Caching Redis & Upstream:** Diuji dan lulus verifikasi (MJ-079).
-* [x] **Koleksi Postman:** Tersedia dan tervalidasi pada `tests/api/` (MJ-098).
+* [x] **Format Respons & Kode Error:** Disepakati seragam di seluruh 6 microservices.
+* [x] **Mekanisme Autentikasi & Cookie:** JWT dalam cookie `HttpOnly` + pencabutan token Redis terverifikasi.
+* [x] **Isolasi Data & Anti-Spoofing:** Diuji dan lulus verifikasi lintas layanan.
+* [x] **Caching Redis & Upstream:** Diuji dan lulus verifikasi (`< 300 ms` pada `X-Cache: HIT`).
+* [x] **Koleksi Postman:** Tersedia dan berjalan otomatis pada pipeline CI (`tests/api/mojiji.postman_collection.json`).

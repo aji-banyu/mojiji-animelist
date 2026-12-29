@@ -1,12 +1,14 @@
 ---
 title: "Panduan Docker Dev Lokal & Konvensi Peran Tim"
-sidebar_position: 2
+sidebar_label: "Docker Lokal & Peran Tim"
+sidebar_position: 3
+description: "Pedoman menjalankan Docker Compose pengembangan lokal (6 microservices, PostgreSQL, Redis), aturan flag --env-file .env, dan perintah spesifik 6 peran tim."
 tags: [infrastruktur, devops, docker, docker-compose, local-dev, panduan-tim]
 ---
 
 # Panduan Docker Dev Lokal & Konvensi Peran Tim
 
-Dokumen ini merupakan pedoman resmi pengoperasian Docker Compose di lingkungan lokal (*development*) bagi seluruh anggota tim pengembang **Mojiji AnimeList** sesuai tiket **MJ-051**.
+Dokumen ini merupakan pedoman resmi pengoperasian Docker Compose di lingkungan lokal (*development*) bagi seluruh anggota tim pengembang **Mojiji AnimeList**.
 
 ---
 
@@ -53,14 +55,14 @@ flowchart TD
 
 ## 2. Aturan Emas Konfigurasi: Flag `--env-file .env`
 
-> [!IMPORTANT]
-> **ATURAN WAJIB DOCKER COMPOSE TIM MOJIJI:**  
-> Berkas konfigurasi Docker dev berada di subfolder `infra/compose/docker-compose.dev.yml`, sedangkan berkas `.env` berada di **root repositori**. Jika Anda menjalankan perintah tanpa flag `--env-file .env`, Docker akan mencari file `.env` di dalam folder `compose/` dan terminal Anda akan dipenuhi puluhan baris *warning* variabel kosong.
->
-> **Sintaks Baku Eksekusi:**
-> ```bash
-> docker compose --env-file .env -f infra/compose/docker-compose.dev.yml <perintah>
-> ```
+:::warning[Aturan Wajib Docker Compose Tim Mojiji]
+Berkas konfigurasi Docker dev berada di subfolder `infra/compose/docker-compose.dev.yml`, sedangkan berkas `.env` berada di **root repositori**. Jika Anda menjalankan perintah tanpa flag `--env-file .env`, Docker akan mencari file `.env` di dalam folder `compose/` dan terminal Anda akan dipenuhi puluhan baris *warning* variabel kosong.
+
+**Sintaks Baku Eksekusi:**
+```bash
+docker compose --env-file .env -f infra/compose/docker-compose.dev.yml <perintah>
+```
+:::
 
 ---
 
@@ -158,15 +160,18 @@ Hanya menghentikan eksekusi kontainer tanpa menghapus alokasi jaringan dan konta
 docker compose --env-file .env -f infra/compose/docker-compose.dev.yml stop
 ```
 
-### B. Matikan Standar (*Down*) — Direkomendasikan
+### B. Matikan Standar (*Down*) - Direkomendasikan
 Menghapus kontainer dan jaringan bridge, **tetapi volume database lokal tetap aman tersimpan**. Gunakan perintah ini setelah selesai bekerja untuk membebaskan RAM laptop:
 ```bash
 docker compose --env-file .env -f infra/compose/docker-compose.dev.yml down
 ```
 
 ### C. Reset Total (*Down with Volumes*)
-> [!CAUTION]
-> Perintah ini menghapus kontainer, jaringan, dan **seluruh data PostgreSQL di dalam volume lokal secara permanen**. Hanya gunakan perintah ini di lingkungan lokal jika skema database lokal rusak (*corrupt*) dan jangan pernah jalankan pada VPS server:
+
+:::danger[Peringatan Penghapusan Volume Permanen]
+Perintah ini menghapus kontainer, jaringan, dan **seluruh data PostgreSQL di dalam volume lokal secara permanen**. Hanya gunakan perintah ini di lingkungan lokal jika skema database lokal rusak (*corrupt*) dan jangan pernah jalankan pada VPS server.
+:::
+
 ```bash
 docker compose --env-file .env -f infra/compose/docker-compose.dev.yml down -v
 ```
@@ -179,4 +184,4 @@ docker builder prune -f
 ```
 
 ---
-*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-051** (Minggu 5) dan pembaruan 6 microservice **MJ-127** (Minggu 9).*
+*Dikelola oleh Tim DevOps Mojiji AnimeList.*

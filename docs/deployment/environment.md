@@ -1,12 +1,14 @@
 ---
-title: "Peta Environment & Manajemen Rahasia"
-sidebar_position: 1
+title: "Peta Environment, URL & Variabel Konfigurasi"
+sidebar_label: "Peta Environment & URL"
+sidebar_position: 4
+description: "Pemetaan lengkap lingkungan Lokal, Staging, Production, dan Portal Dokumentasi, kamus variabel .env tanpa nilai rahasia, serta kebijakan secret management."
 tags: [infrastruktur, devops, environment, secrets, config, staging, production]
 ---
 
-# Peta Lingkungan, URL & Kamus Variabel Konfigurasi
+# Peta Environment, URL & Variabel Konfigurasi
 
-Dokumen ini memetakan seluruh lingkungan komputasi (*environments*), URL layanan, topologi isolasi infrastruktur, kamus nama variabel konfigurasi (tanpa nilai rahasia), serta tata kelola pengelolaan rahasia (*secret management*) untuk proyek **Mojiji AnimeList** sesuai tiket **MJ-035** dan finalisasi **MJ-199**.
+Dokumen ini memetakan seluruh lingkungan komputasi (*environments*), URL layanan, topologi isolasi infrastruktur, kamus nama variabel konfigurasi (tanpa nilai rahasia), serta tata kelola pengelolaan rahasia (*secret management*) untuk proyek **Mojiji AnimeList**.
 
 ---
 
@@ -55,8 +57,11 @@ Seluruh nilai rahasia, koneksi database, dan domain publik wajib dipisahkan agar
 | **Nama Cookie Sesi** | `mojiji_session` | `mojiji_session` | `mj_session` |
 | **Logging Level** | `debug` (verbose di terminal) | `info` (tercatat di Docker logs) | `warn` / `error` (tercatat di Docker logs) |
 
-> [!NOTE]
-> Meskipun Staging dan Production berbagi satu peladen fisik VPS (Shared VPS 2 GB RAM), kedua lingkungan tersebut diisolasi secara total menggunakan Docker Compose Project terpisah (`mojiji-staging` dan `mojiji-prod`), jaringan internal terpisah (`mojiji_prod_internal` pada `docker-compose.prod.yml`), serta berkas `.env` yang berlainan (`chmod 600`).
+:::note[Isolasi Staging, Production, dan Portal Dokumentasi]
+Meskipun Staging dan Production berbagi satu peladen fisik VPS (Shared VPS 2 GB RAM), kedua lingkungan tersebut diisolasi secara total menggunakan Docker Compose Project terpisah (`mojiji-staging` dan `mojiji-prod`), jaringan internal terpisah (`mojiji_prod_internal` pada `docker-compose.prod.yml`), serta berkas `.env` yang berlainan (`chmod 600`).
+
+Sementara itu, **Portal Dokumentasi (`https://docs.mojiji.web.id`)** berjalan terpisah di **GitHub Pages** melalui `.github/workflows/docs.yml` (sumber `apps/docs/` dan `docs/` pada cabang `main`) tanpa menggunakan resource VPS maupun variabel rahasia backend.
+:::
 
 ---
 
@@ -108,7 +113,7 @@ NEXT_PUBLIC_VAPID_PUBLIC_KEY=
 
 *Catatan:* Untuk template variabel server Staging dan Production (termasuk pemetaan port `5000–5005`), rujuk berkas `.env.server.example` di root repositori.
 
-### A. Inventaris Nama Variabel Server (Staging & Production — Tanpa Nilai Rahasia)
+### A. Inventaris Nama Variabel Server (Staging & Production, Tanpa Nilai Rahasia)
 
 | Nama Variabel `.env` | Sumber di Pipeline CI/CD | Lingkungan Staging | Lingkungan Production | Layanan Pengguna |
 | :--- | :--- | :--- | :--- | :--- |
@@ -172,4 +177,4 @@ chmod 600 /home/aji/mojiji-production/.env
 ```
 
 ---
-*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-035** (Minggu 4), pembaruan 6 layanan Sprint 2, dan finalisasi dokumentasi deployment **MJ-199** (Minggu 13).*
+*Dikelola oleh Tim DevOps Mojiji AnimeList.*

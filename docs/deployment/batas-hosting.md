@@ -1,30 +1,34 @@
 ---
 title: "Inventaris Batasan Free Hosting & Mitigasi Risiko"
-sidebar_position: 7
+sidebar_label: "Batasan Hosting & Mitigasi"
+sidebar_position: 9
+description: "Inventaris kuota aktual Supabase, Upstash Redis, NAT VPS 2 GB RAM, dan GitHub Pages, matriks risiko kegagalan, fallback caching, dan checklist pra-demo."
 tags: [infrastruktur, devops, free-hosting, supabase, upstash, vps, shared-hosting, quota, mitigasi]
 ---
 
-# Inventaris Batasan Layanan Free Hosting & Mitigasi Risiko
+# Inventaris Batasan Free Hosting & Mitigasi Risiko
 
-Dokumen ini mencatat batasan teknis (*quotas & limitations*), hasil pemeriksaan angka kuota aktual (**baseline Sprint 2 — 9 Desember 2026** serta pembaruan pasca-rilis penuh `v1.1.0` — **20 Desember 2026**), potensi risiko kegagalan sistem, strategi mitigasi defensif, serta prosedur langkah antisipasi sebelum demo (*pre-demo checklist*) pada proyek **Mojiji AnimeList** sesuai tiket **MJ-090**, **MJ-164**, dan finalisasi **MJ-199**.
+Dokumen ini mencatat batasan teknis (*quotas & limitations*), hasil pemeriksaan angka kuota aktual (**baseline 9 Desember 2026** serta pembaruan pengukuran penuh 13 kontainer pada **20 Desember 2026** yang berlanjut pada rilis final **`v1.2.0`**), potensi risiko kegagalan sistem, strategi mitigasi defensif, serta prosedur langkah antisipasi sebelum demo (*pre-demo checklist*) pada proyek **Mojiji AnimeList**.
 
 ---
 
-## 1. Snapshot Pemeriksaan Kuota Aktual (`v1.1.0`)
+## 1. Snapshot Pemeriksaan Kuota Aktual (`v1.2.0`)
 
-Pemeriksaan langsung dilakukan terhadap seluruh komponen infrastruktur *free-tier* (audit `MJ-164` pada **9 Desember 2026** saat 11 kontainer menyala) dan diperbarui dengan pengukuran VPS pasca-rilis lengkap `v1.1.0` (`MJ-180` pada **20 Desember 2026** saat seluruh **13 kontainer** = 6 Staging + 1 Caddy + 6 Production menyala bersamaan):
+Pemeriksaan langsung dilakukan terhadap seluruh komponen infrastruktur *free-tier* (audit baseline **9 Desember 2026** saat 11 kontainer menyala), diperbarui dengan pengukuran VPS penuh **13 kontainer** (`6 Staging + 1 Caddy + 6 Production`, **20 Desember 2026**), dan dilengkapi isolasi portal dokumentasi `docs.mojiji.web.id` di **GitHub Pages** pada rilis final **`v1.2.0`** (**29 Desember 2026**):
 
 | Layanan & Lingkungan | Status Operasional | Konsumsi Aktual | Batas Free Tier / Kapasitas | Persentase Terpakai | Status Kuota |
 | :--- | :---: | :--- | :--- | :---: | :---: |
 | **Supabase Staging** *(Singapore `ap-southeast-1`)* | **Healthy / Active** *(8/60 conns, CPU 2%, RAM 53%)* | **11 MB** *(11.556.531 bytes)* | 500 MB DB Storage | **2.20%** | Sangat Aman |
-| **Supabase Production** *(Singapore `ap-southeast-1`, verifikasi `MJ-192` 23 Des 2026)* | **Healthy / Active** *(8/8 migrasi, 30 constraint)* | **11.36 MB** | 500 MB DB Storage | **2.27%** | Sangat Aman |
+| **Supabase Production** *(Singapore `ap-southeast-1`, verifikasi 23 Des 2026)* | **Healthy / Active** *(8/8 migrasi, 30 constraint)* | **11.36 MB** | 500 MB DB Storage | **2.27%** | Sangat Aman |
 | **Upstash Redis** *(Shared Staging & Prod, TLS `ap-southeast-1`)* | **Active ($0.00 Free Tier)** *(81 keys, `mojiji_staging:` / `mojiji_prod:`)* | • Commands: **420 / bulan**<br>• Storage: **606 KB**<br>• Bandwidth: **2 MB** | • 500.000 commands/bulan<br>• 250 MB Storage<br>• 10 GB Bandwidth | • **0.08%**<br>• **0.24%**<br>• **0.02%** | Sangat Aman |
-| **VPS RAM Fisik** *(NAT VPS Ubuntu 24.04 - `#1966`, snapshot 20 Des 2026)* | **13 Kontainer Live Healthy** *(6 Staging + Caddy + 6 Prod)* | • Used Host: **795 MB**<br>• Available: **1.172 MB**<br>• Beban 13 Kontainer: **257.41 MiB** | 1.967 MB RAM Kernel *(Ambang 75% PRD: 1.536 MB)* | **40.42%** *(Available 59.58%)* | Sangat Aman |
-| **VPS Swap** *(snapshot 20 Des 2026)* | **Aktif (`vm.swappiness=10`)** | **23 MB** | 2.047 MB | **1.12%** | Stabil / Aman |
+| **VPS RAM Fisik** *(NAT VPS Ubuntu 24.04 - `#1966`, 13 Kontainer)* | **13 Kontainer Live Healthy** *(6 Staging + Caddy + 6 Prod)* | • Used Host: **795 MB**<br>• Available: **1.172 MB**<br>• Beban 13 Kontainer: **257.41 MiB** | 1.967 MB RAM Kernel *(Ambang 75% PRD: 1.536 MB)* | **40.42%** *(Available 59.58%)* | Sangat Aman |
+| **VPS Swap** *(snapshot 13 Kontainer)* | **Aktif (`vm.swappiness=10`)** | **23 MB** | 2.047 MB | **1.12%** | Stabil / Aman |
 | **VPS Disk NVMe** (`/dev/sda1`) | **Sehat** | **7.3 GB** *(tersisa 12 GB)* | 19 GB Partisi Root *(20 GB NVMe)* | **40.00%** | Aman |
+| **GitHub Pages** *(Portal `docs.mojiji.web.id`)* | **Live HTTPS (`200 OK`)** | **~15 MB** static build (`0 MB` beban VPS) | 1 GB site size / 100 GB bandwidth per bulan | **~1.50%** | Sangat Aman |
 
-> [!TIP] Kesimpulan Audit Kuota Final (`MJ-164` → `MJ-180` / `MJ-199`):
-> Seluruh kuota *free hosting* berada pada level utilisasi sangat rendah (**< 3%** di Supabase & **< 1%** di Upstash Redis), serta beban VPS penuh **13 kontainer** (`6 Staging + Caddy + 6 Production`) pasca-rilis `v1.1.0` hanya berada di **40.42% RAM host** (`795 MB` used, `1.172 MB` available, dan total kontainer **`257.41 MiB`**) — jauh di bawah ambang batas 75% PRD (`1.536 MB`). Detail per kontainer tercatat pada [`ram.md`](ram.md).
+:::tip[Kesimpulan Audit Kuota Final]
+Seluruh kuota *free hosting* berada pada level utilisasi sangat rendah (**< 3%** di Supabase, **< 1%** di Upstash Redis, **~1.5%** di GitHub Pages), serta beban VPS penuh **13 kontainer** (`6 Staging + Caddy + 6 Production`) hanya berada di **40.42% RAM host** (`795 MB` used, `1.172 MB` available, dan total kontainer **`257.41 MiB`**), jauh di bawah ambang batas 75% PRD (`1.536 MB`). Detail per kontainer tercatat pada [`ram.md`](ram.md).
+:::
 
 ---
 
@@ -112,13 +116,15 @@ async function getCatalogDetail(id) {
 
 ## 5. Analisis Teknis: Indikator RAM Panel Provider vs Realita Kontainer
 
-> [!NOTE] Penjelasan untuk Evaluasi Dosen:
-> Saat membuka dashboard VPS provider (`mojiji #1966`), indikator RAM panel hypervisor sering menampilkan persentase tinggi.
-> **Fakta Teknis Empiris (Pembaruan 20 Desember 2026 — `MJ-180`):**
-> * Kernel Linux menggunakan sisa RAM sebagai *page buffer/cache* untuk mempercepat I/O disk (**`1.278 MB`** pada kolom `buff/cache` perintah `free -m`) dan otomatis melepaskannya saat aplikasi butuh memori tambahan.
-> * Kolom **Available (`1.172 MB` / `59.58%`)** dan **Swap (`23 MB` / `1.12%`)** membuktikan server tetap dingin dan lapang (baseline awal 9 Des: `1.182 MB` available, `246.61 MiB` untuk 11 kontainer).
-> * Total beban riil seluruh **13 kontainer aktif penuh (6 backend Staging + Caddy + 6 backend Production)** hanya **`257.41 MiB` (~13.09%)** dari RAM kernel `1.967 MB`.
-> * Dengan demikian, pengoperasian Staging dalam **Mode A (Always-On)** sepenuhnya aman di bawah ambang 75% PRD (`1.536 MB`).
+:::note[Penjelasan untuk Evaluasi Dosen]
+Saat membuka dashboard VPS provider (`mojiji #1966`), indikator RAM panel hypervisor sering menampilkan persentase tinggi.
+
+**Fakta Teknis Empiris (Pembaruan 20 Desember 2026, 13 Kontainer Penuh):**
+* Kernel Linux menggunakan sisa RAM sebagai *page buffer/cache* untuk mempercepat I/O disk (**`1.278 MB`** pada kolom `buff/cache` perintah `free -m`) dan otomatis melepaskannya saat aplikasi butuh memori tambahan.
+* Kolom **Available (`1.172 MB` / `59.58%`)** dan **Swap (`23 MB` / `1.12%`)** membuktikan server tetap dingin dan lapang (baseline awal 9 Des: `1.182 MB` available, `246.61 MiB` untuk 11 kontainer).
+* Total beban riil seluruh **13 kontainer aktif penuh (6 backend Staging + Caddy + 6 backend Production)** hanya **`257.41 MiB` (~13.09%)** dari RAM kernel `1.967 MB`.
+* Dengan demikian, pengoperasian Staging dalam **Mode A (Always-On)** sepenuhnya aman di bawah ambang 75% PRD (`1.536 MB`).
+:::
 
 ---
 
@@ -128,14 +134,14 @@ async function getCatalogDetail(id) {
 1. **Cek Status Supabase (Anti Auto-Pause 7 Hari):**
    * Workflow `.github/workflows/health-monitor.yml` otomatis mengirim *DB read probe* setiap **6 jam** (`0 */6 * * *`) untuk menjaga Staging dan Production tetap aktif.
    * Buka dashboard `https://supabase.com/dashboard` untuk proyek **`mojiji-staging`** dan **`mojiji-production`**. Pastikan keduanya berstatus **Healthy / Active** (jika *Paused*, segera klik **Restore Project** maksimal H-1 karena proses *restore* butuh beberapa menit).
-   * Buka URL web `https://staging.mojiji.web.id` dan `https://mojiji.web.id`, lakukan login serta muat komentar/tracker untuk memicu *warm query* ke kedua database Supabase.
+   * Buka URL web `https://mojiji.web.id` dan `https://staging.mojiji.web.id`, lakukan login serta muat komentar/tracker untuk memicu *warm query* ke kedua database Supabase.
 2. **Cek Endpoint Kesehatan & Data Publik:**
    ```bash
    ./infra/scripts/check-health.sh all
    # Atau pengecekan cepat per endpoint:
-   curl -fsS https://staging.mojiji.web.id/api/health
-   curl -fsS https://staging.mojiji.web.id/api/interaction/comments?mediaType=anime&malId=20&limit=1
    curl -fsS https://mojiji.web.id/api/health
+   curl -fsS https://mojiji.web.id/api/interaction/comments?mediaType=anime&malId=20&limit=1
+   curl -fsS https://staging.mojiji.web.id/api/health
    ```
 3. **Cek Kesehatan Kontainer, RAM & Disk VPS (`ssh mojiji`):**
    ```bash
@@ -154,4 +160,4 @@ async function getCatalogDetail(id) {
 - [ ] **VPS Disk & RAM:** Jalankan `df -h /` dan `free -m` via `ssh mojiji` untuk memastikan disk < 70% (saat ini 40%) dan swap tetap rendah.
 
 ---
-*Dokumen ini merupakan deliverable resmi tiket **MJ-090**, laporan audit kuota serta antisipasi pra-demo pada tiket **MJ-164** (Minggu 11), dan pembaruan final pasca-`v1.1.0` pada tiket **MJ-199** (Minggu 13).*
+*Dikelola oleh Tim DevOps Mojiji AnimeList.*

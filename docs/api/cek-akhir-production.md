@@ -1,22 +1,23 @@
 ---
-title: "Laporan Cek Akhir Backend di Production v1.2.0 (MJ-206)"
-sidebar_position: 10
-tags: [backend, production, health-check, verification, final-release, mj-206, docusaurus]
+title: "Laporan Cek Akhir Backend di Production (v1.2.0)"
+sidebar_label: "Verifikasi Production (v1.2.0)"
+sidebar_position: 11
+description: "Verifikasi live seluruh 6 microservices backend, proteksi autentikasi 401, Redis cache HIT, dan metrik kestabilan VPS pada mojiji.web.id rilis final v1.2.0."
+tags: [backend, production, health-check, verification, final-release, v1.2.0, docusaurus]
 ---
 
-# Laporan Cek Akhir Backend di Production `v1.2.0` (`MJ-206`)
+# Laporan Cek Akhir Backend di Production (v1.2.0)
 
 ## 1. Informasi Dokumen
 
 | Kolom | Nilai |
 | :--- | :--- |
 | **Proyek** | Mojiji AnimeList |
-| **Tiket** | `MJ-206` — Cek akhir backend di production (Minggu 14) |
-| **Pemilik** | Syafii (Backend) |
-| **Prasyarat** | `MJ-214` (Rilis Final Product `v1.2.0` pada `main` `9778576` — Done) |
+| **Pemilik** | Tim Backend Engineering |
+| **Rilis Target** | Rilis Final Product **`v1.2.0`** (`main` `9778576`) |
 | **URL Target** | `https://mojiji.web.id` |
 | **Tanggal Pemeriksaan** | 29 Desember 2026 |
-| **Status Akhir** | **LULUS — Semua Layanan Backend Production Sehat & Siap Demo Final** |
+| **Status Akhir** | **LULUS: Seluruh Layanan Backend Production Sehat & Siap Operasional** |
 
 ---
 
@@ -52,10 +53,10 @@ Seluruh permintaan tanpa sesi ke rute privat maupun mutasi campuran mengembalika
 | `GET /api/users/me` | Tanpa cookie / Bearer token | **`401`** | **Ditolak aman (`UNAUTHORIZED`)** |
 | `GET /api/tracker` | Tanpa cookie / Bearer token | **`401`** | **Ditolak aman (`UNAUTHORIZED`)** |
 | `GET /api/comments/me` | Tanpa cookie / Bearer token | **`401`** | **Ditolak aman (`UNAUTHORIZED`)** |
-| `POST /api/comments/anime/20` | Mutasi komentar tanpa sesi (`MJ-172`) | **`401`** | **Ditolak aman (`UNAUTHORIZED`)** |
+| `POST /api/comments/anime/20` | Mutasi komentar tanpa sesi (`requireAuthForMutations`) | **`401`** | **Ditolak aman (`UNAUTHORIZED`)** |
 | `GET /api/notifications/reminders` | Tanpa cookie / Bearer token | **`401`** | **Ditolak aman (`UNAUTHORIZED`)** |
 
-* **Status `OBS-PROD-01` (`MJ-189`):** Patch pencabutan token JWT di Upstash Redis saat logout (`mojiji_prod:auth:revoked:*`) telah ikut dikemas dan dirilis ke Production bersama tag **`v1.2.0`** (`PR #506`), melengkapi `84/84` unit/integrasi/E2E test backend yang lulus.
+* **Pencabutan Token JWT Redis (`OBS-PROD-01`):** Patch blacklist JWT di Upstash Redis saat logout (`mojiji_prod:auth:revoked:*`) aktif di Production bersama tag **`v1.2.0`** (`PR #506`), melengkapi `84/84` unit/integrasi/E2E test backend yang lulus.
 
 ---
 
@@ -73,6 +74,6 @@ Berdasarkan hasil audit pipeline dan pengukuran host VPS pada dokumentasi rilis 
 
 ---
 
-## 5. Kesimpulan Akhir Backend (`MJ-206`)
+## 5. Kesimpulan Akhir Backend (`v1.2.0`)
 
 Seluruh **6 microservices backend** di lingkungan Production **`https://mojiji.web.id`** (`v1.2.0`) berada dalam kondisi **sehat (`200 OK`)**, rute privat terlindungi **`401`**, Redis cache aktif (`X-Cache: HIT`), konsumsi memori dan swap VPS berada jauh di bawah batas PRD, dan tidak ditemukan error berulang pada pengujian pasca-rilis final.

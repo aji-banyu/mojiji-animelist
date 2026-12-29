@@ -1,6 +1,8 @@
 ---
 title: "Arsitektur Topologi Server VPS, Docker Compose & Caddy"
-sidebar_position: 15
+sidebar_label: "Arsitektur Server & Topologi"
+sidebar_position: 2
+description: "Diagram topologi end-to-end NAT VPS 2 GB RAM, Caddy dual-ingress, isolasi jaringan Docker Compose Staging vs Production, Supabase, Upstash Redis, dan GitHub Pages."
 tags: [infrastruktur, devops, architecture, vps, docker-compose, caddy, topology, staging, production]
 ---
 
@@ -25,13 +27,13 @@ flowchart TD
         NAT["NAT SSH Forward (:21185 -> :22)"]
     end
 
-    subgraph VPS ["Host VPS Ubuntu 24.04 LTS — 2 vCPU, 2 GB RAM, 2 GB Swap, 20 GB NVMe"]
+    subgraph VPS ["Host VPS Ubuntu 24.04 LTS (2 vCPU, 2 GB RAM, 2 GB Swap, 20 GB NVMe)"]
         UFW["Firewall UFW (Allow: 22, 80, 443)"]
 
         subgraph NET_SHARED ["Jaringan Docker: compose_default"]
             CADDY["mojiji_caddy_server_staging\nCaddy 2 Reverse Proxy (mem: 64m)\nTLS Otomatis (volume: compose_caddy_data)\nStatic: /srv (Staging) & /srv/production (Prod)"]
 
-            subgraph STG ["Project Staging — /home/aji/mojiji-staging (Port 4000-4005)"]
+            subgraph STG ["Project Staging (/home/aji/mojiji-staging, Port 4000-4005)"]
                 SGW["mojiji_gateway_server_staging :4000"]
                 SUSR["user-service :4001"]
                 SCAT["catalog-service :4002"]
@@ -44,7 +46,7 @@ flowchart TD
         end
 
         subgraph NET_PROD ["Jaringan Docker Terisolasi: mojiji_prod_internal"]
-            subgraph PRD ["Project Production (-p mojiji-prod) — /home/aji/mojiji-production (Port 5000-5005)"]
+            subgraph PRD ["Project Production (-p mojiji-prod, /home/aji/mojiji-production, Port 5000-5005)"]
                 PUSR["mojiji_user_server_production :5001"]
                 PCAT["mojiji_catalog_server_production :5002"]
                 PTRK["mojiji_tracker_server_production :5003"]
@@ -60,11 +62,11 @@ flowchart TD
         REDIS[("Upstash Redis (TLS :6379)\nPrefix: mojiji_staging: & mojiji_prod:")]
     end
 
-    USER -->|"HTTPS staging.mojiji.web.id / mojiji.web.id"| SNI --> UFW --> CADDY
+    USER -->|"HTTPS mojiji.web.id / staging.mojiji.web.id"| SNI --> UFW --> CADDY
     DEVOPS -->|"SSH Key :21185 (SCP + Compose Rollout)"| NAT --> UFW
 
-    CADDY -->|"/api/* (staging.mojiji.web.id)"| SGW
     CADDY -->|"/api/* (mojiji.web.id)"| PGW
+    CADDY -->|"/api/* (staging.mojiji.web.id)"| SGW
 
     SGW --> SUSR & SCAT & STRK & SINT & SNTF
     PGW --> PUSR & PCAT & PTRK & PINT & PNTF
@@ -80,23 +82,26 @@ flowchart TD
 
 ## 2. Ringkasan Komponen & Isolasi Dual-Environment (`13` Kontainer)
 
-| Lapisan | Staging (`develop`) | Production (`main`) |
+| Lapisan | Production (`main`) | Staging (`develop`) |
 | :--- | :--- | :--- |
-| **Domain Publik & TLS** | `https://staging.mojiji.web.id` (Caddy Let's Encrypt) | `https://mojiji.web.id` (Caddy Let's Encrypt) |
-| **Berkas Statis Frontend** | `/home/aji/mojiji-staging/frontend-build` (`/srv`) | `/home/aji/mojiji-staging/frontend-build/production` (`/srv/production`) |
-| **Berkas Compose** | `infra/compose/docker-compose.server.yml` | `infra/compose/docker-compose.prod.yml` (`-p mojiji-prod`) |
-| **Direktori Kerja & `.env`** | `/home/aji/mojiji-staging/.env` (`chmod 600`) | `/home/aji/mojiji-production/.env` (`chmod 600`) |
-| **Rentang Port Internal** | `4000`–`4005` (tidak diekspos ke internet) | `5000`–`5005` (tidak diekspos ke internet) |
-| **Jaringan Docker** | `compose_default` | `compose_default` (Gateway ↔ Caddy) + `mojiji_prod_internal` (isolasi 6 service) |
-| **Plafon Memori Kontainer** | `mem_limit: 96m` × 6 + Caddy `64m`, `NODE_OPTIONS=--max-old-space-size=64` | `mem_limit: 96m` × 6, `NODE_OPTIONS=--max-old-space-size=64` |
-| **Database & Cache** | Supabase #1 + Upstash (`mojiji_staging:`), pool `max: 3` | Supabase #2 + Upstash (`mojiji_prod:`), pool `max: 3` |
-| **Cookie Sesi & Auth Internal** | `mojiji_session` + `INTERNAL_KEY` | `mj_session` + `PROD_INTERNAL_KEY` (*fail-closed*) |
+| **Domain Publik & TLS** | `https://mojiji.web.id` (Caddy Let's Encrypt) | `https://staging.mojiji.web.id` (Caddy Let's Encrypt) |
+| **Berkas Statis Frontend** | `/home/aji/mojiji-staging/frontend-build/production` (`/srv/production`) | `/home/aji/mojiji-staging/frontend-build` (`/srv`) |
+| **Berkas Compose** | `infra/compose/docker-compose.prod.yml` (`-p mojiji-prod`) | `infra/compose/docker-compose.server.yml` |
+| **Direktori Kerja & `.env`** | `/home/aji/mojiji-production/.env` (`chmod 600`) | `/home/aji/mojiji-staging/.env` (`chmod 600`) |
+| **Rentang Port Internal** | `5000`–`5005` (tidak diekspos ke internet) | `4000`–`4005` (tidak diekspos ke internet) |
+| **Jaringan Docker** | `compose_default` (Gateway ↔ Caddy) + `mojiji_prod_internal` (isolasi 6 service) | `compose_default` |
+| **Plafon Memori Kontainer** | `mem_limit: 96m` × 6, `NODE_OPTIONS=--max-old-space-size=64` | `mem_limit: 96m` × 6 + Caddy `64m`, `NODE_OPTIONS=--max-old-space-size=64` |
+| **Database & Cache** | Supabase #2 + Upstash (`mojiji_prod:`), pool `max: 3` | Supabase #1 + Upstash (`mojiji_staging:`), pool `max: 3` |
+| **Cookie Sesi & Auth Internal** | `mj_session` + `PROD_INTERNAL_KEY` (*fail-closed*) | `mojiji_session` + `INTERNAL_KEY` |
 
-> **Isolasi Portal Dokumentasi (`https://docs.mojiji.web.id`):** Portal dokumentasi Docusaurus (`apps/docs/` yang membaca langsung `docs/`) di-host terpisah di **GitHub Pages** (DNS `CNAME docs -> aji-banyu.github.io`, pipeline `.github/workflows/docs.yml`), sehingga mengonsumsi **0 MB RAM/Disk VPS** dan tetap online meskipun VPS sedang *maintenance*.
+:::info[Isolasi Portal Dokumentasi (docs.mojiji.web.id)]
+Portal dokumentasi Docusaurus (`apps/docs/` yang membaca langsung folder `docs/`) di-host terpisah di **GitHub Pages** (DNS `CNAME docs -> aji-banyu.github.io`, pipeline `.github/workflows/docs.yml`), sehingga mengonsumsi **0 MB RAM/Disk VPS** dan tetap online meskipun VPS sedang *maintenance*.
+:::
 
 ---
 
 ## 3. Rujukan Dokumen Terkait
+* **Pengantar & Peta Panduan DevOps:** [`README.md`](README.md)
 * **Hardening VPS, SSH & UFW:** [`setup-vps.md`](setup-vps.md)
 * **Peta Environment & Variabel Tanpa Nilai:** [`environment.md`](environment.md) dan [`secrets.md`](secrets.md)
 * **Alur CI/CD Zero-Build & SOP Rollout:** [`deployment.md`](deployment.md)
@@ -105,4 +110,4 @@ flowchart TD
 * **Arsitektur Aplikasi & Kontrak Microservices:** [`docs/architecture/ringkasan-arsitektur.md`](../architecture/ringkasan-arsitektur.md)
 
 ---
-*Dokumen ini dikelola oleh Aji (DevOps Engineer) sebagai pemenuhan Acceptance Criteria tiket **MJ-199** (Minggu 13).*
+*Dikelola oleh Tim DevOps Mojiji AnimeList.*
