@@ -69,10 +69,10 @@ tags: [ui-ux, presentation, demo, uas, mojiji]
     * Jelajah & Pencarian Katalog terpadu Anime & Manga (`Tenrai API + Upstash Redis`).
     * Halaman Detail lengkap & Dashboard Tracker (`5 Status`, tombol cepat `+1` *Optimistic UI*).
   * **Sprint 2 & Final (`4 Fitur Lanjutan`):**
-    * **Halaman Profil** (`US-010`): Ringkasan statistik anime/manga & koleksi status.
+    * **Halaman Profil** (`US-010`): 3 tab (`Statistik`, `Aktivitas`, `Komentar`), proporsi Anime/Manga & status koleksi.
     * **Mode Terang & Gelap** (`US-011`): Peralihan tema instan tersimpan di `localStorage`.
     * **Diskusi Komentar** (`US-005`): Ulasan komunitas di halaman detail.
-    * **Pengingat Manual / Reminder** (`US-006`): Penjadwalan notifikasi Web Push.
+    * **Pengingat Manual / Reminder** (`US-006`): Penjadwalan notifikasi Web Push di `/reminder/`.
 * **Visual:** `./assets/04-jelajah-dan-filter.png`
 * **Speaker Notes:** *"Seluruh 11 User Story dari Mini PRD—mulai dari 7 fitur inti MVP hingga 4 fitur lanjutan di Sprint 2—berhasil dirilis penuh ke Production pada versi v1.2.0."*
 
@@ -84,13 +84,13 @@ tags: [ui-ux, presentation, demo, uas, mojiji]
 * **Judul Slide:** **Design System & Alur Perancangan di Figma**
 * **Poin di Layar:**
   * **Tahapan Desain:** Wireframe (`603:167`) → Hi-Fi Alur Utama (`592:167`) → Desain Sprint 2 (`652:1034`) → Dokumentasi Token (`Dok UI UX Mojiji` `577:2`).
-  * **Tipografi:**
-    * Display & Heading: `Bricolage Grotesque` (SemiBold / Bold / ExtraBold)
-    * Body & UI: `Plus Jakarta Sans` (Regular / Medium / SemiBold)
-    * Angka Progres: `JetBrains Mono` (Bold)
-  * **Struktur Spasi & Grid:** Skala kelipatan `4 px`, radius dasar `10 px`, grid desktop `1216 px` (12 kolom, gutter `16 px`), serta layout mobile `360 px` dengan target sentuh minimal `44×44 px`.
+  * **Tipografi Lokal (`next/font/local`):**
+    * Display & Heading: **`Outfit`** (Bold / ExtraBold / Black)
+    * Body & UI: **`Plus Jakarta Sans`** (Regular / Medium / SemiBold)
+    * Angka Statistik & Progres: `tabular-nums` agar sejajar konsisten
+  * **Struktur Spasi & Grid:** Skala kelipatan `4 px`, radius dasar `10 px` (`0.625rem`), kontainer `max-w-7xl` (`1216–1280 px`), serta layout mobile `360 px` dengan target sentuh minimal `44×44 px`.
 * **Visual:** `./assets/01-style-guide-dan-tokens.png`
-* **Speaker Notes:** *"Dari sisi UI/UX, seluruh tampilan dibangun dari Design System terstruktur di Figma yang langsung dipetakan ke CSS variables dan komponen Shadcn UI sehingga konsisten antara desain dan kode."*
+* **Speaker Notes:** *"Dari sisi UI/UX, seluruh tampilan dibangun dari Design System terstruktur di Figma yang langsung dipetakan ke CSS variables dan font lokal Outfit serta Plus Jakarta Sans agar cepat dan konsisten di kode."*
 
 ![Slide 4 - Style Guide dan Design Tokens](./assets/01-style-guide-dan-tokens.png)
 
@@ -99,13 +99,13 @@ tags: [ui-ux, presentation, demo, uas, mojiji]
 ### Slide 5 — Dual Theme (Dark & Light Mode) + Audit Kontras WCAG 2.1
 * **Judul Slide:** **Tema Gelap & Terang serta Kepatuhan Kontras**
 * **Poin di Layar:**
-  * **Peralihan Tema Instan:** State `themeStore` (Zustand) mengganti kelas `.dark` / `.light` di `<html>` tanpa reload halaman.
-  * **Hasil Audit Kontras WCAG 2.1 AA (`apps/web/app/globals.css`):**
-    * Dark Mode (`#16171B` / `#1E1F24`): Teks utama `15.46 : 1`, teks sekunder `7.77 : 1`, 4 status pill soft `8.14–8.97 : 1`.
-    * Light Mode (`#F5F6FA` / `#FFFFFF`): Teks utama `16.51 : 1`, teks sekunder `7.25 : 1`, 4 status pill soft `6.46–8.68 : 1`.
-  * **Perbaikan & Catatan Publik (`MJ-111`, `MJ-130`, `MJ-167`):** Penyesuaian token muted Light Mode (`#646A7E`), perbaikan kontras scrim Hero Light Mode, dan pelebaran hitbox tombol hapus input/password.
+  * **Peralihan Tema Instan:** State `themeStore` (Zustand) mengganti kelas `.dark` / `:root` di `<html>` tanpa reload halaman.
+  * **Hasil Audit Kontras WCAG 2.1 AA (`apps/web/app/globals.css` `v1.2.0`):**
+    * **Dark Mode (`#16171b` / `#1c1d22`):** Teks utama `13.75 : 1`, teks sekunder `6.99 : 1`, teks redup `4.92–5.24 : 1`, 5 status pill soft `8.35–9.35 : 1`.
+    * **Light Mode (`#f2f7fa` / `#f8fbfd`):** Teks utama `14.71 : 1`, teks sekunder `6.48 : 1`, teks redup `4.86–5.05 : 1`, 5 status pill soft `8.37–9.58 : 1`.
+  * **Kalibrasi & Catatan Audit (`MJ-111`, `MJ-130`, `MJ-167`):** Kalibrasi palet `#17789c` & `#f2f7fa` meluluskan seluruh pasangan warna WCAG AA; tersisa catatan minor pada hitbox tombol clear `SearchInput` dan toggle password `input.jsx`.
 * **Visual:** `./assets/02-beranda-dark-mode.png` & `./assets/03-beranda-light-mode.png`
-* **Speaker Notes:** *"Pengguna bebas memilih tema gelap atau terang. Kami mengaudit kontras warna di kedua tema—teks utama mencapai di atas 14:1 dan teks sekunder di atas 7:1—serta mencatat temuan minor di URL publik untuk penyempurnaan."*
+* **Speaker Notes:** *"Pengguna bebas memilih tema gelap atau terang. Setelah kalibrasi token menuju v1.2.0, seluruh teks utama, sekunder, teks redup, hingga badge status di kedua tema kini lulus standar WCAG 2.1 AA di atas 4.8:1."*
 
 ![Slide 5 - Beranda Light Mode](./assets/03-beranda-light-mode.png)
 
@@ -126,12 +126,12 @@ tags: [ui-ux, presentation, demo, uas, mojiji]
 * **Judul Slide:** **Fitur Sprint 2: Interaksi Komunitas, Profil & Pengingat**
 * **Poin di Layar:**
   * **Diskusi Komentar (`US-005`):** Daftar ulasan, form komentar di halaman Detail (`/detail/`), ajakan login untuk tamu, dan empty state ramah.
-  * **Halaman Profil (`US-010`):** Menampilkan ringkasan total anime/manga, episode/chapter, bar proporsi 5 status, dan item *Sedang Ditonton & Dibaca*.
-  * **Pengingat Jadwal / Reminder (`US-006` — `MJ-110`):**
-    * Form jadwal dengan pintasan cepat (`+15 mnt`, `+1 jam`, `Malam ini 20:00`, `Besok 19:00`), catatan opsional `0/250`, dan Web Push Service Worker.
-    * Penanganan 3 state izin browser: belum diaktifkan, aktif, dan diblokir beserta petunjuk pemulihan.
+  * **Halaman Profil (`US-010`):** 3 tab (`Statistik`, `Aktivitas`, `Komentar`), proporsi Anime vs Manga, rincian episode/chapter, dan item *Sedang Ditonton & Dibaca*.
+  * **Pengingat Jadwal / Reminder (`US-006` — `MJ-110` di `/reminder/`):**
+    * Form jadwal dengan 4 pintasan cepat (`+15 mnt`, `+1 jam`, `Malam ini 20:00`, `Besok 19:00`), catatan opsional `0/250`, dan Web Push Service Worker.
+    * Penanganan state izin browser (belum aktif, aktif, diblokir) beserta tombol `Cek Ulang Izin`.
 * **Visual:** `./assets/05-detail-dan-komentar.png` & `./assets/07-fitur-reminder-dan-izin.png`
-* **Speaker Notes:** *"Pada Sprint 2 kami melengkapi pengalaman pengguna dengan seksi komentar, halaman profil statistik pribadi, serta fitur pengingat jadwal berbasis Web Push lengkap dengan alur izin notifikasi yang aman."*
+* **Speaker Notes:** *"Pada Sprint 2 kami melengkapi pengalaman pengguna dengan seksi komentar, halaman profil 3 tab beserta statistik pribadi, serta fitur pengingat jadwal di rute /reminder/ berbasis Web Push."*
 
 ![Slide 7a - Detail dan Komentar](./assets/05-detail-dan-komentar.png)
 ![Slide 7b - Pengingat Jadwal](./assets/07-fitur-reminder-dan-izin.png)
@@ -142,7 +142,7 @@ tags: [ui-ux, presentation, demo, uas, mojiji]
 * **Judul Slide:** **Pelacakan Cepat (`+1`) & Responsivitas Desktop–Mobile**
 * **Poin di Layar:**
   * **Dashboard Tracker & Modal Kelola:** Filter per tipe & 5 status, tombol `+1` berbasis *Optimistic UI* (rollback otomatis bila gagal), dan modal kelola progres (`+1`, `+5`, `+10`, `Selesai`).
-  * **Adaptasi Mobile (`360 px`–`432 px`):** Navigasi berubah menjadi *Bottom Tab Bar* (`Beranda`, `Jelajah`, `Tracker`, `Profil`), grid kartu 2–3 kolom rapat rapi, dan seluruh aksi utama dapat dijangkau satu tangan.
+  * **Adaptasi Mobile (`360 px`–`432 px`):** Navigasi berubah menjadi *Bottom Tab Bar* (`Beranda`, `Jelajah`, `Tracker`, `Profil`), grid kartu 2 kolom rapat rapi, dan seluruh aksi utama dapat dijangkau satu tangan.
   * **Konsistensi Empty State:** Pesan informatif seragam di Pencarian, Tracker, Komentar, dan Antrean Pengingat.
 * **Visual:** `./assets/06-tracker-dan-modal-kelola.png` & `./assets/08-tampilan-mobile-360px.png`
 * **Speaker Notes:** *"Pembaruan progres di Tracker dirancang sesingkat satu klik. Di layar ponsel, navigasi otomatis berpindah ke bottom tab bar agar tetap nyaman digunakan dengan satu tangan."*
@@ -166,7 +166,7 @@ tags: [ui-ux, presentation, demo, uas, mojiji]
 ### Slide 10 — Live Demo & Penutup
 * **Judul Slide:** **Live Demo Aplikasi (`https://mojiji.web.id`)**
 * **Poin di Layar:**
-  * **Alur Demo:** Login → Beranda & Toggle Tema → Jelajah & Filter → Detail & Komentar → Tracker `+1` & Modal Kelola → Profil & Pengingat → Tampilan Mobile.
+  * **Alur Demo:** Login → Beranda & Toggle Tema → Jelajah & Filter → Detail & Komentar → Tracker `+1` & Modal Kelola → Profil & Pengingat (`/reminder/`) → Tampilan Mobile.
   * **Tautan Penting:**
     * Web Live: `https://mojiji.web.id`
     * Repositori: `github.com/aji-banyu/mojiji-animelist`
@@ -191,7 +191,7 @@ tags: [ui-ux, presentation, demo, uas, mojiji]
 ### Adegan 2 — Beranda & Pengalihan Tema Gelap/Terang (± 45 detik)
 1. **Aksi:** Tunjukkan Hero slider, `Lanjut Tracker`, serta seksi daftar (`Sedang Tayang`, `Top Rated`, `Paling Populer`).
 2. **Aksi:** Klik ikon **Matahari/Bulan** di Navbar untuk berpindah **Dark Mode ↔ Light Mode**.
-3. **Narasi:** *"Tema berpindah instan tanpa reload memakai CSS tokens dan tersimpan di localStorage."*
+3. **Narasi:** *"Tema berpindah instan tanpa reload memakai CSS tokens terkalibrasi WCAG AA dan tersimpan di localStorage."*
 
 ### Adegan 3 — Jelajah Katalog, Filter & Halaman Detail + Komentar (± 1 menit)
 1. **Aksi:** Buka **Jelajah** (`/explore/`), coba ketik judul atau aktifkan filter Tipe/Genre, lalu klik salah satu judul ke `/detail/?type=anime&id=...`.
@@ -204,7 +204,7 @@ tags: [ui-ux, presentation, demo, uas, mojiji]
 3. **Narasi:** *"Pembaruan progres menggunakan Optimistic UI: angka langsung bertambah di layar dan rollback otomatis jika server gagal merespons."*
 
 ### Adegan 5 — Profil, Pengingat Jadwal & Mobile `360 px` (± 1,5 menit)
-1. **Aksi:** Buka **Profil** (`/profile/`) → tunjukkan statistik & koleksi status → buka **Pengingat Jadwal** (`/reminders/`) untuk menunjukkan banner izin Web Push, form + pintasan waktu, dan antrean pengingat.
+1. **Aksi:** Buka **Profil** (`/profile/`) → tunjukkan 3 tab (`Statistik`, `Aktivitas`, `Komentar`) & koleksi status → buka **Pengingat Jadwal** (`/reminder/`) untuk menunjukkan banner izin Web Push, form + 4 pintasan waktu, dan antrean pengingat.
 2. **Aksi:** Aktifkan DevTools Mobile (`360 px`) untuk menunjukkan *Bottom Tab Bar* dan tata letak responsif.
 3. **Penutup:** Kembali ke tim dan buka sesi tanya jawab.
 

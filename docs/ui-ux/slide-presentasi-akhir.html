@@ -6,21 +6,22 @@
   <title>Presentasi Akhir UAS — MOJIJI AnimeList v1.2.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=JetBrains+Mono:wght@700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg: #16171b;
-      --surface: #1e1f24;
-      --surface-2: #28292e;
-      --border: #373a42;
-      --text: #eceef6;
-      --text-2: #a5aac0;
-      --text-muted: #6d7390;
-      --cyan: #2ba7d8;
-      --violet: #6b68c6;
+      --surface: #1c1d22;
+      --surface-2: #25262c;
+      --border: rgba(212, 228, 237, 0.14);
+      --text: #d4e4ed;
+      --text-2: #8fa5b2;
+      --text-muted: #788e9b;
+      --cyan: #17789c;
+      --cyan-text: #56c9f5;
+      --secondary: #5d4ac9;
       --gold: #e2a63e;
-      --green: #6fb28f;
-      --rose: #ec5b75;
+      --green: #5cb577;
+      --rose: #be374b;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -68,14 +69,14 @@
       display: inline-block;
       padding: 4px 12px;
       border-radius: 999px;
-      background: rgba(43, 167, 216, 0.14);
-      border: 1px solid rgba(43, 167, 216, 0.35);
-      color: #7cd3f5;
+      background: rgba(23, 120, 156, 0.16);
+      border: 1px solid rgba(86, 201, 245, 0.35);
+      color: var(--cyan-text);
       font-size: 12px;
       font-weight: 700;
     }
     h1, h2, h3 {
-      font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+      font-family: 'Outfit', system-ui, sans-serif;
       line-height: 1.15;
     }
     h1 { font-size: 42px; font-weight: 800; }
@@ -85,13 +86,13 @@
     ul { padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
     strong { color: var(--text); }
     code {
-      font-family: 'JetBrains Mono', monospace;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 13px;
       background: var(--surface-2);
       border: 1px solid var(--border);
       padding: 2px 6px;
       border-radius: 6px;
-      color: #a9d9f5;
+      color: var(--cyan-text);
     }
     .cols {
       display: grid;
@@ -165,10 +166,10 @@
       text-align: center;
     }
     .metric .val {
-      font-family: 'Bricolage Grotesque', sans-serif;
+      font-family: 'Outfit', sans-serif;
       font-size: 26px;
       font-weight: 800;
-      color: var(--cyan);
+      color: var(--cyan-text);
     }
     .metric .lbl { font-size: 12px; color: var(--text-2); margin-top: 4px; }
     .footer {
@@ -200,7 +201,7 @@
       cursor: pointer;
       font-weight: 600;
     }
-    button.nav-btn:hover { border-color: var(--cyan); }
+    button.nav-btn:hover { border-color: var(--cyan-text); }
     @media print {
       body { background: #fff; overflow: visible; height: auto; }
       .controls { display: none; }
@@ -294,9 +295,9 @@
           <div class="card">
             <h3>Sprint 2 &amp; Final (4 Fitur Lanjutan)</h3>
             <ul>
-              <li><strong>Profil (`US-010`):</strong> Ringkasan statistik anime/manga &amp; status koleksi.</li>
-              <li><strong>Dark / Light Mode (`US-011`):</strong> Toggle tema instan + simpan preferensi.</li>
-              <li><strong>Komentar (`US-005`) &amp; Reminder (`US-006`):</strong> Diskusi judul + jadwal Web Push.</li>
+              <li><strong>Profil (<code>US-010</code>):</strong> 3 tab (<code>Statistik</code>, <code>Aktivitas</code>, <code>Komentar</code>), proporsi Anime/Manga &amp; status koleksi.</li>
+              <li><strong>Dark / Light Mode (<code>US-011</code>):</strong> Toggle tema instan + simpan preferensi.</li>
+              <li><strong>Komentar (<code>US-005</code>) &amp; Reminder (<code>US-006</code>):</strong> Diskusi judul + jadwal Web Push di <code>/reminder/</code>.</li>
             </ul>
           </div>
         </div>
@@ -316,8 +317,8 @@
           <h2>Proses Desain &amp; Token Visual</h2>
           <ul>
             <li><strong>Kanvas Figma Terstruktur:</strong> Wireframe (<code>603:167</code>) → Alur Utama Hi-Fi (<code>592:167</code>) → Sprint 2 Reminder/Profil (<code>652:1034</code>) → <code>Dok UI UX Mojiji</code> (<code>577:2</code>).</li>
-            <li><strong>3 Keluarga Tipografi:</strong> <code>Bricolage Grotesque</code> (Heading), <code>Plus Jakarta Sans</code> (Body/UI), <code>JetBrains Mono</code> (Angka progres).</li>
-            <li><strong>Spasi &amp; Grid:</strong> Skala spasi kelipatan <code>4 px</code>, radius <code>10 px</code>, grid desktop <code>1216 px</code> (12 kolom) &amp; mobile <code>360 px</code> dengan target sentuh min. <code>44×44 px</code>.</li>
+            <li><strong>Tipografi Lokal (<code>next/font/local</code>):</strong> <code>Outfit</code> (Display &amp; Heading), <code>Plus Jakarta Sans</code> (Body/UI), plus <code>tabular-nums</code> untuk angka statistik &amp; progres.</li>
+            <li><strong>Spasi &amp; Grid:</strong> Skala spasi kelipatan <code>4 px</code>, radius <code>10 px</code>, kontainer <code>max-w-7xl</code> (<code>1216–1280 px</code>) &amp; mobile <code>360 px</code> dengan target sentuh min. <code>44×44 px</code>.</li>
           </ul>
         </div>
         <div class="img-frame">
@@ -334,16 +335,16 @@
       <div style="flex:1; display:flex; flex-direction:column; justify-content:space-between;">
         <div>
           <h2>Audit Kontras Tema Gelap &amp; Terang (WCAG 2.1 AA)</h2>
-          <p>Switch tema instan via Zustand <code>themeStore</code>. Teks utama &amp; sekunder pada <code>globals.css</code> memenuhi batas 4.5:1 (Dark: <code>15.46:1</code> / <code>7.77:1</code>; Light: <code>16.51:1</code> / <code>7.25:1</code>), plus catatan polish minor pada Hero Light Mode &amp; token muted.</p>
+          <p>Switch tema instan via Zustand <code>themeStore</code>. Seluruh token pada <code>globals.css</code> <code>v1.2.0</code> (<code>--primary: #17789c</code>) kini lulus WCAG 2.1 AA: Dark <code>13.75:1</code> / <code>6.99:1</code> / <code>--text-3</code> <code>5.24:1</code>; Light <code>14.71:1</code> / <code>6.48:1</code> / <code>--text-3</code> <code>4.86:1</code>.</p>
         </div>
         <div class="cols-equal">
           <div class="img-frame">
             <img src="./assets/02-beranda-dark-mode.png" alt="Beranda Dark Mode" />
-            <div class="img-caption">Dark Mode (#16171B)</div>
+            <div class="img-caption">Dark Mode (#16171b / #1c1d22)</div>
           </div>
           <div class="img-frame">
             <img src="./assets/03-beranda-light-mode.png" alt="Beranda Light Mode" />
-            <div class="img-caption">Light Mode (#F5F6FA)</div>
+            <div class="img-caption">Light Mode (#f2f7fa / #f8fbfd)</div>
           </div>
         </div>
       </div>
@@ -388,7 +389,7 @@
       <div style="flex:1; display:flex; flex-direction:column; justify-content:space-between;">
         <div>
           <h2>Interaksi Komunitas, Profil &amp; Pengingat Jadwal</h2>
-          <p>Halaman Detail dilengkapi seksi Komentar; Profil merangkum statistik tontonan/bacaan; dan Pengingat Jadwal menyediakan pilihan judul dari tracker, pintasan waktu cepat (<code>+15 mnt</code>, <code>+1 jam</code>, <code>Malam ini 20:00</code>), antrean, serta alur izin notifikasi Web Push.</p>
+          <p>Halaman Detail dilengkapi seksi Komentar; Profil (<code>Statistik</code>, <code>Aktivitas</code>, <code>Komentar</code>) merangkum koleksi; dan halaman <code>/reminder/</code> menyediakan pintasan waktu cepat (<code>+15 mnt</code>, <code>+1 jam</code>, <code>Malam ini 20:00</code>, <code>Besok 19:00</code>), antrean, serta alur izin Web Push.</p>
         </div>
         <div class="cols-equal">
           <div class="img-frame">
@@ -397,7 +398,7 @@
           </div>
           <div class="img-frame">
             <img src="./assets/07-fitur-reminder-dan-izin.png" alt="Pengingat Jadwal" />
-            <div class="img-caption">Halaman Pengingat Jadwal (Web Push)</div>
+            <div class="img-caption">Halaman Pengingat Jadwal (/reminder/)</div>
           </div>
         </div>
       </div>
@@ -448,7 +449,7 @@
           <div class="card">
             <h3>Audit UI/UX &amp; URL Publik</h3>
             <ul>
-              <li>Audit kontras WCAG 2.1 Dark/Light Mode dan pengecekan aksesibilitas form/touch target.</li>
+              <li>Audit kontras WCAG 2.1 Dark/Light Mode (semua pasangan teks &amp; badge lulus ≥ 4.80:1).</li>
               <li>Pengecekan live desktop &amp; mobile di <code>https://mojiji.web.id</code> serta dokumentasi Docusaurus lengkap di <code>/docs</code>.</li>
             </ul>
           </div>
@@ -462,14 +463,14 @@
       <div class="topbar"><span>09 · Live Demo &amp; Penutup</span><span class="pill">https://mojiji.web.id</span></div>
       <div style="flex:1; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center;">
         <h1 style="margin-bottom:14px;">Live Demo Aplikasi MOJIJI</h1>
-        <p style="font-size:18px; max-width:740px; margin-bottom:24px;">
-          Alur Demo: Login → Beranda &amp; Toggle Tema → Jelajah &amp; Filter → Detail &amp; Komentar → Tracker <code>+1</code> &amp; Modal Kelola → Profil &amp; Pengingat → Tampilan Mobile
+        <p style="font-size:18px; max-width:760px; margin-bottom:24px;">
+          Alur Demo: Login → Beranda &amp; Toggle Tema → Jelajah &amp; Filter → Detail &amp; Komentar → Tracker <code>+1</code> &amp; Modal Kelola → Profil &amp; Pengingat (<code>/reminder/</code>) → Tampilan Mobile
         </p>
         <div class="card" style="max-width:680px; width:100%; text-align:left;">
           <h3>Tautan Proyek</h3>
           <ul>
             <li><strong>Web Live:</strong> <code>https://mojiji.web.id</code> (Staging: <code>https://staging.mojiji.web.id</code>)</li>
-            <li><strong>Repositori:</strong> <code>https://github.com/aji-banyu/mojiji-animelist</code></li>
+            <li><strong>Repositori:</strong> <code>github.com/aji-banyu/mojiji-animelist</code></li>
             <li><strong>Arsip Desain &amp; Materi:</strong> <code>docs/ui-ux/</code></li>
           </ul>
         </div>

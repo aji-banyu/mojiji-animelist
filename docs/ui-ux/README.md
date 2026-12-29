@@ -83,13 +83,13 @@ Dokumen ini melengkapi arsip Sprint 1 yang telah ada sekaligus menjadi penutup s
 
 1. **Perancangan Sistem Desain & Figma (`MJ-001`, `MJ-019`, `MJ-149`):**
    * Membangun kanvas terstruktur mulai dari Wireframe (`603:167`), Alur Utama Hi-Fi (`592:167`), Autentikasi (`592:168`), Pop-up & Overlay (`592:169`), Komponen Modular (`592:170`), hingga halaman dokumentasi `Dok UI UX Mojiji` (`577:2`) dan `Style Guide` (`550:36`).
-   * Mendefinisikan token semantik Dark & Light Mode, skala tipografi 3 keluarga font (`Bricolage Grotesque`, `Plus Jakarta Sans`, `JetBrains Mono`), skala spasi kelipatan 4 px, dan grid desktop `1216 px` (12 kolom) serta mobile `360 px`.
+   * Mendefinisikan token semantik Dark & Light Mode (terkalibrasi WCAG 2.1 AA dengan primer `#17789c`), tipografi (`Outfit` & `Plus Jakarta Sans` + `tabular-nums`), skala spasi kelipatan 4 px, dan grid desktop `1216–1280 px` serta mobile `360 px`.
 2. **Perancangan Fitur Inti & Sprint 2 (`MJ-002`, `MJ-038`, `MJ-109`, `MJ-110`):**
    * Merancang alur pengguna inti (*Register → Login → Beranda/Jelajah → Detail → Tracker +1*) beserta *failure paths*.
-   * Menyusun desain & handoff fitur Sprint 2: **Halaman Profil** (`716:705`), **Toggle Tema Terang/Gelap**, **Komentar**, serta desain lengkap **Pengingat / Reminder** (`652:1034`) untuk desktop, mobile `360 px`, dialog pre-permission, status aktif, dan status izin diblokir.
+   * Menyusun desain & handoff fitur Sprint 2: **Halaman Profil** (`716:705`, 3 tab `Statistik`/`Aktivitas`/`Komentar`), **Toggle Tema Terang/Gelap**, **Komentar**, serta desain lengkap **Pengingat / Reminder** (`/reminder/`, `652:1034`) untuk desktop, mobile `360 px`, dialog pre-permission, status aktif, dan status izin diblokir.
 3. **Jaminan Kualitas Desain, Kontras & Aksesibilitas (`MJ-055`, `MJ-092`, `MJ-111`, `MJ-128`, `MJ-129`, `MJ-130`, `MJ-147`, `MJ-148`, `MJ-165`, `MJ-167`, `MJ-184`):**
-   * Menghitung rasio kontras WCAG 2.1 untuk seluruh pasangan warna Dark & Light Mode pada kode `apps/web/app/globals.css` dan token Figma.
-   * Mengidentifikasi temuan aksesibilitas & konsistensi (seperti touch target tombol clear di `SearchInput.jsx`, tombol show/hide password `tabIndex={-1}` di `input.jsx`, rasio teks `--text-3` / `--destructive`, serta konsistensi aksen antara Figma `#2BA7D8` dan implementasi `#6B68C6`).
+   * Menghitung rasio kontras WCAG 2.1 untuk seluruh pasangan warna Dark & Light Mode pada kode `apps/web/app/globals.css` `v1.2.0` hingga seluruh pasangan teks utama, `--text-3`, `--destructive`, dan 5 badge status lolos batas ≥ 4.80:1.
+   * Mengidentifikasi catatan aksesibilitas & konsistensi lanjutan (seperti touch target tombol clear di `SearchInput.jsx`, tombol show/hide password `tabIndex={-1}` di `input.jsx`, fallback poster kosong, serta pembungkus tab `/reminder/` di mobile sempit).
 4. **Aset Demo & Materi Presentasi Akhir (`MJ-166`, `MJ-185`, `MJ-201`, `MJ-202`):**
    * Menyusun struktur slide presentasi UAS, skrip demo interaktif end-to-end, serta daftar aset gambar di `./assets/`.
 
