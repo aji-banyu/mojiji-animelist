@@ -1,3 +1,9 @@
+---
+title: "Dokumen Serah Terima Desain MVP (Design Handoff)"
+sidebar_position: 8
+tags: [ui-ux, handoff, mvp, sprint-1]
+---
+
 # Dokumen Serah Terima Desain MVP (Design Handoff) — Mojiji AnimeList
 
 * **Ticket ID:** `MJ-038`

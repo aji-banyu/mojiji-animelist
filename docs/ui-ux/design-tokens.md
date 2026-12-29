@@ -1,3 +1,9 @@
+---
+title: "Design Tokens & Spesifikasi Komponen UI (MVP)"
+sidebar_position: 7
+tags: [ui-ux, design-tokens, components, mvp, sprint-1]
+---
+
 # Design Tokens & Spesifikasi Komponen UI — Mojiji AnimeList
 
 * **Ticket ID:** `MJ-019`

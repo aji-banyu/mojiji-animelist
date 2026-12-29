@@ -1,3 +1,9 @@
+---
+title: "Laporan Review UI Implementasi vs Figma (MVP)"
+sidebar_position: 9
+tags: [ui-ux, design-qa, review, mvp, sprint-1]
+---
+
 # Laporan Review UI Implementasi vs Desain Figma (Design QA Audit) — Mojiji AnimeList
 
 * **Ticket ID:** `MJ-055`

@@ -1,3 +1,9 @@
+---
+title: "Style Guide & Pedoman Visual (MVP)"
+sidebar_position: 5
+tags: [ui-ux, style-guide, mvp, sprint-1]
+---
+
 # Style Guide & Pedoman Visual — Mojiji AnimeList
 
 * **Ticket ID:** `MJ-001`

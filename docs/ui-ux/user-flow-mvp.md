@@ -1,3 +1,9 @@
+---
+title: "Alur Pengguna (User Flow) Inti MVP"
+sidebar_position: 6
+tags: [ui-ux, user-flow, mvp, sprint-1]
+---
+
 # Alur Pengguna (User Flow) Inti & Struktur Layar MVP — Mojiji AnimeList
 
 * **Ticket ID:** `MJ-002`
